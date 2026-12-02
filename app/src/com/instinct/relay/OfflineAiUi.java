@@ -92,7 +92,7 @@ public class OfflineAiUi {
             try {
                 if (m.kind.equals("gguf")) {
                     long t = System.currentTimeMillis();
-                    String r = OfflineAi.chat(a, new java.util.ArrayList<String[]>(), "شو عاصمة الأردن؟");
+                    String r = OfflineAi.chat(a, new java.util.ArrayList<String[]>(), "شو عاصمة الأردن؟", m.id);
                     res = "الرد (" + (System.currentTimeMillis() - t) / 1000 + " ث): " + r;
                 } else {
                     if (a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) throw new Exception("اسمح بالمايك من صفحة فينكس");

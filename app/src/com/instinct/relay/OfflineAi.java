@@ -38,7 +38,16 @@ public class OfflineAi {
             "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed", "gguf", 429),
         new M("llm15", "نموذج المحادثة الأقوى (Qwen2.5 1.5B)", "اختياري. أفضل بالعربية لكن أبطأ وبياخذ ذاكرة أكثر. بيحتاج جهاز قوي.",
             "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_0.gguf",
-            "dcd819ff094852c38faba6873d8ff0c9d51eadb2844539e52042ae5d647bbfdb", "gguf", 1066)
+            "dcd819ff094852c38faba6873d8ff0c9d51eadb2844539e52042ae5d647bbfdb", "gguf", 1066),
+        new M("gemma270", "Gemma 3 270M", "رخصة Gemma (شروط جوجل للاستخدام). صغير جداً، عربيته ضعيفة.",
+            "https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/resolve/main/gemma-3-270m-it-Q4_0.gguf",
+            "e479ea2962bdcdc7e6321b91148b9ac2f516f649e0921412561d4936aadef158", "gguf", 242),
+        new M("smol360", "SmolLM2 360M", "رخصة Apache-2.0. إنجليزي أساساً، عربيته ضعيفة جداً. سريع.",
+            "https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_0.gguf",
+            "c3608933eb6e5763b87f769bda40c204dc158333668c7af214644fe39da58627", "gguf", 230),
+        new M("gemma1b", "Gemma 3 1B", "رخصة Gemma (شروط جوجل للاستخدام). أفضل من 270M بالعربية، بياخذ ذاكرة أكثر.",
+            "https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf",
+            "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135", "gguf", 806)
     };
     static M byId(String id) { for (M m : MODELS) if (m.id.equals(id)) return m; return null; }
 
@@ -53,7 +62,12 @@ public class OfflineAi {
     /** "online" (default, Gemini, only when he chose it) or "offline" (nothing leaves the phone). One explicit choice, never a silent fallback. */
     static boolean offlineMode(Context c) { return "offline".equals(prefs(c).getString("ph_mode", "online")); }
     static void setMode(Context c, String m) { prefs(c).edit().putString("ph_mode", m).apply(); }
-    static String chosenLlm(Context c) { String s = prefs(c).getString("off_llm", "llm05"); return byId(s) == null ? "llm05" : s; }
+    static String chosenLlm(Context c) {
+        String s = prefs(c).getString("off_llm", "llm05");
+        if (byId(s) != null && installed(c, byId(s))) return s;
+        for (M m : MODELS) if (m.kind.equals("gguf") && installed(c, m)) return m.id; // chosen one was deleted: use another one he has
+        return byId(s) == null ? "llm05" : s;
+    }
     static boolean llmReady(Context c) { M m = byId(chosenLlm(c)); return installed(c, m) && cpuOk(); }
     static boolean asrReady(Context c) { return installed(c, byId("asr")) && asrLibOk(); }
     static boolean ready(Context c) { return llmReady(c) && asrReady(c); }
@@ -228,11 +242,12 @@ public class OfflineAi {
     static final String SYSTEM = "أنت فينكس، مساعد صوتي بيحكي بالعربية البسيطة. جاوب بجملة أو جملتين قصيرتين، بدون قوائم ولا رموز. إذا ما بتعرف قول ما بعرف. ما بتقدر تنفذ أي شي على الجوال، بس بتجاوب.";
 
     /** Blocking. Text only. Throws with a short readable reason. */
-    static String chat(Context ctx, List<String[]> history, String userText) throws Exception {
-        if (!llmReady(ctx)) throw new Exception("نموذج المحادثة غير جاهز (نزّله من الإعدادات)");
+    static String chat(Context ctx, List<String[]> history, String userText) throws Exception { return chat(ctx, history, userText, chosenLlm(ctx)); }
+
+    static String chat(Context ctx, List<String[]> history, String userText, String want) throws Exception {
+        if (!installed(ctx, byId(want))) throw new Exception("نموذج المحادثة غير جاهز (نزّله من الإعدادات)");
         if (!llmLibOk()) throw new Exception("المعالج ما بيدعم النموذج المحلي");
         synchronized (LOCK) {
-            String want = chosenLlm(ctx);
             if (llm == 0 || !want.equals(llmId)) {
                 if (llm != 0) { Native.llmFree(llm); llm = 0; }
                 llm = Native.llmLoad(fileOf(ctx, byId(want)).getPath(), 2048, Runtime.getRuntime().availableProcessors() >= 6 ? 4 : 3);

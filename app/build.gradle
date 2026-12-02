@@ -8,8 +8,8 @@ android {
         minSdk 26
         targetSdk 34
         ndk { abiFilters 'arm64-v8a' }
-        versionCode 41
-        versionName '2.29b'
+        versionCode 42
+        versionName '2.30'
     }
     packagingOptions { jniLibs { useLegacyPackaging = true } } // compress native libs inside the APK (smaller file, same behaviour)
     sourceSets {
