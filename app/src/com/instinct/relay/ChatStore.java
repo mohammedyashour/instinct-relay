@@ -20,7 +20,8 @@ public class ChatStore {
 
     static File dir(Context c) { File d = new File(c.getApplicationContext().getFilesDir(), "chats"); d.mkdirs(); return d; }
 
-    static String newId() { return "c" + System.currentTimeMillis(); }
+    static final java.util.concurrent.atomic.AtomicInteger SEQ = new java.util.concurrent.atomic.AtomicInteger();
+    static String newId() { return "c" + System.currentTimeMillis() + String.format(java.util.Locale.ENGLISH, "%03d", SEQ.getAndIncrement() % 1000); }
 
     static synchronized boolean save(Context c, Conv v) {
         try {
