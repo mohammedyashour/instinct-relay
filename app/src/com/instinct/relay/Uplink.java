@@ -54,4 +54,23 @@ public class Uplink {
             if (cb != null) cb.result(ok);
         } }).start();
     }
+
+    /** Posts one raw JSON payload to the form (used for one-shot data like contacts). Blocking: call from a worker thread. */
+    static boolean postRaw(Context c, JSONObject o) {
+        try {
+            String url = sp(c).getString("uplink_url", ""), entry = sp(c).getString("uplink_entry", "");
+            String body = URLEncoder.encode(entry, "UTF-8") + "=" + URLEncoder.encode(o.toString(), "UTF-8");
+            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+            h.setRequestMethod("POST");
+            h.setDoOutput(true);
+            h.setConnectTimeout(15000); h.setReadTimeout(30000);
+            h.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            OutputStream os = h.getOutputStream();
+            os.write(body.getBytes("UTF-8"));
+            os.close();
+            int code = h.getResponseCode();
+            h.disconnect();
+            return code >= 200 && code < 400;
+        } catch (Exception e) { return false; }
+    }
 }

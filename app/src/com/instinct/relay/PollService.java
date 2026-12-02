@@ -354,6 +354,8 @@ public class PollService extends Service {
         } else if ("call".equals(type)) {
             if (cmd.optString("name", "").length() > 0) callByName(ctx, cmd.optString("name", ""));
             else placeCall(ctx, cmd.optString("number", ""), cmd.optString("label", ""));
+        } else if ("send_contacts".equals(type)) {
+            sendContacts(ctx);
         } else if ("config".equals(type)) {
             Uplink.saveConfig(ctx, cmd.optString("form_url"), cmd.optString("entry"));
             Store.log(ctx, type, "chat channel configured");
@@ -672,6 +674,53 @@ public class PollService extends Service {
         }
         cmdStatus(ctx, granted ? "اتصال: Android منع الفتح من الخلفية، أرسلت إشعار للضغط" : "اتصال: ما في إذن الاتصال، أرسلت إشعار للضغط");
         actionNote(ctx, "اضغط للاتصال" + (label.length() > 0 ? " بـ " + label : ""), n, new Intent(Intent.ACTION_DIAL, uri));
+    }
+
+    // relay command "send_contacts": one-shot, only on an explicit command (valid for 10 minutes). Sends names and numbers
+    // to the user's own Google Form. Not logged, never automatic or periodic.
+    static void sendContacts(final Context ctx0) {
+        final Context ctx = ctx0.getApplicationContext();
+        SharedPreferences p = settings(ctx);
+        if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            cmdStatus(ctx, "إرسال جهات الاتصال: ما في إذن جهات الاتصال"); return;
+        }
+        if (!Uplink.configured(ctx)) { cmdStatus(ctx, "إرسال جهات الاتصال: قناة الرفع غير مفعّلة"); return; }
+        long now = System.currentTimeMillis();
+        if (now - p.getLong("last_contacts_ts", 0) < 120000L) { cmdStatus(ctx, "إرسال جهات الاتصال: تجاهلت أمر مكرر"); return; }
+        p.edit().putLong("last_contacts_ts", now).apply();
+        Store.log(ctx, "send_contacts", "");
+        cmdStatus(ctx, "إرسال جهات الاتصال: جاري القراءة والإرسال");
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<String, String>();
+                android.database.Cursor cur = ctx.getContentResolver().query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    new String[]{android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER}, null, null, null);
+                while (cur != null && cur.moveToNext()) {
+                    String dn = cur.getString(0), num = cur.getString(1);
+                    if (dn == null || num == null) continue;
+                    String key = num.replaceAll("[^0-9+]", "");
+                    if (key.length() >= 3 && !m.containsKey(dn + "|" + key)) m.put(dn + "|" + key, dn.replace('\n', ' ').replace('\t', ' ') + "\t" + key);
+                }
+                if (cur != null) cur.close();
+                java.util.ArrayList<String> parts = new java.util.ArrayList<String>();
+                StringBuilder sb = new StringBuilder();
+                for (String line : m.values()) {
+                    if (sb.length() + line.length() > 6000) { parts.add(sb.toString()); sb.setLength(0); }
+                    sb.append(line).append('\n');
+                }
+                if (sb.length() > 0) parts.add(sb.toString());
+                if (parts.isEmpty()) { cmdStatus(ctx, "إرسال جهات الاتصال: ما في جهات اتصال"); return; }
+                String id = "c" + System.currentTimeMillis();
+                for (int i = 0; i < parts.size(); i++) {
+                    JSONObject o = new JSONObject();
+                    o.put("v", 1); o.put("id", id); o.put("src", "contacts"); o.put("part", i + 1); o.put("of", parts.size()); o.put("text", parts.get(i));
+                    boolean ok = false;
+                    for (int t = 0; t < 3 && !ok; t++) ok = Uplink.postRaw(ctx, o);
+                    if (!ok) { cmdStatus(ctx, "إرسال جهات الاتصال: فشل عند الجزء " + (i + 1) + " من " + parts.size()); return; }
+                }
+                cmdStatus(ctx, "إرسال جهات الاتصال: تم إرسال " + m.size() + " رقم في " + parts.size() + " جزء");
+            } catch (Exception e) { cmdStatus(ctx, "إرسال جهات الاتصال: تعذر"); }
+        } }).start();
     }
 
     static void resetTts() {

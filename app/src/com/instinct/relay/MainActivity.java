@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
             CrashLog.record(this, "app died while opening screen '" + died + "' (no Java exception caught: native or hard kill)", new Exception("died-opening-" + died));
             CrashLog.opening(this, "");
         }
+        try { java.io.File old = new java.io.File(getCacheDir(), "share/contacts.vcf"); if (old.exists()) old.delete(); } catch (Exception ignored) {}
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
@@ -1528,11 +1529,64 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.13");
+        ver.setText("الإصدار 2.14");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
         root.addView(sys);
+    }
+
+    // ---------------- share contacts (local .vcf + Android share sheet; nothing is uploaded by the app) ----------------
+    private void shareContacts() {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "اسمح بجهات الاتصال أولاً من الزر فوق", Toast.LENGTH_LONG).show();
+            requestPermissions(new String[]{"android.permission.READ_CONTACTS"}, 22);
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("مشاركة جهات الاتصال")
+            .setMessage("بيتحول كل جهات الاتصال لملف على جوالك، وبتفتح قائمة المشاركة وإنت بتختار لمين تبعته (مثلاً واتساب إنستينكت). التطبيق ما بيرفع شي لحاله.")
+            .setPositiveButton("تابع", new android.content.DialogInterface.OnClickListener() {
+                @Override public void onClick(android.content.DialogInterface d, int w) { exportContacts(); }
+            })
+            .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void exportContacts() {
+        Toast.makeText(this, "جاري التجهيز...", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                StringBuilder keys = new StringBuilder();
+                android.database.Cursor c = getContentResolver().query(android.provider.ContactsContract.Contacts.CONTENT_URI,
+                    new String[]{android.provider.ContactsContract.Contacts.LOOKUP_KEY}, android.provider.ContactsContract.Contacts.HAS_PHONE_NUMBER + "=1", null, null);
+                int n = 0;
+                while (c != null && c.moveToNext()) { if (n++ > 0) keys.append(':'); keys.append(c.getString(0)); }
+                if (c != null) c.close();
+                if (n == 0) { toastUi("ما في جهات اتصال"); return; }
+                Uri vu = Uri.withAppendedPath(android.provider.ContactsContract.Contacts.CONTENT_MULTI_VCARD_URI, Uri.encode(keys.toString()));
+                java.io.File dir = new java.io.File(getCacheDir(), "share");
+                dir.mkdirs();
+                java.io.File out = new java.io.File(dir, "contacts.vcf");
+                java.io.InputStream in = getContentResolver().openInputStream(vu);
+                java.io.FileOutputStream fo = new java.io.FileOutputStream(out);
+                byte[] buf = new byte[8192]; int r;
+                while ((r = in.read(buf)) != -1) fo.write(buf, 0, r);
+                fo.close(); in.close();
+                final Uri su = androidx.core.content.FileProvider.getUriForFile(MainActivity.this, "com.instinct.relay.files", out);
+                final int count = n;
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    Intent s = new Intent(Intent.ACTION_SEND);
+                    s.setType("text/x-vcard");
+                    s.putExtra(Intent.EXTRA_STREAM, su);
+                    s.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(s, "شارك جهات الاتصال (" + count + ")"));
+                } });
+            } catch (Exception e) { toastUi("تعذر تجهيز الملف"); }
+        } }).start();
+    }
+
+    private void toastUi(final String t) {
+        runOnUiThread(new Runnable() { @Override public void run() { Toast.makeText(MainActivity.this, t, Toast.LENGTH_LONG).show(); } });
     }
 
     // ---------------- first-run permission walkthrough ----------------
