@@ -13,7 +13,7 @@ public class OfflineAiUi {
     static View build(final Activity a) {
         final LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setTag("offai");
+        box.setTag("offline");
         final Handler h = new Handler(Looper.getMainLooper());
         final Runnable[] tick = new Runnable[1];
         tick[0] = new Runnable() { @Override public void run() {
