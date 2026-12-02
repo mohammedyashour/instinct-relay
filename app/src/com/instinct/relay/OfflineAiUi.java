@@ -46,6 +46,9 @@ public class OfflineAiUi {
         head.addView(of);
         head.addView(Ui.label(a, "بالأوفلاين: اضغط زر فينكس بالإشعار أو التايل ليبدأ يسمعك (كلمة «هاي فينكس» بتعتمد على خدمة Google بالنظام وما بتنحسب أوفلاين). الأوفلاين بحاجة معالج 64 بت حديث وذاكرة كافية، وما جربته على جهازك."));
         if (!OfflineAi.cpuOk()) head.addView(Ui.label(a, "تنبيه: هالمعالج ما بيدعم تشغيل نموذج المحادثة المحلي."));
+        TextView chat = Ui.button(a, "فتح محادثة نصية بدون إنترنت", true);
+        chat.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { a.startActivity(new android.content.Intent(a, OfflineChatActivity.class)); } });
+        head.addView(chat);
         String st = OfflineAi.note;
         if (st != null && st.length() > 0) head.addView(Ui.label(a, st));
         box.addView(head);

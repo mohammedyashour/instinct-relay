@@ -87,6 +87,9 @@ public class PhoenixActivity extends Activity {
             OfflineAi.setMode(PhoenixActivity.this, "offline"); modeOff.setText("فينكس أوفلاين  ✓"); modeOn.setText("فينكس أونلاين (Gemini)");
             if (!OfflineAi.ready(PhoenixActivity.this)) android.widget.Toast.makeText(PhoenixActivity.this, "نزّل نماذج الأوفلاين من الإعدادات أول", android.widget.Toast.LENGTH_LONG).show(); } });
         ctl.addView(modeOn); ctl.addView(modeOff);
+        TextView offChat = Ui.button(this, "محادثة نصية بدون إنترنت", false);
+        offChat.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(PhoenixActivity.this, OfflineChatActivity.class)); } });
+        ctl.addView(offChat);
         TextView auto = Ui.button(this, "التشغيل التلقائي: " + (s.getBoolean("ph_auto", true) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);
         auto.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             boolean n = !s.getBoolean("ph_auto", true); s.edit().putBoolean("ph_auto", n).apply();
