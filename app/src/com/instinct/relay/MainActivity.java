@@ -1257,6 +1257,14 @@ public class MainActivity extends Activity {
     private void buildSettings() {
         final SharedPreferences s = getSharedPreferences("settings", MODE_PRIVATE);
         LinearLayout root = page("الإعدادات", "خصص إنستينكت بالطريقة اللي بتريحك", true);
+        TextView speechLine = new TextView(this);
+        speechLine.setText("آخر حالة للصوت: " + s.getString("speech_status", "لا شيء بعد"));
+        speechLine.setTextSize(13);
+        speechLine.setTextColor(Color.parseColor("#2F3B36"));
+        speechLine.setGravity(Gravity.RIGHT);
+        speechLine.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        speechLine.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 10));
+        root.addView(speechLine);
         final EditText search = new EditText(this);
         search.setSingleLine(true);
         search.setTextSize(14);
@@ -1410,7 +1418,7 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.5");
+        ver.setText("الإصدار 2.6");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);

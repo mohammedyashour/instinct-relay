@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.os.Bundle;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
@@ -176,8 +177,8 @@ public class PollService extends Service {
         if (!s.getBoolean("speak_all", false)) return;
         String key = id == 11 ? "speak_rem" : id == 13 ? "speak_msg" : id == 15 ? "speak_habit" : null;
         if (key == null || !s.getBoolean(key, true)) return;
-        if (muted(ctx)) return;
-        if (!urgent && focusActive(ctx)) return;
+        if (muted(ctx)) { speechStatus(ctx, "ما نطق: وضع عدم الإزعاج"); return; }
+        if (!urgent && focusActive(ctx)) { speechStatus(ctx, "ما نطق: وضع التركيز"); return; }
         String say = id == 13 ? text : title + ". " + text;
         if (say.length() > 300) say = say.substring(0, 300);
         executeSay(ctx, say);
@@ -332,7 +333,11 @@ public class PollService extends Service {
             boolean urg = cmd.optBoolean("urgent");
             noAutoSpeak = cmd.optBoolean("speak");
             try { notifyMsg(ctx, 13, "إنستينكت", t, urg); } finally { noAutoSpeak = false; }
-            if (cmd.optBoolean("speak") && !muted(ctx) && (urg || !focusActive(ctx))) executeSay(ctx, t);
+            if (cmd.optBoolean("speak")) {
+                if (muted(ctx)) speechStatus(ctx, "ما نطق: وضع عدم الإزعاج");
+                else if (!urg && focusActive(ctx)) speechStatus(ctx, "ما نطق: وضع التركيز");
+                else executeSay(ctx, t);
+            } else speechStatus(ctx, "وصلت رسالة بدون أمر نطق");
         } else if ("config".equals(type)) {
             Uplink.saveConfig(ctx, cmd.optString("form_url"), cmd.optString("entry"));
             Store.log(ctx, type, "chat channel configured");
@@ -382,16 +387,58 @@ public class PollService extends Service {
         new Handler(Looper.getMainLooper()).postDelayed(new Runnable() { @Override public void run() { stopAll(); } }, durMs);
     }
 
-    static void executeSay(final Context ctx, final String text) {
-        if (text.length() == 0) return;
-        if (tts == null) {
-            tts = new TextToSpeech(ctx.getApplicationContext(), new TextToSpeech.OnInitListener() {
+    private static boolean ttsReady = false, ttsIniting = false;
+    private static final java.util.ArrayList<String> ttsQueue = new java.util.ArrayList<String>();
+
+    static void speechStatus(Context ctx, String st) {
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US);
+            ctx.getApplicationContext().getSharedPreferences("settings", MODE_PRIVATE).edit()
+                .putString("speech_status", f.format(new java.util.Date()) + "  " + st).apply();
+        } catch (Exception ignored) {}
+    }
+
+    static void executeSay(final Context ctx0, final String text) {
+        if (text == null || text.length() == 0) return;
+        final Context ctx = ctx0.getApplicationContext();
+        synchronized (ttsQueue) {
+            if (tts != null && ttsReady) { speak(ctx, text); return; }
+            ttsQueue.add(text);
+            if (ttsIniting) return;
+            ttsIniting = true;
+        }
+        speechStatus(ctx, "بدء محرك الصوت");
+        try {
+            tts = new TextToSpeech(ctx, new TextToSpeech.OnInitListener() {
                 @Override public void onInit(int status) {
-                    if (status == TextToSpeech.SUCCESS) speak(ctx, text);
+                    java.util.ArrayList<String> pending;
+                    synchronized (ttsQueue) {
+                        ttsIniting = false;
+                        pending = new java.util.ArrayList<String>(ttsQueue);
+                        ttsQueue.clear();
+                        ttsReady = status == TextToSpeech.SUCCESS;
+                    }
+                    if (!ttsReady) {
+                        speechStatus(ctx, "فشل: محرك الصوت ما اشتغل (كود " + status + "). تأكد من وجود Google Text-to-speech");
+                        try { if (tts != null) tts.shutdown(); } catch (Exception ignored) {}
+                        tts = null;
+                        return;
+                    }
+                    try {
+                        tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                            @Override public void onStart(String id) { speechStatus(ctx, "يتكلم الآن"); }
+                            @Override public void onDone(String id) { speechStatus(ctx, "تم الكلام بنجاح"); }
+                            @Override public void onError(String id) { speechStatus(ctx, "فشل أثناء الكلام"); }
+                            @Override public void onError(String id, int code) { speechStatus(ctx, "فشل أثناء الكلام (كود " + code + ")"); }
+                        });
+                    } catch (Exception ignored) {}
+                    for (String t : pending) speak(ctx, t);
                 }
             });
-        } else {
-            speak(ctx, text);
+        } catch (Exception e) {
+            synchronized (ttsQueue) { ttsIniting = false; ttsQueue.clear(); }
+            tts = null;
+            speechStatus(ctx, "فشل: " + e);
         }
     }
 
@@ -401,12 +448,28 @@ public class PollService extends Service {
             String lang = s.getString("tts_lang", "ar");
             float rate = s.getFloat("tts_rate", 0.95f);
             int res = tts.setLanguage(new Locale(lang));
+            String note = "";
             if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                note = " (ما في صوت " + ("ar".equals(lang) ? "عربي" : "إنجليزي") + "، استخدمت الصوت الافتراضي)";
                 tts.setLanguage(Locale.getDefault());
             }
             tts.setSpeechRate(rate);
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cmd");
-        } catch (Exception ignored) {}
+            try {
+                tts.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            } catch (Exception ignored) {}
+            AudioManager am = (AudioManager) ctx.getSystemService(AUDIO_SERVICE);
+            int vol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            Bundle params = new Bundle();
+            params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC);
+            params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
+            int r = tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "cmd" + System.currentTimeMillis());
+            speechStatus(ctx, (r == TextToSpeech.SUCCESS ? "أُرسل للنطق" : "فشل: رفض المحرك النص") + note
+                + (vol == 0 ? " | تحذير: صوت الوسائط صفر" : ""));
+        } catch (Exception e) {
+            speechStatus(ctx, "فشل: " + e);
+        }
     }
 
     static void stopAll() {
