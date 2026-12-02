@@ -455,15 +455,15 @@ public class MainActivity extends Activity {
                         JSONObject o = it.optJSONObject(i);
                         if (o == null) continue;
                         String sec = o.optString("s");
+                        final String txt = o.optString("t");
+                        if (memoryFilter.length() > 0 && !txt.toLowerCase(new Locale("ar")).contains(memoryFilter)
+                                && !sec.toLowerCase(new Locale("ar")).contains(memoryFilter)) continue;
                         if (card == null || !sec.equals(cur)) {
                             cur = sec;
                             card = Ui.card(MainActivity.this);
                             card.addView(Ui.title(MainActivity.this, sec, 17, Ui.PRIMARY_DARK));
                             list.addView(card);
                         }
-                        final String txt = o.optString("t");
-                        if (memoryFilter.length() > 0 && !txt.toLowerCase(new Locale("ar")).contains(memoryFilter)
-                                && !sec.toLowerCase(new Locale("ar")).contains(memoryFilter)) continue;
                         visibleItems++;
                         LinearLayout row = new LinearLayout(MainActivity.this);
                         row.setOrientation(LinearLayout.VERTICAL);
