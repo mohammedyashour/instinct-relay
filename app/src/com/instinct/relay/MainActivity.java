@@ -1529,7 +1529,7 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.16");
+        ver.setText("الإصدار 2.17");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);

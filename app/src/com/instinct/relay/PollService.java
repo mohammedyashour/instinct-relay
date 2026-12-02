@@ -671,7 +671,20 @@ public class PollService extends Service {
         return true;
     }
 
-    // relay command "call" with "name": looked up on the phone only. Contacts never leave the device and are not logged.
+    static int lev(String a, String b) {
+        int[] prev = new int[b.length() + 1], cur = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) prev[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            cur[0] = i;
+            for (int j = 1; j <= b.length(); j++)
+                cur[j] = Math.min(Math.min(cur[j - 1], prev[j]) + 1, prev[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+            int[] t = prev; prev = cur; cur = t;
+        }
+        return prev[b.length()];
+    }
+
+    // relay command "call" with "name": looked up on the phone only (contacts never leave the device, nothing is logged).
+    // Only an EXACT (same-spelling) single match dials directly. Every looser match needs a tap on a notification showing the name.
     static void callByName(Context ctx, String name) {
         if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             cmdStatus(ctx, "اتصال بالاسم: ما في إذن جهات الاتصال (افتح التطبيق واضغط السماح)");
@@ -680,7 +693,8 @@ public class PollService extends Service {
         String q = normAr(name);
         if (q.length() < 2) { cmdStatus(ctx, "اتصال بالاسم: الاسم قصير"); return; }
         String[] toks = q.split(" ");
-        java.util.LinkedHashMap<String, String> found = new java.util.LinkedHashMap<String, String>(); // number -> display name
+        final java.util.ArrayList<Object[]> cands = new java.util.ArrayList<Object[]>(); // {name, number, score, lev}
+        java.util.HashSet<String> seen = new java.util.HashSet<String>();
         android.database.Cursor cur = null;
         try {
             cur = ctx.getContentResolver().query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
@@ -689,45 +703,62 @@ public class PollService extends Service {
             while (cur != null && cur.moveToNext()) {
                 String dn = cur.getString(0), num = cur.getString(1);
                 if (dn == null || num == null) continue;
-                String nd = " " + normAr(dn) + " ";
-                boolean ok = true;
-                for (String t : toks) if (!nd.contains(" " + t)) { ok = false; break; }
-                if (!ok) ok = skelMatch(toks, dn);
-                if (!ok) continue;
                 String key = num.replaceAll("[^0-9+]", "");
-                if (key.length() >= 3 && !found.containsKey(key)) found.put(key, dn);
+                if (key.length() < 3) continue;
+                String nn = normAr(dn);
+                String nd = " " + nn + " ";
+                int score = 0;
+                if (nn.equals(q)) score = 100;                       // same spelling
+                else {
+                    boolean starts = true;
+                    for (String t : toks) if (!nd.contains(" " + t)) { starts = false; break; }
+                    if (starts) score = 60;                           // every word starts a word of the name
+                    else if (skelMatch(toks, dn)) score = 30;         // other script or spelling
+                }
+                if (score == 0) continue;
+                if (!seen.add(nn + "|" + key)) continue;
+                cands.add(new Object[]{dn, key, Integer.valueOf(score), Integer.valueOf(lev(nn, q))});
             }
         } catch (Exception e) {
             cmdStatus(ctx, "اتصال بالاسم: تعذرت قراءة جهات الاتصال");
             return;
         } finally { try { if (cur != null) cur.close(); } catch (Exception ignored) {} }
-        if (found.isEmpty()) { cmdStatus(ctx, "اتصال بالاسم: ما لقيت جهة اتصال بهالاسم"); return; }
+        if (cands.isEmpty()) { cmdStatus(ctx, "اتصال بالاسم: ما لقيت جهة اتصال بهالاسم"); return; }
+        java.util.Collections.sort(cands, new java.util.Comparator<Object[]>() {
+            @Override public int compare(Object[] x, Object[] y) {
+                int sx = (Integer) x[2], sy = (Integer) y[2];
+                if (sx != sy) return sy - sx;
+                return (Integer) x[3] - (Integer) y[3];
+            }
+        });
         Store.log(ctx, "call", "name lookup");
         boolean granted = Build.VERSION.SDK_INT < 23 || ctx.checkSelfPermission("android.permission.CALL_PHONE") == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        if (found.size() == 1) {
-            String num = found.keySet().iterator().next();
-            String dn = found.get(num);
+        int exact = 0;
+        for (Object[] c : cands) if ((Integer) c[2] == 100) exact++;
+        if (exact == 1) {
+            Object[] c = cands.get(0);
             SharedPreferences p = settings(ctx);
             long now = System.currentTimeMillis();
             if (now - p.getLong("last_call_ts", 0) < 60000L) { cmdStatus(ctx, "اتصال: تجاهلت أمر ثاني خلال دقيقة"); return; }
             p.edit().putLong("last_call_ts", now).apply();
-            Uri uri = Uri.parse("tel:" + Uri.encode(num));
+            Uri uri = Uri.parse("tel:" + Uri.encode((String) c[1]));
             if (granted) {
                 try {
                     ctx.startActivity(new Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    cmdStatus(ctx, "اتصال بالاسم: لقيت جهة وطلبتها");
+                    cmdStatus(ctx, "اتصال بالاسم: لقيت تطابق تام وطلبته");
                     return;
                 } catch (Exception ignored) {}
             }
-            cmdStatus(ctx, "اتصال بالاسم: لقيت جهة، اضغط الإشعار للاتصال");
-            actionNote(ctx, "اضغط للاتصال بـ " + dn, "", new Intent(Intent.ACTION_DIAL, uri));
+            cmdStatus(ctx, "اتصال بالاسم: لقيت تطابق تام، اضغط الإشعار للاتصال");
+            actionNote(ctx, "اضغط للاتصال بـ " + c[0], "تطابق تام", new Intent(Intent.ACTION_DIAL, uri));
             return;
         }
-        cmdStatus(ctx, "اتصال بالاسم: " + found.size() + " نتائج، اختر من الإشعارات");
-        int n = 0;
-        for (java.util.Map.Entry<String, String> e : found.entrySet()) {
-            if (n++ >= 5) break;
-            actionNote(ctx, "اتصل بـ " + e.getValue(), "اضغط للاتصال", new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(e.getKey()))));
+        cmdStatus(ctx, cands.size() == 1 ? "اتصال بالاسم: لقيت تطابق تقريبي واحد، أكّد من الإشعار قبل الاتصال" : "اتصال بالاسم: " + cands.size() + " نتائج، اختر من الإشعارات (الأقرب أولاً)");
+        int n = Math.min(5, cands.size());
+        for (int i = n - 1; i >= 0; i--) { // post the best last so it shows on top
+            Object[] c = cands.get(i);
+            String why = (Integer) c[2] == 100 ? "تطابق تام" : (Integer) c[2] == 60 ? "تطابق قريب" : "تشابه بالنطق";
+            actionNote(ctx, (cands.size() == 1 ? "هل تقصد " : "اتصل بـ ") + c[0] + (cands.size() == 1 ? "؟" : ""), why + ". اضغط للاتصال (ما رح أتصل قبل ما تأكد)", new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode((String) c[1]))));
         }
     }
 
