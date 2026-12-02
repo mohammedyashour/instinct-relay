@@ -68,10 +68,6 @@ public class PhoenixActions {
             } else if ("send_sms".equals(type)) {
                 String text = act.optString("text", "").trim();
                 if (text.length() == 0) { r.say = "شو بدك أكتب بالرسالة؟"; return r; }
-                if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.SEND_SMS") != PackageManager.PERMISSION_GRANTED) {
-                    r.say = "ما عندي إذن الرسائل. افتح صفحة فينكس واضغط السماح بالرسائل";
-                    return r;
-                }
                 String[] c = null;
                 String nm = act.optString("name", "").trim();
                 if (nm.length() > 0) c = PollService.bestContact(ctx, nm);
@@ -109,11 +105,10 @@ public class PhoenixActions {
         pending = null;
         if (p == null) return "ما في شي لأرسله";
         try {
-            android.telephony.SmsManager sm = Build.VERSION.SDK_INT >= 31 ? ctx.getSystemService(android.telephony.SmsManager.class) : android.telephony.SmsManager.getDefault();
-            java.util.ArrayList<String> parts = sm.divideMessage(p.text);
-            sm.sendMultipartTextMessage(p.number, null, parts, null, null);
-            Store.log(ctx, "sms", "sent by voice confirm"); // no name, number or text is logged
-            return "أرسلت الرسالة لـ " + p.name + " (سلّمتها للشبكة، ما بقدر أتأكد إنها وصلت)";
+            Intent i = new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(p.number)));
+            i.putExtra("sms_body", p.text);
+            startBest(ctx, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return "فتحت الرسالة لـ " + p.name + " جاهزة، اضغط إرسال بإيدك";
         } catch (Throwable t) {
             return "ما قدرت أرسل الرسالة";
         }
