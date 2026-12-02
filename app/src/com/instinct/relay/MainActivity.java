@@ -208,16 +208,18 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(this, 18);
-        root.setPadding(pad, Ui.dp(this, 20), pad, Ui.dp(this, 28));
+        root.setPadding(pad, scroll ? Ui.dp(this, 8) : Ui.dp(this, 20), pad, Ui.dp(this, 28));
         root.setClipToPadding(false);
         root.setFocusableInTouchMode(true);
-        MaterialToolbar toolbar = new MaterialToolbar(this);
-        toolbar.setTitle(title);
-        toolbar.setTitleTextColor(Ui.TEXT);
-        toolbar.setTitleTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
-        toolbar.setBackgroundColor(Color.TRANSPARENT);
-        toolbar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.addView(toolbar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 52)));
+        if (!scroll) {
+            MaterialToolbar toolbar = new MaterialToolbar(this);
+            toolbar.setTitle(title);
+            toolbar.setTitleTextColor(Ui.TEXT);
+            toolbar.setTitleTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
+            toolbar.setBackgroundColor(Color.TRANSPARENT);
+            toolbar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            root.addView(toolbar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 52)));
+        }
         TextView s = new TextView(this);
         s.setText(sub);
         s.setTextSize(13);
@@ -226,12 +228,52 @@ public class MainActivity extends Activity {
         s.setPadding(0, Ui.dp(this, 1), 0, Ui.dp(this, 16));
         root.addView(s);
         if (scroll) {
-            ScrollView sv = new ScrollView(this);
+            // Material 3 large collapsing top app bar
+            androidx.coordinatorlayout.widget.CoordinatorLayout cl = new androidx.coordinatorlayout.widget.CoordinatorLayout(this);
+            cl.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            com.google.android.material.appbar.AppBarLayout abl = new com.google.android.material.appbar.AppBarLayout(this);
+            abl.setBackgroundColor(Ui.BG);
+            abl.setLiftOnScroll(false);
+            abl.setElevation(0);
+            abl.setStateListAnimator(null);
+            com.google.android.material.appbar.CollapsingToolbarLayout ctl = new com.google.android.material.appbar.CollapsingToolbarLayout(this);
+            ctl.setTitle(title);
+            ctl.setTitleEnabled(true);
+            ctl.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            ctl.setContentScrimColor(Ui.BG);
+            ctl.setStatusBarScrimColor(Ui.BG);
+            ctl.setExpandedTitleColor(Ui.TEXT);
+            ctl.setCollapsedTitleTextColor(Ui.TEXT);
+            ctl.setExpandedTitleTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_HeadlineMedium);
+            ctl.setCollapsedTitleTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleLarge);
+            ctl.setExpandedTitleGravity(Gravity.BOTTOM | Gravity.START);
+            ctl.setCollapsedTitleGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            ctl.setExpandedTitleMarginStart(pad);
+            ctl.setExpandedTitleMarginEnd(pad);
+            ctl.setExpandedTitleMarginBottom(Ui.dp(this, 14));
+            MaterialToolbar tb = new MaterialToolbar(this);
+            tb.setBackgroundColor(Color.TRANSPARENT);
+            tb.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            com.google.android.material.appbar.CollapsingToolbarLayout.LayoutParams tlp =
+                new com.google.android.material.appbar.CollapsingToolbarLayout.LayoutParams(-1, Ui.dp(this, 56));
+            tlp.setCollapseMode(com.google.android.material.appbar.CollapsingToolbarLayout.LayoutParams.COLLAPSE_MODE_PIN);
+            ctl.addView(tb, tlp);
+            com.google.android.material.appbar.AppBarLayout.LayoutParams clp =
+                new com.google.android.material.appbar.AppBarLayout.LayoutParams(-1, Ui.dp(this, 124));
+            clp.setScrollFlags(com.google.android.material.appbar.AppBarLayout.LayoutParams.SCROLL_FLAG_SCROLL
+                | com.google.android.material.appbar.AppBarLayout.LayoutParams.SCROLL_FLAG_EXIT_UNTIL_COLLAPSED);
+            abl.addView(ctl, clp);
+            cl.addView(abl, new androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams(-1, -2));
+            androidx.core.widget.NestedScrollView sv = new androidx.core.widget.NestedScrollView(this);
             sv.setFillViewport(false);
             sv.setClipToPadding(false);
             sv.setVerticalScrollBarEnabled(false);
             sv.addView(root);
-            content.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+            androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams slp =
+                new androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams(-1, -1);
+            slp.setBehavior(new com.google.android.material.appbar.AppBarLayout.ScrollingViewBehavior());
+            cl.addView(sv, slp);
+            content.addView(cl, new FrameLayout.LayoutParams(-1, -1));
         }
         return root;
     }
@@ -1467,7 +1509,7 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.8");
+        ver.setText("الإصدار 2.9");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
