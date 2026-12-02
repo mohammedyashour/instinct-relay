@@ -411,6 +411,7 @@ public class MainActivity extends Activity {
     }
 
     private void buildMem() {
+        memoryFilter = "";
         final LinearLayout root = page("الذاكرة", "شو بتذكر عنك. التعديل بيتم عن طريق واتساب", true);
         final EditText search = new EditText(this);
         search.setSingleLine(true);
