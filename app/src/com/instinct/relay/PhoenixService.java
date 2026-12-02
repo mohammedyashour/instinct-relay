@@ -404,7 +404,7 @@ public class PhoenixService extends Service {
         final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
         final Runnable cd = new Runnable() { @Override public void run() { latch.countDown(); } };
         final Runnable sys = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(text, cd); } }); } };
-        if (OfflineVoice.ready(ctx)) OfflineVoice.speak(ctx, text, cd, sys); else sys.run();
+        if (OfflineVoice.ready(ctx)) OfflineVoice.speak(ctx, text, cd, OfflineAi.useOffline(ctx) ? cd : sys); else if (OfflineAi.useOffline(ctx)) { noVoiceNotice(ctx); cd.run(); } else sys.run();
         try { latch.await(90, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
     }
 
@@ -446,12 +446,17 @@ public class PhoenixService extends Service {
     }
 
     // speaks every part in order (the whole answer, not a cut-off), then runs done
+    // Offline mode never uses the system TTS (it can go through the network). Without a downloaded voice we stay silent and say why.
+    private void noVoiceNotice(final android.content.Context ctx) {
+        h.post(new Runnable() { @Override public void run() { android.widget.Toast.makeText(ctx, "الوضع أوفلاين: نزّل صوتاً من إعدادات الصوت عشان يحكي (ما بستخدم صوت النظام لأنه ممكن يستخدم الإنترنت)", android.widget.Toast.LENGTH_LONG).show(); } });
+    }
+
     private void speakChunks(final android.content.Context ctx, final ArrayList<String> parts, final int i, final Runnable done) {
         if (i >= parts.size()) { done.run(); return; }
         final String part = parts.get(i);
         final Runnable next = new Runnable() { @Override public void run() { speakChunks(ctx, parts, i + 1, done); } };
         final Runnable sys = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(part, next); } }); } };
-        if (OfflineAi.useOffline(ctx)) { if (OfflineVoice.ready(ctx)) OfflineVoice.speak(ctx, part, next, sys); else sys.run(); }
+        if (OfflineAi.useOffline(ctx)) { if (OfflineVoice.ready(ctx)) OfflineVoice.speak(ctx, part, next, next); else { noVoiceNotice(ctx); done.run(); } }
         else if (Orus.enabled(ctx) || OfflineVoice.ready(ctx)) Speech.say(ctx, part, next, sys);
         else sys.run();
     }

@@ -683,6 +683,9 @@ public class PollService extends Service {
         java.util.ArrayList<Boolean> ca = new java.util.ArrayList<Boolean>();
         java.util.ArrayList<Boolean> cg = new java.util.ArrayList<Boolean>();
         for (String t : raw) { String k = skel(t); if (k.length() > 0) { cs.add(k); ca.add(hasArticle(t)); cg.add(isGeneric(t)); } }
+        boolean anyQ = false;
+        for (String q : qt) if (skel(q).length() >= 2) anyQ = true;
+        if (!anyQ) return 0; // empty or one-letter skeleton must never match everything
         boolean[] used = new boolean[cs.size()];
         boolean mismatch = false;
         boolean anyDistinct = false;
@@ -830,12 +833,13 @@ public class PollService extends Service {
             if (normAr((String) c[0]).equals(topName) && (Integer) c[2] == topTier) { ambiguous = true; break; } // same name, other number
             if (secondTier == 0) { secondTier = (Integer) c[2]; secondLev = (Integer) c[3]; }
         }
-        boolean clear = true; // user decision: always dial the single best-ranked candidate (score, then edit distance); notifications only if nothing matches or Android blocks the call
+        boolean clear = !ambiguous && (topTier == 100 || (topTier == 60 && cands.size() == 1)); // direct dial only when confident; weaker matches ask via a tap-to-confirm notification
         if (clear) {
             SharedPreferences p = settings(ctx);
             long now = System.currentTimeMillis();
             if (now - p.getLong("last_call_ts", 0) < 60000L) { cmdStatus(ctx, "اتصال: تجاهلت أمر ثاني خلال دقيقة"); return; }
             p.edit().putLong("last_call_ts", now).apply();
+            cmdStatus(ctx, "عم أتصل بـ " + top[0]);
             launchCall(ctx, (String) top[1], (String) top[0]);
             return;
         }
