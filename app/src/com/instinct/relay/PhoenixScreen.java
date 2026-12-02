@@ -56,7 +56,7 @@ public class PhoenixScreen extends Activity {
             }
             PendingIntent pi = PendingIntent.getActivity(ctx, 99, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "phoenix_screen") : new Notification.Builder(ctx);
-            b.setContentTitle("فينكس").setContentText("بسمعك").setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            b.setContentTitle("نبض").setContentText("بسمعك").setSmallIcon(android.R.drawable.ic_btn_speak_now)
              .setCategory(Notification.CATEGORY_CALL).setContentIntent(pi).setFullScreenIntent(pi, true).setAutoCancel(true).setTimeoutAfter(8000);
             nm.notify(99, b.build());
         } catch (Throwable ignored) {}
@@ -98,7 +98,7 @@ public class PhoenixScreen extends Activity {
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
         TextView name = new TextView(this);
-        name.setText("فينكس");
+        name.setText("نبض");
         name.setTextSize(20); name.setTextColor(Color.parseColor("#C9D4FF"));
         name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         col.addView(name);
@@ -143,19 +143,26 @@ public class PhoenixScreen extends Activity {
             startService(new Intent(PhoenixScreen.this, PhoenixService.class).setAction(PhoenixService.ACT_ASK)); } }));
         btns.addView(circleBtn("إيقاف", Color.parseColor("#C62828"), new View.OnClickListener() { @Override public void onClick(View v) {
             startService(new Intent(PhoenixScreen.this, PhoenixService.class).setAction(PhoenixService.ACT_HALT)); finish(); } }));
+        capBtn = circleBtn("النص", capsOn() ? Color.parseColor("#3D5AFE") : Color.parseColor("#37474F"), new View.OnClickListener() { @Override public void onClick(View v) {
+            boolean n = !capsOn(); getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_text", n).apply();
+            ((TextView) v).setBackground(Ui.rounded(n ? Color.parseColor("#3D5AFE") : Color.parseColor("#37474F"), 32, PhoenixScreen.this)); render(); } });
+        btns.addView(capBtn);
         btns.addView(circleBtn("إغلاق", Color.parseColor("#37474F"), new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
         col.addView(btns);
         setContentView(root);
         render();
     }
 
+    private View capBtn;
+    private boolean capsOn() { return getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_text", false); }
+
     private View circleBtn(String t, int color, View.OnClickListener l) {
         TextView b = new TextView(this);
         b.setText(t); b.setTextColor(Color.WHITE); b.setTextSize(15); b.setGravity(Gravity.CENTER);
         b.setBackground(Ui.rounded(color, 32, this));
         b.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 92), Ui.dp(this, 56));
-        lp.setMargins(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 78), Ui.dp(this, 56));
+        lp.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
         b.setLayoutParams(lp);
         return b;
     }

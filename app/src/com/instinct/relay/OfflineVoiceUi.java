@@ -40,6 +40,11 @@ public class OfflineVoiceUi {
         if (!OfflineVoice.libOk()) head.addView(Ui.label(a, "تنبيه: مكتبة الصوت المحلي ما اشتغلت على هالجهاز (بتحتاج جهاز 64 بت)."));
         String st = OfflineVoice.note;
         if (st != null && st.length() > 0) head.addView(Ui.label(a, st));
+        final int lv = OfflineVoice.clarityLevel(a);
+        TextView cl = Ui.button(a, "وضوح الصوت: " + (lv == 0 ? "بدون" : lv == 1 ? "عادي" : "قوي") + " (اضغط للتبديل)", false);
+        cl.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { OfflineVoice.setClarityLevel(a, (OfflineVoice.clarityLevel(a) + 1) % 3); fill(a, box); } });
+        head.addView(cl);
+        head.addView(Ui.label(a, "الأصوات المحلية الصغيرة فيها طاقة قليلة بالترددات العالية، وهاد سبب الصوت المغبش. هالخيار بيرفعها. جرّب «تجربة هالصوت» بكل مستوى، وإذا صار حاد أو فيه فحيح نزّل المستوى."));
         box.addView(head);
         String sel = OfflineVoice.selected(a);
         for (final OfflineVoice.M m : OfflineVoice.MODELS) {

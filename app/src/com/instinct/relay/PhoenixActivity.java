@@ -49,7 +49,7 @@ public class PhoenixActivity extends Activity {
         Ui.rtl(root);
 
         MaterialToolbar toolbar = new MaterialToolbar(this);
-        toolbar.setTitle("المساعد الصوتي");
+        toolbar.setTitle("نبض (المساعد الصوتي)");
         toolbar.setTitleTextColor(Ui.TEXT);
         toolbar.setTitleTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
         toolbar.setBackgroundColor(Color.TRANSPARENT);

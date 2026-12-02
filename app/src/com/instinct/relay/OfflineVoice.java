@@ -237,7 +237,7 @@ public class OfflineVoice {
                             for (String s : sents) {
                                 if (Orus.halted) break;
                                 GeneratedAudio a = t.generate(s, 0, 1.0f);
-                                float[] f = a.getSamples();
+                                float[] f = clarity(ctx, m, a.getSamples(), rate);
                                 float peak = 0.001f; for (float x : f) { float ax = Math.abs(x); if (ax > peak) peak = ax; }
                                 float gain = Math.max(1f, Math.min(6f, 0.9f / peak));
                                 short[] p = new short[f.length];
@@ -282,6 +282,28 @@ public class OfflineVoice {
                 }
             }
         }).start();
+    }
+
+    /** Clarity boost. The small Arabic voices have almost no energy above 2 kHz (about 2% of the sound, normal speech has several times that), which is what sounds muffled.
+     *  A high-shelf filter lifts 2 kHz and up. Levels: 0 off, 1 normal (default), 2 strong. Kokoro (Nabra) already has some hiss up high, so it gets less. */
+    static int clarityLevel(Context c) { return prefs(c).getInt("off_clarity", 1); }
+    static void setClarityLevel(Context c, int v) { prefs(c).edit().putInt("off_clarity", v).apply(); }
+    static float[] clarity(Context c, M m, float[] x, int rate) {
+        int lv = clarityLevel(c);
+        if (lv <= 0 || x.length < 64) return x;
+        double gainDb = ("kokoro".equals(m.kind) ? 5.0 : 9.0) + (lv >= 2 ? 3.0 : 0.0);
+        double A = Math.pow(10, gainDb / 40), w0 = 2 * Math.PI * 2000.0 / rate, cw = Math.cos(w0), sw = Math.sin(w0);
+        double al = sw / 2 * Math.sqrt(2.0), sq = 2 * Math.sqrt(A) * al; // slope S = 1
+        double b0 = A * ((A + 1) + (A - 1) * cw + sq), b1 = -2 * A * ((A - 1) + (A + 1) * cw), b2 = A * ((A + 1) + (A - 1) * cw - sq);
+        double a0 = (A + 1) - (A - 1) * cw + sq, a1 = 2 * ((A - 1) - (A + 1) * cw), a2 = (A + 1) - (A - 1) * cw - sq;
+        b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0;
+        float[] y = new float[x.length];
+        double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        for (int i = 0; i < x.length; i++) {
+            double v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = (float) v;
+        }
+        return y;
     }
 
     private static void scheduleRelease() {

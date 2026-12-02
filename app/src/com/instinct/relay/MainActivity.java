@@ -1613,7 +1613,7 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.36");
+        ver.setText("الإصدار 2.37");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
@@ -1630,7 +1630,7 @@ public class MainActivity extends Activity {
     private String settingsSection = null;
 
     private static final String[][] SECTIONS = {
-        {"phoenix", "فينكس (المساعد الصوتي)", "هاي فينكس، مفتاح الذكاء الاصطناعي، صوت Orus", "فينكس هاي مساعد ذكاء مفتاح gemini orus"},
+        {"phoenix", "نبض (المساعد الصوتي)", "هاي فينكس، مفتاح الذكاء الاصطناعي، صوت Orus", "نبض nabd فينكس هاي مساعد ذكاء مفتاح gemini orus"},
         {"offline", "الصوت والمحادثة بدون إنترنت", "أصوات محلية، فهم كلام ومحادثة بدون إنترنت، واختيار أونلاين أو أوفلاين", "صوت بدون انترنت اوفلاين محلي offline tts نموذج تنزيل محادثة qwen فهم كلام موونشاين"},
         {"voice", "الصوت والنطق", "اللغة، السرعة، المحرك، نطق التنبيهات", "صوت نطق tts سرعة نبرة لغة محرك تنبيهات"},
         {"calls", "الاتصال والمكالمات", "فحص الأوامر، أذونات الاتصال والمايك وجهات الاتصال", "اتصال مكالمة اتصل اذونات إذن مايك جهات contacts dialer فحص"},
