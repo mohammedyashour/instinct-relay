@@ -23,7 +23,7 @@ public class CrashLog {
     static void record(Context c, String where, Throwable t) {
         try {
             String when = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ENGLISH).format(new Date());
-            String entry = "[" + when + "] v2.3 " + where + "\n" + trace(t);
+            String entry = "[" + when + "] v2.4 " + where + "\nsteps: " + crumbs(c) + "\n" + trace(t);
             String old = sp(c).getString("log", "");
             String all = entry + (old.isEmpty() ? "" : "\n\n" + old);
             if (all.length() > 9000) all = all.substring(0, 9000);
@@ -40,6 +40,23 @@ public class CrashLog {
             }
         });
     }
+
+    // breadcrumbs: written synchronously so they survive a hard process death
+    static void crumb(Context c, String what) {
+        try {
+            String old = sp(c).getString("crumbs", "");
+            String all = (old.isEmpty() ? "" : old + " > ") + what;
+            if (all.length() > 400) all = all.substring(all.length() - 400);
+            sp(c).edit().putString("crumbs", all).commit();
+        } catch (Exception ignored) {}
+    }
+    static void opening(Context c, String screen) {
+        sp(c).edit().putString("opening", screen == null ? "" : screen).putString("crumbs", "").commit();
+    }
+    static String crumbs(Context c) { return sp(c).getString("crumbs", ""); }
+    static String openingNow(Context c) { return sp(c).getString("opening", ""); }
+    static boolean safe(Context c, String screen) { return sp(c).getBoolean("safe_" + screen, false); }
+    static void setSafe(Context c, String screen, boolean v) { sp(c).edit().putBoolean("safe_" + screen, v).commit(); }
 
     static String last(Context c) { return sp(c).getString("log", ""); }
     static boolean unseen(Context c) { return sp(c).getBoolean("unseen", false); }

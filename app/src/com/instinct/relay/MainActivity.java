@@ -51,6 +51,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        String died = CrashLog.openingNow(this);
+        if (!died.isEmpty()) {
+            // last run ended while this screen was opening: remember it and use the minimal version of that screen
+            CrashLog.setSafe(this, died, true);
+            CrashLog.record(this, "app died while opening screen '" + died + "' (no Java exception caught: native or hard kill)", new Exception("died-opening-" + died));
+            CrashLog.opening(this, "");
+        }
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
@@ -135,7 +142,15 @@ public class MainActivity extends Activity {
             tabs[i].setAlpha(selected ? 1f : 0.82f);
         }
         screenRefresh = null;
-        if (needsLock(name)) { buildLock(name); return; }
+        if (needsLock(name)) {
+            CrashLog.opening(this, "lock-" + name);
+            CrashLog.crumb(this, "lock:" + name);
+            buildLock(name);
+            content.postDelayed(new Runnable() { @Override public void run() { if (CrashLog.openingNow(MainActivity.this).startsWith("lock-")) CrashLog.opening(MainActivity.this, ""); } }, 2500);
+            return;
+        }
+        CrashLog.opening(this, name);
+        CrashLog.crumb(this, "show:" + name);
         try {
             if ("home".equals(name)) buildHome();
             else if ("chat".equals(name)) buildChat();
@@ -144,8 +159,15 @@ public class MainActivity extends Activity {
             else if ("rem".equals(name)) buildRem();
             else if ("log".equals(name)) buildLog();
             else buildSettings();
+            CrashLog.crumb(this, "built:" + name);
             if (screenRefresh != null) screenRefresh.run();
+            CrashLog.crumb(this, "refreshed:" + name);
+            final String nm = name;
+            content.postDelayed(new Runnable() { @Override public void run() {
+                if (nm.equals(CrashLog.openingNow(MainActivity.this))) { CrashLog.crumb(MainActivity.this, "drawn:" + nm); CrashLog.opening(MainActivity.this, ""); }
+            } }, 1500);
         } catch (Throwable t) {
+            CrashLog.opening(this, "");
             CrashLog.record(this, "screen " + name, t);
             screenRefresh = null;
             content.removeAllViews();
@@ -444,6 +466,7 @@ public class MainActivity extends Activity {
     private ScrollView chatScroll;
 
     private void buildChat() {
+        if (CrashLog.safe(this, "chat")) { buildChatSafe(); return; }
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         content.addView(col, new FrameLayout.LayoutParams(-1, -1));
@@ -519,6 +542,39 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams composerLp = new LinearLayout.LayoutParams(-1, -2);
         composerLp.setMargins(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 10));
         col.addView(bar, composerLp);
+        chatCount = -1;
+        screenRefresh = new Runnable() { @Override public void run() { refreshChat(); } };
+    }
+
+    // minimal chat: framework widgets only, used automatically after the normal one killed the app
+    private void buildChatSafe() {
+        CrashLog.crumb(this, "chat-safe");
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        content.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        int pad = Ui.dp(this, 14);
+        TextView t = new TextView(this);
+        t.setText("المحادثة (نسخة مبسطة)");
+        t.setTextSize(20); t.setTextColor(Ui.TEXT);
+        t.setPadding(pad, pad, pad, pad);
+        col.addView(t);
+        chatScroll = new ScrollView(this);
+        bubbles = new LinearLayout(this);
+        bubbles.setOrientation(LinearLayout.VERTICAL);
+        bubbles.setPadding(pad, 0, pad, 0);
+        chatScroll.addView(bubbles);
+        col.addView(chatScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setPadding(pad, pad, pad, pad);
+        input = new EditText(this);
+        input.setHint("اكتب رسالتك...");
+        bar.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
+        android.widget.Button send = new android.widget.Button(this);
+        send.setText("إرسال");
+        send.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { sendChat(); } });
+        bar.addView(send, new LinearLayout.LayoutParams(-2, -2));
+        col.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         chatCount = -1;
         screenRefresh = new Runnable() { @Override public void run() { refreshChat(); } };
     }
@@ -865,6 +921,7 @@ public class MainActivity extends Activity {
     }
 
     private void authenticate0(final String target) {
+        CrashLog.crumb(this, "auth:" + target);
         if (authBusy) return;
         if (!deviceSecure()) { unlockedAt = System.currentTimeMillis(); show(target); return; }
         authBusy = true;
@@ -1350,7 +1407,7 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.3");
+        ver.setText("الإصدار 2.4");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
