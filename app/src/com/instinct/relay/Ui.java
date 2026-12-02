@@ -11,6 +11,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.EditText;
 import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
@@ -27,6 +28,7 @@ public class Ui {
     public static final int TEXT_DIM = Color.rgb(91, 111, 103);
     public static final int DANGER = Color.rgb(181, 55, 49);
     public static final int BORDER = Color.rgb(223, 233, 227);
+    public static final int SOFT = Color.rgb(235, 245, 239);
 
     /** vector icon drawable tinted to a color, sized in dp */
     public static android.graphics.drawable.Drawable icon(Context c, int res, int color, int sizeDp) {
@@ -94,16 +96,36 @@ public class Ui {
     public static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(surface(c, CARD, 24, BORDER));
-        int p = dp(c, 20);
+        l.setBackground(surface(c, CARD, 22, BORDER));
+        int p = dp(c, 18);
         l.setPadding(p, p, p, p);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, dp(c, 16));
+        lp.setMargins(0, 0, 0, dp(c, 14));
         l.setLayoutParams(lp);
-        l.setElevation(dp(c, 1));
+        l.setElevation(dp(c, 2));
         l.setClipToPadding(false);
         return l;
+    }
+
+    public static EditText searchField(Context c, String hint) {
+        EditText e = new EditText(c);
+        e.setSingleLine(true);
+        e.setTextSize(14);
+        e.setHint(hint);
+        e.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        e.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        e.setTextColor(TEXT);
+        e.setHintTextColor(TEXT_DIM);
+        e.setPadding(dp(c, 16), dp(c, 11), dp(c, 16), dp(c, 11));
+        ShapeAppearanceModel shape = ShapeAppearanceModel.builder().setAllCornerSizes(dp(c, 16)).build();
+        MaterialShapeDrawable bg = new MaterialShapeDrawable(shape);
+        bg.setFillColor(ColorStateList.valueOf(Color.WHITE));
+        bg.setStroke(dp(c, 1), BORDER);
+        e.setBackground(bg);
+        e.setMinHeight(dp(c, 50));
+        e.setElevation(dp(c, 1));
+        return e;
     }
 
     public static TextView title(Context c, String text, float sizeSp, int color) {
@@ -148,13 +170,14 @@ public class Ui {
         b.setAllCaps(false);
         b.setGravity(Gravity.CENTER);
         b.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-        b.setCornerRadius(dp(c, 18));
+        b.setCornerRadius(dp(c, 16));
         b.setInsetTop(0);
         b.setInsetBottom(0);
         b.setMinHeight(dp(c, 54));
         b.setMinimumHeight(dp(c, 52));
         b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
         b.setBackgroundTintList(ColorStateList.valueOf(primary ? PRIMARY : Color.rgb(237, 246, 241)));
+        if (!primary) b.setStrokeColor(ColorStateList.valueOf(BORDER));
         b.setTextColor(primary ? Color.WHITE : PRIMARY_DARK);
         b.setRippleColor(ColorStateList.valueOf(Color.rgb(190, 226, 211)));
         b.setElevation(primary ? dp(c, 2) : 0);
@@ -217,3 +240,4 @@ public class Ui {
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
     }
 }
+
