@@ -23,7 +23,9 @@ public class OfflineChatActivity extends Activity {
     private boolean busy;
     private FrameLayout frame;
     private View chatV, modelsV, modeV;
-    private final TextView[] tabs = new TextView[3];
+    private final TextView[] tabs = new TextView[4];
+    private View histV; private LinearLayout histList;
+    private ChatStore.Conv cur = null;
 
     private static GradientDrawable bg(int color, int radiusDp, Activity a) {
         GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(Ui.dp(a, radiusDp)); return g;
@@ -47,10 +49,10 @@ public class OfflineChatActivity extends Activity {
         LinearLayout bar = new LinearLayout(this); bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setBackground(bg(Color.argb(40, 255, 255, 255), 24, this));
         bar.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
-        String[] names = {"المحادثة", "النماذج", "الوضع"};
-        for (int i = 0; i < 3; i++) {
+        String[] names = {"المحادثة", "السجل", "النماذج", "الوضع"};
+        for (int i = 0; i < 4; i++) {
             final int idx = i;
-            TextView tv = new TextView(this); tv.setText(names[i]); tv.setTextSize(15); tv.setGravity(Gravity.CENTER);
+            TextView tv = new TextView(this); tv.setText(names[i]); tv.setTextSize(14); tv.setGravity(Gravity.CENTER);
             tv.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
             tv.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { select(idx); } });
             tabs[i] = tv; bar.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -63,7 +65,7 @@ public class OfflineChatActivity extends Activity {
         Ui.rtl(root);
         setContentView(root);
 
-        chatV = buildChat();
+        chatV = buildChat(); histV = buildHist();
         ScrollView ms = new ScrollView(this); LinearLayout mc = new LinearLayout(this); mc.setOrientation(LinearLayout.VERTICAL);
         mc.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14)); mc.addView(OfflineAiUi.build(this, "models")); ms.addView(mc); modelsV = ms;
         ScrollView ds = new ScrollView(this); LinearLayout dc = new LinearLayout(this); dc.setOrientation(LinearLayout.VERTICAL);
@@ -73,8 +75,9 @@ public class OfflineChatActivity extends Activity {
 
     private void select(int i) {
         frame.removeAllViews();
-        frame.addView(i == 0 ? chatV : i == 1 ? modelsV : modeV, new FrameLayout.LayoutParams(-1, -1));
-        for (int k = 0; k < 3; k++) {
+        if (i == 1) fillHist();
+        frame.addView(i == 0 ? chatV : i == 1 ? histV : i == 2 ? modelsV : modeV, new FrameLayout.LayoutParams(-1, -1));
+        for (int k = 0; k < 4; k++) {
             tabs[k].setBackground(k == i ? bg(Color.WHITE, 20, this) : null);
             tabs[k].setTextColor(k == i ? Ui.PRIMARY_DARK : Color.WHITE);
             tabs[k].setTypeface(null, k == i ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
@@ -108,7 +111,7 @@ public class OfflineChatActivity extends Activity {
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2); slp.setMargins(Ui.dp(this, 8), 0, 0, 0);
         row.addView(send, slp);
         TextView clr = new TextView(this); clr.setText("جديدة"); clr.setTextColor(Ui.TEXT_DIM); clr.setTextSize(13); clr.setPadding(Ui.dp(this, 10), 0, 0, 0);
-        clr.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { hist.clear(); list.removeAllViews(); hello(); } });
+        clr.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { newChat(); } });
         row.addView(clr);
         box.addView(row);
         Ui.rtl(box);
@@ -142,11 +145,67 @@ public class OfflineChatActivity extends Activity {
         final TextView wait = new TextView(this); wait.setText("عم يفكر..."); wait.setTextColor(Ui.TEXT_DIM); wait.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0); list.addView(wait);
         new Thread(new Runnable() { @Override public void run() {
             String a;
-            try { a = OfflineAi.chat(OfflineChatActivity.this, new ArrayList<String[]>(hist), q); hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", a}); while (hist.size() > 10) hist.remove(0); }
+            try { a = OfflineAi.chat(OfflineChatActivity.this, new ArrayList<String[]>(hist), q); hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", a}); while (hist.size() > 10) hist.remove(0); store(q, a); }
             catch (Throwable t) { a = "ما اشتغل: " + String.valueOf(t.getMessage()); }
             final String ans = a;
             runOnUiThread(new Runnable() { @Override public void run() { list.removeView(wait); bubble(ans, false); busy = false; } });
         } }).start();
+    }
+
+
+    private void newChat() { cur = null; hist.clear(); list.removeAllViews(); hello(); }
+
+    private synchronized void store(String q, String a) {
+        if (cur == null) { cur = new ChatStore.Conv(); cur.id = ChatStore.newId(); cur.title = q.length() > 40 ? q.substring(0, 40) + "..." : q; }
+        cur.msgs.add(new String[]{"user", q}); cur.msgs.add(new String[]{"assistant", a}); cur.ts = System.currentTimeMillis();
+        ChatStore.save(this, cur);
+    }
+
+    private void open(ChatStore.Conv v) {
+        cur = v; hist.clear(); list.removeAllViews();
+        for (String[] m : v.msgs) bubble(m[1], m[0].equals("user"));
+        int from = Math.max(0, v.msgs.size() - 10);
+        for (int i = from; i < v.msgs.size(); i++) hist.add(v.msgs.get(i));
+        select(0);
+    }
+
+    private View buildHist() {
+        ScrollView sv = new ScrollView(this);
+        histList = new LinearLayout(this); histList.setOrientation(LinearLayout.VERTICAL);
+        histList.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
+        sv.addView(histList);
+        Ui.rtl(histList);
+        return sv;
+    }
+
+    private void fillHist() {
+        histList.removeAllViews();
+        LinearLayout note = Ui.card(this);
+        note.addView(Ui.label(this, "المحادثات بتنحفظ على جوالك بس، بمساحة التطبيق الخاصة. ما بتنرفع ولا بتتزامن ولا بتنبعت لأي مكان، والنسخ الاحتياطي لأندرويد مطفي للتطبيق. بتنمسح لما تمسحها أو تحذف التطبيق."));
+        histList.addView(note);
+        TextView nw = Ui.button(this, "محادثة جديدة", true);
+        nw.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { newChat(); select(0); } });
+        histList.addView(nw);
+        java.util.ArrayList<ChatStore.Conv> all = ChatStore.list(this);
+        if (all.isEmpty()) histList.addView(Ui.label(this, "ما في محادثات محفوظة بعد."));
+        for (final ChatStore.Conv v : all) {
+            LinearLayout c = Ui.card(this);
+            c.addView(Ui.title(this, v.title.length() == 0 ? "محادثة" : v.title, 16, Ui.PRIMARY_DARK));
+            c.addView(Ui.label(this, new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ENGLISH).format(new java.util.Date(v.ts)) + "  •  " + (v.msgs.size() / 2) + " رسائل"));
+            TextView op = Ui.button(this, "فتح", true);
+            op.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { open(v); } });
+            c.addView(op);
+            TextView del = Ui.button(this, "حذف", false);
+            del.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { ChatStore.delete(OfflineChatActivity.this, v.id); if (cur != null && cur.id.equals(v.id)) cur = null; fillHist(); } });
+            c.addView(del);
+            histList.addView(c);
+        }
+        if (!all.isEmpty()) {
+            TextView da = Ui.button(this, "حذف كل المحادثات", false);
+            da.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { ChatStore.deleteAll(OfflineChatActivity.this); cur = null; fillHist(); } });
+            histList.addView(da);
+        }
+        Ui.rtl(histList);
     }
 
     @Override protected void onResume() { super.onResume(); updateSub(); }
