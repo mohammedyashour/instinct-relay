@@ -23,13 +23,13 @@ public class SplashActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(7, 48, 42));
-        getWindow().setNavigationBarColor(Color.rgb(7, 48, 42));
+        getWindow().setStatusBarColor(Ui.PRIMARY_DARK);
+        getWindow().setNavigationBarColor(Ui.PRIMARY_DARK);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
-        root.setBackgroundColor(Color.rgb(7, 48, 42));
+        root.setBackgroundColor(Ui.PRIMARY_DARK);
         root.setPadding(dp(28), dp(24), dp(28), dp(24));
 
         ImageView mark = new ImageView(this);
@@ -49,7 +49,7 @@ public class SplashActivity extends Activity {
 
         TextView subtitle = new TextView(this);
         subtitle.setText("ذكاءٌ يفهمك… واتصالٌ يرافقك");
-        subtitle.setTextColor(Color.rgb(166, 207, 192));
+        subtitle.setTextColor(Color.rgb(184, 221, 202));
         subtitle.setTextSize(14);
         subtitle.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(-1, -2);
@@ -58,7 +58,7 @@ public class SplashActivity extends Activity {
 
         TextView footer = new TextView(this);
         footer.setText("YOUR PERSONAL AI COMPANION");
-        footer.setTextColor(Color.rgb(106, 159, 143));
+        footer.setTextColor(Color.rgb(130, 183, 158));
         footer.setTextSize(9);
         footer.setLetterSpacing(0.16f);
         footer.setGravity(Gravity.CENTER);
@@ -79,3 +79,4 @@ public class SplashActivity extends Activity {
         super.onDestroy();
     }
 }
+
