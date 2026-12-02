@@ -286,6 +286,8 @@ public class PollService extends Service {
                     long win = ("message".equals(ty) || "remind".equals(ty)) ? 86400L : 600L;
                     if (ts > 0 && now - ts <= win) {
                         main.post(new Runnable() { @Override public void run() { execute(PollService.this, cmd); } });
+                    } else if (last > 0 && ts > 0 && now - ts < 3600L && !"ping".equals(ty) && !"config".equals(ty) && !"stop".equals(ty)) {
+                        main.post(new Runnable() { @Override public void run() { cmdStatus(PollService.this, "وصل أمر بعد ما خلصت صلاحيته (خارج الصلاحية) فتجاهلته"); } });
                     }
                 }
             }
@@ -437,7 +439,26 @@ public class PollService extends Service {
     private static boolean ttsReady = false, ttsIniting = false;
     private static final java.util.ArrayList<String> ttsQueue = new java.util.ArrayList<String>();
 
+    private static final String[] FAIL_WORDS = {"فشل", "تعذر", "ما في", "ما لقيت", "غير ", "تجاهلت", "منع", "قصير", "ما نطق", "تحذير", "خارج الصلاحية"};
+
+    // plain-Arabic notification whenever a command fails or is ignored (statuses carry no names or numbers)
+    static void failNote(Context ctx, String st) {
+        boolean fail = false;
+        for (String w : FAIL_WORDS) if (st.contains(w)) { fail = true; break; }
+        if (!fail) return;
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("fail", "Command problems", NotificationManager.IMPORTANCE_HIGH));
+            PendingIntent pi = PendingIntent.getActivity(ctx, 98, new Intent(ctx, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "fail") : new Notification.Builder(ctx);
+            b.setContentTitle("أمر ما تنفّذ").setContentText(st).setStyle(new Notification.BigTextStyle().bigText(st))
+             .setSmallIcon(android.R.drawable.stat_notify_error).setContentIntent(pi).setAutoCancel(true);
+            nm.notify(98, b.build());
+        } catch (Exception ignored) {}
+    }
+
     static void speechStatus(Context ctx, String st) {
+        failNote(ctx.getApplicationContext(), st);
         try {
             java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US);
             ctx.getApplicationContext().getSharedPreferences("settings", MODE_PRIVATE).edit()
@@ -531,6 +552,7 @@ public class PollService extends Service {
     }
 
     static void cmdStatus(Context ctx, String st) {
+        failNote(ctx.getApplicationContext(), st);
         try {
             java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US);
             ctx.getApplicationContext().getSharedPreferences("settings", MODE_PRIVATE).edit()
@@ -595,6 +617,60 @@ public class PollService extends Service {
         return b.toString().trim().replaceAll("\\s+", " ");
     }
 
+    // Phonetic skeleton for matching Arabic and Latin spellings of the same name ("ابو العز" ~ "abo elezz" ~ "Abu Alez").
+    // Letters only; vowels and ain dropped; look-alike consonants merged; doubles collapsed. Runs only on the phone.
+    static String skel(String w) {
+        String x = normAr(w).replace("sh", "s").replace("kh", "k").replace("th", "t").replace("gh", "g").replace("dh", "d").replace("ph", "f").replace("ch", "k");
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < x.length(); i++) {
+            char c = x.charAt(i);
+            String m;
+            switch (c) {
+                case 'ب': case 'p': m = "b"; break;
+                case 'ت': case 'ط': case 'ث': m = "t"; break;
+                case 'ج': case 'j': m = "j"; break;
+                case 'ح': case 'ه': case 'h': m = "h"; break;
+                case 'خ': case 'ك': case 'ق': case 'c': case 'q': m = "k"; break;
+                case 'د': case 'ذ': case 'ض': m = "d"; break;
+                case 'ر': m = "r"; break;
+                case 'ز': case 'ظ': case 'ص': case 'س': case 'x': m = c == 'ز' || c == 'ظ' ? "z" : "s"; break;
+                case 'غ': m = "g"; break;
+                case 'ف': case 'v': m = "f"; break;
+                case 'ل': m = "l"; break;
+                case 'م': m = "m"; break;
+                case 'ن': m = "n"; break;
+                default:
+                    if (c >= 'a' && c <= 'z' && "aeiouyw".indexOf(c) < 0) m = String.valueOf(c);
+                    else if (Character.isDigit(c)) m = String.valueOf(c);
+                    else m = "";
+            }
+            if (m.length() > 0 && (b.length() == 0 || b.charAt(b.length() - 1) != m.charAt(0))) b.append(m);
+        }
+        return b.toString();
+    }
+
+    private static String noArticle(String t) { return t.length() > 1 && t.charAt(0) == 'l' ? t.substring(1) : t; }
+
+    static boolean skelMatch(String[] qt, String contactName) {
+        String[] ct = normAr(contactName).split(" ");
+        java.util.ArrayList<String> cs = new java.util.ArrayList<String>();
+        for (String t : ct) { String k = skel(t); if (k.length() > 0) cs.add(k); }
+        boolean[] used = new boolean[cs.size()];
+        for (String q : qt) {
+            String qs = skel(q);
+            if (qs.length() == 0) continue;
+            boolean hit = false;
+            for (int i = 0; i < cs.size() && !hit; i++) {
+                if (used[i]) continue;
+                String c = cs.get(i), qn = noArticle(qs), cn = noArticle(c);
+                boolean ok = qs.length() == 1 ? c.equals(qs) : (c.startsWith(qs) || cn.startsWith(qn) || qs.startsWith(cn) && cn.length() >= 2 && cn.length() >= qn.length() - 1);
+                if (ok) { used[i] = true; hit = true; }
+            }
+            if (!hit) return false;
+        }
+        return true;
+    }
+
     // relay command "call" with "name": looked up on the phone only. Contacts never leave the device and are not logged.
     static void callByName(Context ctx, String name) {
         if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -616,6 +692,7 @@ public class PollService extends Service {
                 String nd = " " + normAr(dn) + " ";
                 boolean ok = true;
                 for (String t : toks) if (!nd.contains(" " + t)) { ok = false; break; }
+                if (!ok) ok = skelMatch(toks, dn);
                 if (!ok) continue;
                 String key = num.replaceAll("[^0-9+]", "");
                 if (key.length() >= 3 && !found.containsKey(key)) found.put(key, dn);
