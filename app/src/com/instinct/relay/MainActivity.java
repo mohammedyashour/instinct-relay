@@ -448,6 +448,7 @@ public class MainActivity extends Activity {
                     TextView info = Ui.label(MainActivity.this, "آخر تحديث " + f.format(new Date(m.optLong("at") * 1000L)) + "  -  بتنمسح تلقائيا " + f.format(new Date(m.optLong("exp") * 1000L)));
                     list.addView(info);
                     JSONArray it = m.optJSONArray("items");
+                    int visibleItems = 0;
                     String cur = "";
                     LinearLayout card = null;
                     for (int i = 0; it != null && i < it.length(); i++) {
@@ -463,6 +464,7 @@ public class MainActivity extends Activity {
                         final String txt = o.optString("t");
                         if (memoryFilter.length() > 0 && !txt.toLowerCase(new Locale("ar")).contains(memoryFilter)
                                 && !sec.toLowerCase(new Locale("ar")).contains(memoryFilter)) continue;
+                        visibleItems++;
                         LinearLayout row = new LinearLayout(MainActivity.this);
                         row.setOrientation(LinearLayout.VERTICAL);
                         row.setPadding(0, Ui.dp(MainActivity.this, 10), 0, Ui.dp(MainActivity.this, 4));
@@ -476,7 +478,7 @@ public class MainActivity extends Activity {
                         row.addView(acts);
                         card.addView(row);
                     }
-                    if (it != null && it.length() > 0 && list.getChildCount() == 0)
+                    if (memoryFilter.length() > 0 && visibleItems == 0)
                         list.addView(note("ما لقينا نتيجة مطابقة. جرّب كلمة ثانية."));
                 }
                 TextView add = Ui.button(MainActivity.this, "أضف شي للذاكرة", true);
