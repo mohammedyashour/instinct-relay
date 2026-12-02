@@ -21,15 +21,15 @@ import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.shape.ShapeAppearanceModel;
 
 public class Ui {
-    public static final int PRIMARY = Color.rgb(16, 112, 86);
+    public static final int PRIMARY = Color.rgb(14, 107, 82);
     public static final int PRIMARY_DARK = Color.rgb(7, 57, 48);
     public static final int ACCENT = Color.rgb(115, 178, 132);
-    public static final int BG = Color.rgb(246, 248, 245);
+    public static final int BG = Color.rgb(244, 247, 244);
     public static final int CARD = Color.WHITE;
-    public static final int TEXT = Color.rgb(20, 37, 31);
-    public static final int TEXT_DIM = Color.rgb(105, 122, 114);
+    public static final int TEXT = Color.rgb(16, 32, 25);
+    public static final int TEXT_DIM = Color.rgb(79, 96, 87);
     public static final int DANGER = Color.rgb(181, 55, 49);
-    public static final int BORDER = Color.rgb(229, 235, 230);
+    public static final int BORDER = Color.rgb(227, 234, 229);
     public static final int SOFT = Color.rgb(232, 242, 235);
 
     /** vector icon drawable tinted to a color, sized in dp */
@@ -124,6 +124,10 @@ public class Ui {
     }
 
     public static LinearLayout actionTile(Context c, int iconRes, String title, String subtitle) {
+        return actionTile(c, iconRes, title, subtitle, PRIMARY, SOFT);
+    }
+
+    public static LinearLayout actionTile(Context c, int iconRes, String title, String subtitle, int fg, int bgTint) {
         LinearLayout tile = new LinearLayout(c);
         tile.setOrientation(LinearLayout.HORIZONTAL);
         tile.setGravity(Gravity.CENTER_VERTICAL);
@@ -134,8 +138,8 @@ public class Ui {
         tile.setClickable(true);
         tile.setFocusable(true);
         FrameLayout iconWrap = new FrameLayout(c);
-        iconWrap.setBackground(rounded(SOFT, 15, c));
-        ImageView icon = iconView(c, iconRes, PRIMARY, 22);
+        iconWrap.setBackground(rounded(bgTint, 15, c));
+        ImageView icon = iconView(c, iconRes, fg, 22);
         FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(dp(c, 22), dp(c, 22), Gravity.CENTER);
         iconWrap.addView(icon, ip);
         tile.addView(iconWrap, new LinearLayout.LayoutParams(dp(c, 42), dp(c, 42)));
@@ -232,11 +236,11 @@ public class Ui {
         b.setAllCaps(false);
         b.setGravity(Gravity.CENTER);
         b.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-        b.setCornerRadius(dp(c, 16));
+        b.setCornerRadius(dp(c, 18));
         b.setInsetTop(0);
         b.setInsetBottom(0);
-        b.setMinHeight(dp(c, 54));
-        b.setMinimumHeight(dp(c, 52));
+        b.setMinHeight(dp(c, 56));
+        b.setMinimumHeight(dp(c, 56));
         b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
         b.setBackgroundTintList(ColorStateList.valueOf(primary ? PRIMARY : Color.rgb(237, 246, 241)));
         if (!primary) b.setStrokeColor(ColorStateList.valueOf(BORDER));
