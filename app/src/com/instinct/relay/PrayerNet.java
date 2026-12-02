@@ -19,12 +19,13 @@ import java.util.Locale;
 // overnight notifications survive going offline. No personal data is ever sent:
 // the request carries only coordinates, a date and a method id.
 public class PrayerNet {
+    static double r2(double v) { return Math.round(v * 100.0) / 100.0; }
     static boolean enabled(Context c) { return c.getSharedPreferences("settings", 0).getBoolean("prayer_online", false); }
     static void setEnabled(Context c, boolean v) { c.getSharedPreferences("settings", 0).edit().putBoolean("prayer_online", v).apply(); }
 
     // One cache file per (month, city, method): M-yyyy_lat_lon_method.json, per the v2.42 spec.
     private static File monthFile(Context c, double lat, double lon, String month, int apiMethod) {
-        return new File(c.getFilesDir(), "prayer_cache/" + month + "_" + lat + "_" + lon + "_" + apiMethod + ".json");
+        return new File(c.getFilesDir(), "prayer_cache/" + month + "_" + r2(lat) + "_" + r2(lon) + "_" + apiMethod + ".json");
     }
 
     /** Returns the API data object for one day (from the month cache, fetched if needed), or null. Never throws. */
@@ -56,7 +57,7 @@ public class PrayerNet {
     private static boolean fetchMonth(Context c, double lat, double lon, Calendar cal, int api, File f) {
         try {
             String url = "https://api.aladhan.com/v1/calendar/" + new SimpleDateFormat("yyyy/M", Locale.US).format(cal.getTime())
-                    + "?latitude=" + lat + "&longitude=" + lon + "&method=" + api;
+                    + "?latitude=" + r2(lat) + "&longitude=" + r2(lon) + "&method=" + api;
             HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
             con.setConnectTimeout(10000); con.setReadTimeout(15000);
             if (con.getResponseCode() != 200) return false;
@@ -75,7 +76,7 @@ public class PrayerNet {
             prune(c);
             // From day 25 also cache next month so month flips never gap.
             if (cal.get(Calendar.DAY_OF_MONTH) >= 25) {
-                Calendar next = (Calendar) cal.clone(); next.add(Calendar.MONTH, 1);
+                Calendar next = (Calendar) cal.clone(); next.set(Calendar.DAY_OF_MONTH, 1); next.add(Calendar.MONTH, 1); // day 1: the next month never prefetches again
                 File nf = monthFile(c, lat, lon, new SimpleDateFormat("M-yyyy", Locale.US).format(next.getTime()), api);
                 if (!nf.exists()) fetchMonth(c, lat, lon, next, api, nf);
             }
@@ -85,6 +86,7 @@ public class PrayerNet {
 
     // Keep current + previous + next month files only.
     private static void prune(Context c) {
+        try { File[] ot = new File(c.getFilesDir(), "prayer_cache").listFiles(); if (ot != null) for (File x : ot) if (x.getName().endsWith(".tmp")) x.delete(); } catch (Throwable ignored) {}
         try {
             File[] fs = new File(c.getFilesDir(), "prayer_cache").listFiles();
             if (fs == null) return;

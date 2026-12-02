@@ -294,7 +294,7 @@ public class OfflineAi {
             }
             int n = history.size() + 2;
             String[] roles = new String[n], cs = new String[n];
-            roles[0] = "system"; cs[0] = SYSTEM;
+            roles[0] = "system"; cs[0] = SYSTEM + LocalMemory.promptBlock(ctx);
             for (int i = 0; i < history.size(); i++) { roles[i + 1] = history.get(i)[0]; cs[i + 1] = history.get(i)[1]; }
             roles[n - 1] = "user"; cs[n - 1] = userText;
             final StringBuilder cur = new StringBuilder(); final StringBuilder all = new StringBuilder();
@@ -336,7 +336,7 @@ public class OfflineAi {
             }
             int n = history.size() + 2;
             String[] roles = new String[n], cs = new String[n];
-            roles[0] = "system"; cs[0] = SYSTEM;
+            roles[0] = "system"; cs[0] = SYSTEM + LocalMemory.promptBlock(ctx);
             for (int i = 0; i < history.size(); i++) { roles[i + 1] = history.get(i)[0]; cs[i + 1] = history.get(i)[1]; }
             roles[n - 1] = "user"; cs[n - 1] = userText;
             byte[] r = Native.llmChat(llm, roles, cs, 200, 0.6f);

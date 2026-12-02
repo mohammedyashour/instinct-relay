@@ -949,6 +949,47 @@ public class MainActivity extends Activity {
         return t;
     }
 
+    private void editLocalMemory(final LinearLayout box, final String id, String old) {
+        final EditText et = new EditText(this); et.setText(old == null ? "" : old); et.setTextSize(15); et.setMinLines(2);
+        et.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); et.setGravity(Gravity.RIGHT | Gravity.TOP);
+        new android.app.AlertDialog.Builder(this).setTitle(id == null ? "أضف للذاكرة" : "عدّل").setView(et)
+            .setPositiveButton("حفظ", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                if (!LocalMemory.put(MainActivity.this, id, et.getText().toString())) Toast.makeText(MainActivity.this, "ما انحفظ (فاضي أو الذاكرة ممتلئة)", Toast.LENGTH_LONG).show();
+                fillLocalMemory(box); } })
+            .setNegativeButton("إلغاء", null).show();
+    }
+
+    // The on-device memory shared by the offline chat model and Phoenix: view, add, edit, delete. Stays on the phone, never synced.
+    private void fillLocalMemory(final LinearLayout box) {
+        box.removeAllViews();
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.title(this, "ذاكرة الجوال (للذكاء)", 17, Ui.PRIMARY_DARK));
+        card.addView(Ui.label(this, "اللي بتكتبه هون بيقراه الذكاء الأوفلاين وفينكس. بيضل على جوالك بس، ما بينرفع ولا بيتزامن."));
+        java.util.ArrayList<LocalMemory.Item> items = LocalMemory.list(this);
+        for (final LocalMemory.Item it : items) {
+            LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.VERTICAL); row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
+            TextView t = new TextView(this); t.setText(it.text); t.setTextSize(15); t.setTextColor(Ui.TEXT); row.addView(t);
+            LinearLayout acts = new LinearLayout(this); acts.setOrientation(LinearLayout.HORIZONTAL);
+            acts.addView(link("تعديل", Ui.PRIMARY, new View.OnClickListener() { @Override public void onClick(View v) { editLocalMemory(box, it.id, it.text); } }));
+            acts.addView(link("حذف", Ui.DANGER, new View.OnClickListener() { @Override public void onClick(View v) { LocalMemory.delete(MainActivity.this, it.id); fillLocalMemory(box); } }));
+            row.addView(acts); card.addView(row);
+        }
+        if (items.isEmpty()) card.addView(note("فاضية. أضف شي بيفيد المساعد، مثلاً اسمك أو اهتماماتك."));
+        TextView add = Ui.button(this, "أضف للذاكرة", true);
+        add.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { editLocalMemory(box, null, ""); } });
+        card.addView(add);
+        card.addView(Ui.label(this, "استخدام الذاكرة بالذكاء الأوفلاين"));
+        addOptions(card, new String[]{"مطفي", "شغال"}, LocalMemory.useInAi(this) ? 1 : 0,
+            new OnPick() { @Override public void pick(int i) { Store.sp(MainActivity.this).edit().putBoolean("local_mem_ai", i == 1).apply(); } });
+        if (!items.isEmpty()) {
+            TextView clr = Ui.button(this, "امسح ذاكرة الجوال", false); clr.setTextColor(Ui.DANGER);
+            clr.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                new android.app.AlertDialog.Builder(MainActivity.this).setTitle("مسح كل ذاكرة الجوال؟").setPositiveButton("مسح", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { LocalMemory.clear(MainActivity.this); fillLocalMemory(box); } }).setNegativeButton("إلغاء", null).show(); } });
+            card.addView(clr);
+        }
+        box.addView(card);
+    }
+
     private void buildMem() {
         memoryFilter = "";
         final LinearLayout root = page("الذاكرة", "شو بتذكر عنك. التعديل بيتم عن طريق واتساب", true);
@@ -956,6 +997,9 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, -2);
         searchLp.bottomMargin = Ui.dp(this, 14);
         root.addView(search, searchLp);
+        final LinearLayout lmBox = new LinearLayout(this); lmBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(lmBox);
+        fillLocalMemory(lmBox);
         final LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         root.addView(list);
@@ -1680,12 +1724,6 @@ public class MainActivity extends Activity {
         int pb = s.getInt("prayer_before", 0);
         addOptions(pr, new String[]{"بدون", "5 دقايق", "10 دقايق", "15 دقيقة"}, pb == 5 ? 1 : pb == 10 ? 2 : pb == 15 ? 3 : 0,
                 new OnPick() { @Override public void pick(int i) { s.edit().putInt("prayer_before", i == 1 ? 5 : i == 2 ? 10 : i == 3 ? 15 : 0).apply(); } });
-        pr.addView(Ui.label(this, "الاتصال بالاسم: مباشرة فقط لما يتطابق الاسم تماماً، وغير هيك إشعار تأكيد (الأكثر أماناً). خيار 'دايماً مباشر' بيتصل بأقرب اسم حتى لو مش مضبوط (ممكن يتصل بالشخص الغلط). لو في اسمين متقاربين بيسأل دايماً."));
-        addOptions(pr, new String[]{"تأكيد لو مش تام", "دايماً مباشر"}, s.getBoolean("call_weak_direct", false) ? 1 : 0,
-                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("call_weak_direct", i == 1).apply(); } });
-        pr.addView(Ui.label(this, "اتصال برقم مش محفوظ بجهات الاتصال (أمر من إنستينكت): الافتراضي إشعار تأكيد. 'مباشر' بيتصل بأي رقم يوصل بالأمر."));
-        addOptions(pr, new String[]{"تأكيد", "مباشر"}, s.getBoolean("call_unknown_direct", false) ? 1 : 0,
-                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("call_unknown_direct", i == 1).apply(); } });
         pr.addView(Ui.label(this, "طريقة الحساب"));
         addOptions(pr, new String[]{"مصرية (الافتراضي)", "رابطة العالم", "كراتشي", "أم القرى"}, Prayer.method(this),
                 new OnPick() { @Override public void pick(int i) { s.edit().putInt("prayer_method", i).apply(); } });
@@ -1776,7 +1814,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.46");
+        ver.setText("الإصدار 2.47");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
@@ -1929,6 +1967,13 @@ public class MainActivity extends Activity {
         p1.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             requestPermissions(new String[]{"android.permission.CALL_PHONE", "android.permission.READ_CONTACTS", "android.permission.RECORD_AUDIO"}, 7); } });
         c.addView(p1);
+        c.addView(Ui.label(this, "الاتصال بالاسم: مباشرة فقط لما يتطابق الاسم تماماً، وغير هيك إشعار تأكيد (الأكثر أماناً). خيار 'دايماً مباشر' بيتصل بأقرب اسم حتى لو مش مضبوط (ممكن يتصل بالشخص الغلط). لو في اسمين متقاربين بيسأل دايماً."));
+        final SharedPreferences cs = getSharedPreferences("settings", MODE_PRIVATE);
+        addOptions(c, new String[]{"تأكيد لو مش تام", "دايماً مباشر"}, cs.getBoolean("call_weak_direct", false) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { cs.edit().putBoolean("call_weak_direct", i == 1).apply(); } });
+        c.addView(Ui.label(this, "اتصال برقم مش محفوظ بجهات الاتصال (أمر من إنستينكت): الافتراضي إشعار تأكيد. 'مباشر' بيتصل بأي رقم يوصل بالأمر."));
+        addOptions(c, new String[]{"تأكيد", "مباشر"}, cs.getBoolean("call_unknown_direct", false) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { cs.edit().putBoolean("call_unknown_direct", i == 1).apply(); } });
         TextView p2 = Ui.button(this, "إعادة تشغيل شاشة الأذونات الأولى", false);
         p2.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { wizIndex = 0; wizNext(); } });
         c.addView(p2);

@@ -838,6 +838,7 @@ public class PollService extends Service {
         for (int i = 1; i < cands.size(); i++) {
             Object[] c = cands.get(i);
             if (normAr((String) c[0]).equals(topName) && (Integer) c[2] == topTier) { ambiguous = true; break; } // same name, other number
+            if ((Integer) c[2] == topTier) { ambiguous = true; break; } // any other contact in the same tier: ask, never guess
             if (secondTier == 0) { secondTier = (Integer) c[2]; secondLev = (Integer) c[3]; }
         }
         boolean weakDirect = settings(ctx).getBoolean("call_weak_direct", false); // default: only an exact name dials without a tap
@@ -885,7 +886,7 @@ public class PollService extends Service {
         if (now - p.getLong("last_call_ts", 0) < 60000L) { cmdStatus(ctx, "اتصال: تجاهلت أمر ثاني خلال دقيقة"); return; }
         if (!p.getBoolean("call_unknown_direct", false) && !isKnownNumber(ctx, n)) {
             cmdStatus(ctx, "اتصال: رقم مش بجهات الاتصال، أكّد من الإشعار");
-            actionNote(ctx, "اتصال برقم جديد؟ " + (label.length() > 0 ? label : n), "الرقم " + n + " مش محفوظ عندك. اضغط للاتصال (ما رح أتصل قبل ما تأكد)", new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n))));
+            actionNote(ctx, "اتصال برقم جديد؟ " + n, "الرقم مش محفوظ عندك (الاسم المرسل مش موثوق: " + (label.length() > 20 ? label.substring(0, 20) : label) + "). اضغط للاتصال (ما رح أتصل قبل ما تأكد)", new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n))));
             return;
         }
         Store.log(ctx, "call", n + " " + label);
