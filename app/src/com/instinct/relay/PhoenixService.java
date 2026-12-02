@@ -55,7 +55,7 @@ public class PhoenixService extends Service {
         }
         if (ACT_HALT.equals(act)) {
             Orus.stop(); try { if (sysTts != null) sysTts.stop(); } catch (Exception ignored) {}
-            busy = false; cmdMode = false; killRec();
+            OfflineAi.stopRecording(); busy = false; cmdMode = false; killRec();
             PhoenixScreen.set("idle", "", "");
             if (running) h.postDelayed(relisten, 300);
             return START_STICKY;
@@ -200,6 +200,7 @@ public class PhoenixService extends Service {
     private void listen() {
         if (!running || busy) return;
         killRec();
+        if (cmdMode && OfflineAi.offlineMode(this)) { offlineTurn(); return; }
         try {
             rec = SpeechRecognizer.createSpeechRecognizer(this);
             rec.setRecognitionListener(new RecognitionListener() {
@@ -238,6 +239,33 @@ public class PhoenixService extends Service {
         }
     }
 
+    // Offline conversation turn: record, recognise on the phone, answer with the local model. No internet is used.
+    private void offlineTurn() {
+        busy = true;
+        final android.content.Context ctx = getApplicationContext();
+        PhoenixScreen.set("listening", "", "");
+        new Thread(new Runnable() { @Override public void run() {
+            String heard = ""; String err = null;
+            try {
+                if (!OfflineAi.ready(ctx)) err = "الوضع أوفلاين بس النماذج مو جاهزة. نزّلها من إعدادات الصوت بدون إنترنت.";
+                else {
+                    float[] pcm = OfflineAi.record(ctx, null);
+                    if (pcm != null) { PhoenixScreen.set("thinking", "", ""); heard = OfflineAi.transcribe(ctx, pcm); }
+                }
+            } catch (Throwable t) { err = "تعذر فهم الكلام بدون إنترنت."; status("خطأ الأوفلاين: " + String.valueOf(t.getMessage())); }
+            final String hh = heard, ee = err;
+            h.post(new Runnable() { @Override public void run() {
+                busy = false;
+                if (ee != null) { cmdMode = false; deliver(ctx, ee, ""); return; }
+                if (hh.length() == 0) { cmdMode = false; status("انتهت المحادثة، اضغط فينكس لتحكي"); PhoenixScreen.set("idle", null, null); h.postDelayed(relisten, 300); return; }
+                cmdMode = false;
+                if (PhoenixActions.pending != null) confirmReply(hh);
+                else if (isBye(hh)) { PhoenixScreen.set("idle", null, null); h.postDelayed(relisten, 300); }
+                else handle(hh);
+            } });
+        } }).start();
+    }
+
     private static boolean isBye(String heard) {
         String t = " " + PollService.normAr(heard) + " ";
         String[] w = {"شكرا", "يسلمو", "خلص", "خلصنا", "باي", "مع السلامه", "بس هيك", "كفايه", "بلاش", "اسكت", "وقف", "bye", "thanks", "stop"};
@@ -274,14 +302,18 @@ public class PhoenixService extends Service {
             @Override public void run() {
                 String ans;
                 try {
-                    String raw = Phoenix.ask(ctx, new ArrayList<String[]>(hist), q);
-                    ans = PhoenixActions.run(ctx, raw).say; // runs calls, alarms, app opening; SMS only stages a confirmation
+                    if (OfflineAi.offlineMode(ctx)) {
+                        ans = OfflineAi.chat(ctx, new ArrayList<String[]>(hist), q); // offline: text only, never runs an action
+                    } else {
+                        String raw = Phoenix.ask(ctx, new ArrayList<String[]>(hist), q);
+                        ans = PhoenixActions.run(ctx, raw).say; // runs calls, alarms, app opening; SMS only stages a confirmation
+                    }
                     hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", ans});
                     while (hist.size() > 12) hist.remove(0);
                     status("جاوبت");
                 } catch (Throwable e) {
                     status("تعذر سؤال الذكاء الاصطناعي: " + String.valueOf(e.getMessage()).replaceAll("key=[^&\\s]+", ""));
-                    ans = "ما قدرت أوصل للذكاء الاصطناعي. شوف صفحة فينكس.";
+                    ans = OfflineAi.offlineMode(ctx) ? "ما قدرت أجاوب بدون إنترنت. شوف إعدادات الأوفلاين." : "ما قدرت أوصل للذكاء الاصطناعي. شوف صفحة فينكس.";
                 }
                 deliver(ctx, ans, q);
             }
@@ -331,7 +363,8 @@ public class PhoenixService extends Service {
         final String part = parts.get(i);
         final Runnable next = new Runnable() { @Override public void run() { speakChunks(ctx, parts, i + 1, done); } };
         final Runnable sys = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(part, next); } }); } };
-        if (Orus.enabled(ctx) || OfflineVoice.ready(ctx)) Speech.say(ctx, part, next, sys);
+        if (OfflineAi.offlineMode(ctx)) { if (OfflineVoice.ready(ctx)) OfflineVoice.speak(ctx, part, next, sys); else sys.run(); }
+        else if (Orus.enabled(ctx) || OfflineVoice.ready(ctx)) Speech.say(ctx, part, next, sys);
         else sys.run();
     }
 

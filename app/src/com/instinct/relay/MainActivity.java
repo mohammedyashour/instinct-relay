@@ -1613,12 +1613,12 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.28");
+        ver.setText("الإصدار 2.29");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
         sys.setTag("system"); root.addView(sys);
-        if ("offline".equals(settingsSection)) root.addView(OfflineVoiceUi.build(this), 1);
+        if ("offline".equals(settingsSection)) { root.addView(OfflineAiUi.build(this), 1); root.addView(OfflineVoiceUi.build(this), 1); }
         if ("calls".equals(settingsSection)) { View cc = callsCard(); cc.setTag("calls"); root.addView(cc, 1); }
         root.addView(backRow(), 1);
         for (int q = root.getChildCount() - 1; q >= 2; q--) {
@@ -1631,7 +1631,7 @@ public class MainActivity extends Activity {
 
     private static final String[][] SECTIONS = {
         {"phoenix", "فينكس (المساعد الصوتي)", "هاي فينكس، مفتاح الذكاء الاصطناعي، صوت Orus", "فينكس هاي مساعد ذكاء مفتاح gemini orus"},
-        {"offline", "الصوت بدون إنترنت", "أصوات عربية محلية للمنبه والفجر بدون إنترنت، مع زر تجربة", "صوت بدون انترنت اوفلاين محلي offline tts نموذج تنزيل"},
+        {"offline", "الصوت والمحادثة بدون إنترنت", "أصوات محلية، فهم كلام ومحادثة بدون إنترنت، واختيار أونلاين أو أوفلاين", "صوت بدون انترنت اوفلاين محلي offline tts نموذج تنزيل محادثة qwen فهم كلام موونشاين"},
         {"voice", "الصوت والنطق", "اللغة، السرعة، المحرك، نطق التنبيهات", "صوت نطق tts سرعة نبرة لغة محرك تنبيهات"},
         {"calls", "الاتصال والمكالمات", "فحص الأوامر، أذونات الاتصال والمايك وجهات الاتصال", "اتصال مكالمة اتصل اذونات إذن مايك جهات contacts dialer فحص"},
         {"alarm", "المنبه", "مدة الرنين، الصوت، عدم الإزعاج", "منبه رنين alarm"},

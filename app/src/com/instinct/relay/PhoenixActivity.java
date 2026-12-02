@@ -78,6 +78,15 @@ public class PhoenixActivity extends Activity {
         sms.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { requestPermissions(new String[]{"android.permission.READ_CONTACTS", "android.permission.CALL_PHONE"}, 9); } });
         ctl.addView(sms);
         ctl.addView(Ui.label(this, "بأوامر الصوت بقدر: أتصل بحدا (عبر تطبيق الهاتف الرسمي)، أحط منبه، أفتح تطبيق، أجهّز رسالة واتساب، أو أبعت SMS. للـ SMS بقرألك الرسالة وبسألك، وبعد ما تقول «أرسل» بفتحلك الرسالة جاهزة وإنت بتضغط إرسال."));
+        ctl.addView(Ui.label(this, "نمط فينكس (اختيار واحد، بدون تحويل تلقائي): أونلاين = Gemini، نص سؤالك بيتبعت لـ Google. أوفلاين = كل شي على الجوال، الرد نص فقط وبدون تنفيذ مكالمات أو رسائل."));
+        final TextView modeOn = Ui.button(this, "فينكس أونلاين (Gemini)" + (OfflineAi.offlineMode(this) ? "" : "  ✓"), !OfflineAi.offlineMode(this));
+        final TextView modeOff = Ui.button(this, "فينكس أوفلاين" + (OfflineAi.offlineMode(this) ? "  ✓" : ""), OfflineAi.offlineMode(this));
+        modeOn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            OfflineAi.setMode(PhoenixActivity.this, "online"); modeOn.setText("فينكس أونلاين (Gemini)  ✓"); modeOff.setText("فينكس أوفلاين"); } });
+        modeOff.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            OfflineAi.setMode(PhoenixActivity.this, "offline"); modeOff.setText("فينكس أوفلاين  ✓"); modeOn.setText("فينكس أونلاين (Gemini)");
+            if (!OfflineAi.ready(PhoenixActivity.this)) android.widget.Toast.makeText(PhoenixActivity.this, "نزّل نماذج الأوفلاين من الإعدادات أول", android.widget.Toast.LENGTH_LONG).show(); } });
+        ctl.addView(modeOn); ctl.addView(modeOff);
         TextView auto = Ui.button(this, "التشغيل التلقائي: " + (s.getBoolean("ph_auto", true) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);
         auto.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             boolean n = !s.getBoolean("ph_auto", true); s.edit().putBoolean("ph_auto", n).apply();
