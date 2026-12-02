@@ -2,22 +2,32 @@ package com.instinct.relay;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
 
-// Typed chat with the offline model. Text in, text out. Nothing is sent to the internet, and it cannot run any action.
+// The offline AI hub: tabs for the typed chat, the models (download / test / delete) and the mode (online or offline).
+// The typed chat uses the offline model only: nothing is sent to the internet and it cannot run any action.
 public class OfflineChatActivity extends Activity {
-    private LinearLayout list; private ScrollView scroll; private EditText input; private TextView send;
+    private LinearLayout list; private ScrollView scroll; private EditText input; private TextView send, sub;
     private final ArrayList<String[]> hist = new ArrayList<String[]>();
     private boolean busy;
+    private FrameLayout frame;
+    private View chatV, modelsV, modeV;
+    private final TextView[] tabs = new TextView[3];
+
+    private static GradientDrawable bg(int color, int radiusDp, Activity a) {
+        GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(Ui.dp(a, radiusDp)); return g;
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -25,37 +35,101 @@ public class OfflineChatActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
-        int p = Ui.dp(this, 14);
-        root.setPadding(p, Ui.dp(this, 36), p, p);
-        TextView title = Ui.title(this, "محادثة نصية بدون إنترنت", 19, Ui.PRIMARY_DARK);
-        root.addView(title);
-        root.addView(Ui.label(this, "النموذج: " + OfflineAi.byId(OfflineAi.chosenLlm(this)).label + ". كله على جوالك، ما بيتبعت شي للإنترنت، والرد نص فقط. ممكن يغلط، خصوصاً بالعربي."));
-        scroll = new ScrollView(this);
-        list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(list);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
-        input = new EditText(this);
-        input.setHint("اكتب سؤالك"); input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        input.setMaxLines(4);
-        row.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
-        send = Ui.button(this, "إرسال", true);
-        row.addView(send, new LinearLayout.LayoutParams(-2, -2));
-        root.addView(row);
+        // header
+        LinearLayout head = new LinearLayout(this); head.setOrientation(LinearLayout.VERTICAL);
+        head.setBackgroundColor(Ui.PRIMARY_DARK);
+        head.setPadding(Ui.dp(this, 18), Ui.dp(this, 40), Ui.dp(this, 18), Ui.dp(this, 16));
+        TextView t = new TextView(this); t.setText("فينكس بدون إنترنت"); t.setTextSize(22); t.setTextColor(Color.WHITE); t.setTypeface(null, android.graphics.Typeface.BOLD);
+        head.addView(t);
+        sub = new TextView(this); sub.setTextSize(13); sub.setTextColor(Color.rgb(200, 226, 210)); sub.setPadding(0, Ui.dp(this, 4), 0, 0);
+        head.addView(sub);
+        // tabs (pill style)
+        LinearLayout bar = new LinearLayout(this); bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setBackground(bg(Color.argb(40, 255, 255, 255), 24, this));
+        bar.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+        String[] names = {"المحادثة", "النماذج", "الوضع"};
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            TextView tv = new TextView(this); tv.setText(names[i]); tv.setTextSize(15); tv.setGravity(Gravity.CENTER);
+            tv.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            tv.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { select(idx); } });
+            tabs[i] = tv; bar.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2); blp.setMargins(0, Ui.dp(this, 14), 0, 0);
+        head.addView(bar, blp);
+        root.addView(head);
+        frame = new FrameLayout(this);
+        root.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1f));
         Ui.rtl(root);
         setContentView(root);
-        if (!OfflineAi.llmReady(this)) bubble("نزّل نموذج محادثة من الإعدادات > الصوت والمحادثة بدون إنترنت أول.", false);
+
+        chatV = buildChat();
+        ScrollView ms = new ScrollView(this); LinearLayout mc = new LinearLayout(this); mc.setOrientation(LinearLayout.VERTICAL);
+        mc.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14)); mc.addView(OfflineAiUi.build(this, "models")); ms.addView(mc); modelsV = ms;
+        ScrollView ds = new ScrollView(this); LinearLayout dc = new LinearLayout(this); dc.setOrientation(LinearLayout.VERTICAL);
+        dc.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14)); dc.addView(OfflineAiUi.build(this, "mode")); ds.addView(dc); modeV = ds;
+        select(getIntent().getIntExtra("tab", 0));
+    }
+
+    private void select(int i) {
+        frame.removeAllViews();
+        frame.addView(i == 0 ? chatV : i == 1 ? modelsV : modeV, new FrameLayout.LayoutParams(-1, -1));
+        for (int k = 0; k < 3; k++) {
+            tabs[k].setBackground(k == i ? bg(Color.WHITE, 20, this) : null);
+            tabs[k].setTextColor(k == i ? Ui.PRIMARY_DARK : Color.WHITE);
+            tabs[k].setTypeface(null, k == i ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        }
+        updateSub();
+    }
+
+    private void updateSub() {
+        String m = OfflineAi.byId(OfflineAi.chosenLlm(this)).label;
+        sub.setText((OfflineAi.llmReady(this) ? "النموذج: " : "ما في نموذج منزّل: ") + m + "  •  كله على جوالك");
+    }
+
+    private View buildChat() {
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+        scroll = new ScrollView(this);
+        list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+        scroll.addView(list);
+        box.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackgroundColor(Color.WHITE);
+        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 10));
+        input = new EditText(this);
+        input.setHint("اكتب سؤالك"); input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setMaxLines(4); input.setBackground(bg(Ui.SOFT, 22, this));
+        input.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+        row.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
+        send = new TextView(this); send.setText("إرسال"); send.setTextColor(Color.WHITE); send.setTextSize(15); send.setGravity(Gravity.CENTER);
+        send.setBackground(bg(Ui.PRIMARY, 22, this));
+        send.setPadding(Ui.dp(this, 20), Ui.dp(this, 11), Ui.dp(this, 20), Ui.dp(this, 11));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2); slp.setMargins(Ui.dp(this, 8), 0, 0, 0);
+        row.addView(send, slp);
+        TextView clr = new TextView(this); clr.setText("جديدة"); clr.setTextColor(Ui.TEXT_DIM); clr.setTextSize(13); clr.setPadding(Ui.dp(this, 10), 0, 0, 0);
+        clr.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { hist.clear(); list.removeAllViews(); hello(); } });
+        row.addView(clr);
+        box.addView(row);
+        Ui.rtl(box);
         send.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { go(); } });
+        hello();
+        return box;
+    }
+
+    private void hello() {
+        bubble(OfflineAi.llmReady(this) ? "أهلاً، أنا فينكس بدون إنترنت. اسألني أي شي بسيط. جوابي نص فقط وممكن أغلط." : "ما في نموذج محادثة منزّل. افتح تبويب «النماذج» ونزّل واحد.", false);
     }
 
     private void bubble(String t, boolean me) {
         TextView v = new TextView(this);
-        v.setText(t); v.setTextSize(16); v.setTextColor(me ? Color.WHITE : Ui.TEXT);
-        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(); gd.setColor(me ? Ui.PRIMARY : Color.WHITE); gd.setCornerRadius(Ui.dp(this, 18)); gd.setStroke(1, Ui.BORDER); v.setBackground(gd);
-        int p = Ui.dp(this, 12); v.setPadding(p, p, p, p);
-        v.setTextIsSelectable(true);
+        v.setText(t); v.setTextSize(16); v.setTextColor(me ? Color.WHITE : Ui.TEXT); v.setLineSpacing(0, 1.15f);
+        GradientDrawable gd = new GradientDrawable(); gd.setColor(me ? Ui.PRIMARY : Color.WHITE); gd.setCornerRadius(Ui.dp(this, 20)); if (!me) gd.setStroke(1, Ui.BORDER);
+        v.setBackground(gd);
+        v.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
+        v.setTextIsSelectable(true); v.setMaxWidth(Ui.dp(this, 300));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMargins(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        lp.setMargins(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
         lp.gravity = me ? Gravity.START : Gravity.END;
         list.addView(v, lp);
         scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
@@ -65,13 +139,15 @@ public class OfflineChatActivity extends Activity {
         final String q = input.getText().toString().trim();
         if (q.length() == 0 || busy) return;
         busy = true; input.setText(""); bubble(q, true);
-        final TextView wait = new TextView(this); wait.setText("عم يفكر..."); wait.setTextColor(Ui.TEXT_DIM); list.addView(wait);
+        final TextView wait = new TextView(this); wait.setText("عم يفكر..."); wait.setTextColor(Ui.TEXT_DIM); wait.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0); list.addView(wait);
         new Thread(new Runnable() { @Override public void run() {
-            String a; boolean ok = true;
+            String a;
             try { a = OfflineAi.chat(OfflineChatActivity.this, new ArrayList<String[]>(hist), q); hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", a}); while (hist.size() > 10) hist.remove(0); }
-            catch (Throwable t) { ok = false; a = "ما اشتغل: " + String.valueOf(t.getMessage()); }
+            catch (Throwable t) { a = "ما اشتغل: " + String.valueOf(t.getMessage()); }
             final String ans = a;
             runOnUiThread(new Runnable() { @Override public void run() { list.removeView(wait); bubble(ans, false); busy = false; } });
         } }).start();
     }
+
+    @Override protected void onResume() { super.onResume(); updateSub(); }
 }

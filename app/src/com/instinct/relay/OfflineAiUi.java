@@ -10,10 +10,12 @@ import android.widget.Toast;
 
 // Settings card: how Phoenix talks (Gemini online or fully offline) and the offline models (download, test, delete).
 public class OfflineAiUi {
-    static View build(final Activity a) {
+    static View build(final Activity a) { return build(a, "all"); }
+
+    static View build(final Activity a, final String part) {
         final LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setTag("offline");
+        box.setTag("offline"); box.setTag(0x7f0a0003, part);
         final Handler h = new Handler(Looper.getMainLooper());
         final Runnable[] tick = new Runnable[1];
         tick[0] = new Runnable() { @Override public void run() {
@@ -31,6 +33,8 @@ public class OfflineAiUi {
 
     private static void fill(final Activity a, final LinearLayout box) {
         box.removeAllViews();
+        String part = String.valueOf(box.getTag(0x7f0a0003));
+        boolean showHead = !part.equals("models"), showModels = !part.equals("mode");
         final boolean off = OfflineAi.offlineMode(a);
         LinearLayout head = Ui.card(a);
         head.addView(Ui.title(a, "محادثة فينكس: أونلاين أو أوفلاين", 17, Ui.PRIMARY_DARK));
@@ -48,10 +52,12 @@ public class OfflineAiUi {
         if (!OfflineAi.cpuOk()) head.addView(Ui.label(a, "تنبيه: هالمعالج ما بيدعم تشغيل نموذج المحادثة المحلي."));
         TextView chat = Ui.button(a, "فتح محادثة نصية بدون إنترنت", true);
         chat.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { a.startActivity(new android.content.Intent(a, OfflineChatActivity.class)); } });
-        head.addView(chat);
+        if (!part.equals("mode")) head.addView(chat);
         String st = OfflineAi.note;
         if (st != null && st.length() > 0) head.addView(Ui.label(a, st));
-        box.addView(head);
+        if (showHead) box.addView(head);
+        else if (OfflineAi.note != null && OfflineAi.note.length() > 0) { LinearLayout nc = Ui.card(a); nc.addView(Ui.label(a, OfflineAi.note)); box.addView(nc); }
+        if (!showModels) { Ui.rtl(box); return; }
         String sel = OfflineAi.chosenLlm(a);
         for (final OfflineAi.M m : OfflineAi.MODELS) {
             LinearLayout c = Ui.card(a);
