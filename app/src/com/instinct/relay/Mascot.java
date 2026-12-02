@@ -12,8 +12,19 @@ import android.view.View;
 public class Mascot extends View {
     static final int HAPPY = 0, CHEER = 1, SAD = 2, SLEEPY = 3;
     private int mood = 0, level = 1;
-    public Mascot(Context c) { super(c); }
-    void set(int mood, int level) { this.mood = mood; this.level = level; invalidate(); }
+    public Mascot(Context c) {
+        super(c);
+        setFocusable(true);
+        setClickable(true);
+        setContentDescription("فنك، شخصية التطبيق المرافقة");
+    }
+    void set(int mood, int level) {
+        this.mood = mood;
+        this.level = level;
+        String[] moods = {"مبسوط", "متحمس", "زعلان", "نعسان"};
+        setContentDescription("فنك، " + moods[Math.max(0, Math.min(3, mood))] + "، المستوى " + level);
+        invalidate();
+    }
 
     static final int[] TH = {0, 100, 250, 500, 900, 1500};
     static final String[] LEVEL_NAMES = {"فنك صغير", "فنك بالكوفية", "فنك رياضي", "فنك بطل", "فنك الفارس", "أمير الصحرا"};
