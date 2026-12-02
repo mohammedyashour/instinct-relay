@@ -100,7 +100,9 @@ public class MainActivity extends Activity {
         applySecure();
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("service_enabled", true)) startRelay();
+        if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("screen_mode", false) && ScreenModeService.canOverlay(this)) ScreenModeService.start(this);
         show("home");
+        askBatteryOnce();
         if (!getSharedPreferences("settings", MODE_PRIVATE).getBoolean("intro_seen", false)) {
             new Handler().postDelayed(new Runnable() {
                 @Override public void run() {
@@ -265,8 +267,23 @@ public class MainActivity extends Activity {
         screenRefresh = new Runnable() { @Override public void run() { refreshHome(); } };
     }
 
+    // second launch onwards: one polite system prompt so the relay isn't put to sleep
+    private void askBatteryOnce() {
+        final SharedPreferences sp = getSharedPreferences("settings", MODE_PRIVATE);
+        if (!sp.getBoolean("intro_seen", false) || sp.getBoolean("battery_asked", false)) return;
+        try {
+            if (((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName())) return;
+            sp.edit().putBoolean("battery_asked", true).apply();
+            Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            i.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        } catch (Exception ignored) {}
+    }
+
     private TextView batteryButton() {
-        TextView b = Ui.button(this, "استثناء من توفير البطارية (مهم)", false);
+        boolean ok = false;
+        try { ok = ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName()); } catch (Exception ignored) {}
+        TextView b = Ui.button(this, ok ? "استثناء البطارية: مفعّل ✓" : "استثناء من توفير البطارية (مهم)", false);
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 try {
@@ -1091,6 +1108,13 @@ public class MainActivity extends Activity {
         pr.addView(Ui.label(this, "تنبيه وقت الصلاة (إشعار بصوت، مش تسجيل أذان)"));
         addOptions(pr, new String[]{"مطفي", "شغال"}, s.getBoolean("prayer_on", false) ? 1 : 0,
                 new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("prayer_on", i == 1).apply(); } });
+        pr.addView(Ui.label(this, "النطق بصوت عالي بدل الإشعار بس (يحتاج صوت عربي بالجهاز وصوت الوسائط مش صفر)"));
+        addOptions(pr, new String[]{"مطفي", "شغال"}, s.getBoolean("prayer_speak", false) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("prayer_speak", i == 1).apply(); } });
+        pr.addView(Ui.label(this, "تنبيه قبل الأذان"));
+        int pb = s.getInt("prayer_before", 0);
+        addOptions(pr, new String[]{"بدون", "5 دقايق", "10 دقايق", "15 دقيقة"}, pb == 5 ? 1 : pb == 10 ? 2 : pb == 15 ? 3 : 0,
+                new OnPick() { @Override public void pick(int i) { s.edit().putInt("prayer_before", i == 1 ? 5 : i == 2 ? 10 : i == 3 ? 15 : 0).apply(); } });
         pr.addView(Ui.label(this, "المدينة"));
         String[] cn = Prayer.CITY_NAMES;
         addOptions(pr, new String[]{cn[0], cn[1], cn[2]}, s.getInt("city", 0) < 3 ? s.getInt("city", 0) : -1,
@@ -1107,6 +1131,46 @@ public class MainActivity extends Activity {
         timeRow(fc, "بداية الدوام", "focus_start", 15 * 60, s);
         timeRow(fc, "نهاية الدوام", "focus_end", 23 * 60 + 30, s);
         root.addView(fc);
+
+        LinearLayout sp = Ui.card(this);
+        sp.addView(Ui.title(this, "الصوت لكل التنبيهات", 17, Ui.PRIMARY_DARK));
+        sp.addView(Ui.label(this, "بدل ما تجيك رسالة مكتوبة بس، التطبيق بيقرأ التنبيه بصوت عالي بالعربي (وجبات، مشي، نادي، فرشاة، ورسائل إنستينكت). بيستعمل صوت الوسائط، فإذا صوت الوسائط صفر أو الجهاز بدون صوت عربي ما بتسمع. وضع التركيز بيسكّت غير المستعجل، وإذا فعّلت «احترام عدم الإزعاج» بيسكت معه."));
+        addOptions(sp, new String[]{"مطفي", "شغال"}, s.getBoolean("speak_all", false) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("speak_all", i == 1).apply(); } });
+        sp.addView(Ui.label(this, "التذكيرات"));
+        addOptions(sp, new String[]{"نطق", "صامت"}, s.getBoolean("speak_rem", true) ? 0 : 1,
+                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("speak_rem", i == 0).apply(); } });
+        sp.addView(Ui.label(this, "رسائل إنستينكت"));
+        addOptions(sp, new String[]{"نطق", "صامت"}, s.getBoolean("speak_msg", true) ? 0 : 1,
+                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("speak_msg", i == 0).apply(); } });
+        sp.addView(Ui.label(this, "العادات (الوجبات والمشي والنادي والفرشاة)"));
+        addOptions(sp, new String[]{"نطق", "صامت"}, s.getBoolean("speak_habit", true) ? 0 : 1,
+                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("speak_habit", i == 0).apply(); } });
+        TextView test = Ui.button(this, "جرّب الصوت الآن", false);
+        test.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeSay(MainActivity.this, "هيك رح أحكيلك التنبيهات يا بطل"); } });
+        sp.addView(test);
+        root.addView(sp);
+
+        LinearLayout sm = Ui.card(this);
+        sm.addView(Ui.title(this, "وضع الشاشة (زي جيميناي)", 17, Ui.PRIMARY_DARK));
+        sm.addView(Ui.label(this, "فقاعة فنك بتطفو فوق أي تطبيق. بتضغطها وبتسأل بالكتابة أو بالصوت، وإذا بدك بتاخذ لقطة للشاشة وبتنبعت لفنك بواتساب (إنت بتضغط إرسال). بيحتاج إذن الظهور فوق التطبيقات، ولقطة الشاشة بتطلب موافقتك كل مرة. إذا قفل الخصوصية شغال بيطلب بصمتك أو رمز الجهاز قبل اللقطة."));
+        addOptions(sm, new String[]{"مطفي", "شغال"}, s.getBoolean("screen_mode", false) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) {
+                    if (i == 1) {
+                        if (!ScreenModeService.canOverlay(MainActivity.this)) {
+                            android.widget.Toast.makeText(MainActivity.this, "فعّل «الظهور فوق التطبيقات» لتطبيق Instinct Relay وارجع", android.widget.Toast.LENGTH_LONG).show();
+                            s.edit().putBoolean("screen_mode", false).apply();
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                            return;
+                        }
+                        s.edit().putBoolean("screen_mode", true).apply();
+                        ScreenModeService.start(MainActivity.this);
+                    } else {
+                        s.edit().putBoolean("screen_mode", false).apply();
+                        ScreenModeService.stop(MainActivity.this);
+                    }
+                } });
+        root.addView(sm);
 
         LinearLayout lk = Ui.card(this);
         lk.addView(Ui.title(this, "قفل الخصوصية", 17, Ui.PRIMARY_DARK));
@@ -1145,7 +1209,7 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.0");
+        ver.setText("الإصدار 2.1");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);

@@ -105,10 +105,24 @@ public class PollService extends Service {
             for (int k = 0; k < idx.length; k++) {
                 long at = Prayer.toMillis(day, t[idx[k]]);
                 String key = day.get(Calendar.YEAR) + "-" + day.get(Calendar.DAY_OF_YEAR) + "-" + idx[k];
+                boolean speakOn = st.getBoolean("prayer_speak", false);
+                int before = st.getInt("prayer_before", 0);
+                if (speakOn && before > 0) {
+                    long pre = at - before * 60000L;
+                    String pkey = key + "-pre";
+                    if (now >= pre && now < pre + 90000L && now < at && !pkey.equals(st.getString("prayer_pre_fired", ""))) {
+                        st.edit().putString("prayer_pre_fired", pkey).apply();
+                        String say = "باقي " + before + " دقيقة على أذان " + Prayer.NAMES[idx[k]];
+                        notifyMsg(this, 3, say, Prayer.fmt(t[idx[k]]) + " - " + Prayer.CITY_NAMES[city]);
+                        if (!muted(this)) executeSay(this, say);
+                    }
+                }
                 if (now >= at && now < at + 90000L && !key.equals(st.getString("prayer_fired", ""))) {
                     st.edit().putString("prayer_fired", key).apply();
                     notifyMsg(this, 3, "حان وقت صلاة " + Prayer.NAMES[idx[k]], Prayer.fmt(t[idx[k]]) + " - " + Prayer.CITY_NAMES[city]);
                     Store.log(this, "prayer", Prayer.NAMES[idx[k]]);
+                    // spoken even in focus hours (user opted in); only "respect silent mode" mutes it
+                    if (speakOn && !muted(this)) executeSay(this, "حان الآن موعد أذان " + Prayer.NAMES[idx[k]] + ". حيّ على الصلاة.");
                 }
             }
         }
@@ -148,6 +162,23 @@ public class PollService extends Service {
             st.edit().putInt("focus_held", st.getInt("focus_held", 0) + 1).apply();
         }
         nm.notify(id == 3 ? 3 : (int) (System.currentTimeMillis() % 100000) + 10, b.build());
+        if (!noAutoSpeak) autoSpeak(ctx, id, title, text, urgent);
+    }
+
+    // set while a caller speaks the text itself, so it isn't said twice
+    static boolean noAutoSpeak = false;
+
+    // "Speak everything" setting: categories by notification id (11 reminders, 13 Instinct messages, 15 habits)
+    static void autoSpeak(Context ctx, int id, String title, String text, boolean urgent) {
+        SharedPreferences s = settings(ctx);
+        if (!s.getBoolean("speak_all", false)) return;
+        String key = id == 11 ? "speak_rem" : id == 13 ? "speak_msg" : id == 15 ? "speak_habit" : null;
+        if (key == null || !s.getBoolean(key, true)) return;
+        if (muted(ctx)) return;
+        if (!urgent && focusActive(ctx)) return;
+        String say = id == 13 ? text : title + ". " + text;
+        if (say.length() > 300) say = say.substring(0, 300);
+        executeSay(ctx, say);
     }
 
     static boolean muted(Context ctx) {
@@ -159,7 +190,8 @@ public class PollService extends Service {
     static void fireReminder(Context ctx, JSONObject r) {
         String text = r.optString("text", "");
         String mode = r.optString("mode", "notify");
-        notifyMsg(ctx, 11, "تذكير", text, "alarm".equals(mode));
+        noAutoSpeak = "say".equals(mode) || "alarm".equals(mode);
+        try { notifyMsg(ctx, 11, "تذكير", text, "alarm".equals(mode)); } finally { noAutoSpeak = false; }
         Store.log(ctx, "remind", text);
         if (muted(ctx)) return;
         if (!"alarm".equals(mode) && focusActive(ctx)) return;
@@ -190,6 +222,7 @@ public class PollService extends Service {
         worker.postDelayed(tickLoop, 5000L);
         running = true;
         settings(this).edit().putBoolean("service_enabled", true).apply();
+        BootReceiver.scheduleWatchdog(this);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -197,6 +230,16 @@ public class PollService extends Service {
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override public void onTaskRemoved(Intent rootIntent) {
+        // swiped from recents: ask Android to bring the service back shortly
+        try {
+            android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+            PendingIntent pi = PendingIntent.getForegroundService(this, 9, new Intent(this, PollService.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            am.set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 3000L, pi);
+        } catch (Exception ignored) {}
+        super.onTaskRemoved(rootIntent);
+    }
 
     @Override public void onDestroy() {
         running = false;
@@ -285,7 +328,8 @@ public class PollService extends Service {
             Store.chat(ctx, true, t);
             Store.log(ctx, type, t);
             boolean urg = cmd.optBoolean("urgent");
-            notifyMsg(ctx, 13, "إنستينكت", t, urg);
+            noAutoSpeak = cmd.optBoolean("speak");
+            try { notifyMsg(ctx, 13, "إنستينكت", t, urg); } finally { noAutoSpeak = false; }
             if (cmd.optBoolean("speak") && !muted(ctx) && (urg || !focusActive(ctx))) executeSay(ctx, t);
         } else if ("remind".equals(type)) {
             String t = cmd.optString("text", "");
