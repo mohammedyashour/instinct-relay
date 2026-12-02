@@ -13,6 +13,9 @@ A polished, light Material 3 interface with a calm botanical-green palette, warm
 - Reworked option selectors with Material shape surfaces and selected-state contrast.
 - Added MaterialToolbar page headers and a Material TextInputLayout chat composer.
 - Replaced the previous glyph strip with six compact Material icon navigation destinations. The six destinations are retained without imposing BottomNavigationView's five-item limit.
+- Rebuilt the six destinations as a compact, labeled navigation strip so Memory is reachable directly from every main screen.
+- Refined card geometry, outlined search fields, button states, section cards, and RTL spacing across the main pages and settings sections.
+- Applied the shared visual language to the quick ask sheet and Phoenix settings, and polished the full-screen alarm surface while keeping its lock-screen behavior.
 
 ## Screens covered by shared design system
 
@@ -32,3 +35,4 @@ Polling, alarm playback, text-to-speech, WhatsApp hand-off, prayer calculations,
 ## Verification
 
 A full Android build and real-device visual QA have not been run in this environment. Before release, verify Gradle dependency resolution, API 26 and current Android devices, all six destinations, Arabic RTL layout, keyboard/composer behavior, dynamic screen refresh, alarms, reminders, relay service, privacy lock and encrypted backup.
+
