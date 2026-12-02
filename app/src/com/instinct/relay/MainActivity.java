@@ -85,6 +85,21 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("service_enabled", true)) startRelay();
         show("home");
+        if (!getSharedPreferences("settings", MODE_PRIVATE).getBoolean("intro_seen", false)) {
+            new Handler().postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (isFinishing()) return;
+                    new android.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle("أهلاً في Instinct Relay 🌿")
+                        .setMessage("من هون بتقدر تتابع اتصال المساعد وتتحكم بأوامر جوالك.\n\nتابع عاداتك مع فنك، راجع ذاكرتك وتذكيراتك، وخلي التطبيق قريب منك.\n\nبياناتك الشخصية بتضل محفوظة على جهازك.")
+                        .setPositiveButton("يلا نبدأ", new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int w) {
+                                getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("intro_seen", true).apply();
+                            }
+                        }).show();
+                }
+            }, 450);
+        }
     }
 
     private void show(String name) {
@@ -812,6 +827,28 @@ public class MainActivity extends Activity {
         int lv = Mascot.levelOf(Points.total(this));
         LinearLayout c = Ui.card(this);
         c.addView(Ui.title(this, "اللبس والنقاط", 17, Ui.PRIMARY_DARK));
+        LinearLayout preview = new LinearLayout(this);
+        preview.setOrientation(LinearLayout.HORIZONTAL);
+        preview.setGravity(Gravity.CENTER);
+        for (int i = 0; i < Mascot.TH.length; i++) {
+            final int outfitLevel = i + 1;
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER);
+            Mascot previewFox = new Mascot(this);
+            previewFox.set(Mascot.HAPPY, outfitLevel);
+            item.addView(previewFox, new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
+            TextView unlock = new TextView(this);
+            unlock.setText(i < lv ? "✓" : "🔒");
+            unlock.setTextSize(11);
+            unlock.setGravity(Gravity.CENTER);
+            item.addView(unlock);
+            preview.addView(item, new LinearLayout.LayoutParams(0, -2, 1f));
+            item.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                toast(outfitLevel <= lv ? "هذا الزي مفتوح عندك" : "باقي " + Math.max(0, Mascot.TH[outfitLevel - 1] - Points.total(MainActivity.this)) + " نقطة لفتح الزي");
+            } });
+        }
+        c.addView(preview);
         for (int i = 0; i < Mascot.TH.length; i++) {
             TextView t = Ui.label(this, (i < lv ? "\u2705  " : "\uD83D\uDD12  ") + "المستوى " + (i + 1) + ": " + Mascot.UNLOCK[i] + "  (" + Mascot.TH[i] + " نقطة)");
             c.addView(t);
@@ -902,7 +939,35 @@ public class MainActivity extends Activity {
 
     private void buildSettings() {
         final SharedPreferences s = getSharedPreferences("settings", MODE_PRIVATE);
-        LinearLayout root = page("الإعدادات", "كل التغييرات بتنحفظ فورا", true);
+        LinearLayout root = page("الإعدادات", "خصص إنستينكت بالطريقة اللي بتريحك", true);
+        final EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(14);
+        search.setHint("ابحث عن إعداد... مثل الصوت أو الصلاة");
+        search.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        search.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        search.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+        search.setBackground(Ui.rounded(Color.WHITE, 14, this));
+        search.setMinHeight(Ui.dp(this, 50));
+        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, -2);
+        searchLp.bottomMargin = Ui.dp(this, 14);
+        root.addView(search, searchLp);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence value, int start, int before, int count) {
+                String q = value.toString().trim().toLowerCase(new Locale("ar"));
+                for (int i = 0; i < root.getChildCount(); i++) {
+                    View child = root.getChildAt(i);
+                    if (child == search || !(child instanceof LinearLayout)) continue;
+                    LinearLayout group = (LinearLayout) child;
+                    String heading = "";
+                    if (group.getChildCount() > 0 && group.getChildAt(0) instanceof TextView)
+                        heading = ((TextView) group.getChildAt(0)).getText().toString().toLowerCase(new Locale("ar"));
+                    group.setVisibility(q.length() == 0 || heading.contains(q) ? View.VISIBLE : View.GONE);
+                }
+            }
+            @Override public void afterTextChanged(Editable value) {}
+        });
 
         LinearLayout conn = Ui.card(this);
         conn.addView(Ui.title(this, "الاتصال", 17, Ui.PRIMARY_DARK));
