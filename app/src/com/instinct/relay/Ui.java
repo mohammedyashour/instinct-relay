@@ -12,6 +12,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
@@ -19,16 +21,16 @@ import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.shape.ShapeAppearanceModel;
 
 public class Ui {
-    public static final int PRIMARY = Color.rgb(14, 122, 95);
-    public static final int PRIMARY_DARK = Color.rgb(8, 78, 61);
-    public static final int ACCENT = Color.rgb(18, 185, 129);
-    public static final int BG = Color.rgb(244, 248, 245);
+    public static final int PRIMARY = Color.rgb(16, 112, 86);
+    public static final int PRIMARY_DARK = Color.rgb(7, 57, 48);
+    public static final int ACCENT = Color.rgb(115, 178, 132);
+    public static final int BG = Color.rgb(246, 248, 245);
     public static final int CARD = Color.WHITE;
     public static final int TEXT = Color.rgb(20, 37, 31);
-    public static final int TEXT_DIM = Color.rgb(91, 111, 103);
+    public static final int TEXT_DIM = Color.rgb(105, 122, 114);
     public static final int DANGER = Color.rgb(181, 55, 49);
-    public static final int BORDER = Color.rgb(223, 233, 227);
-    public static final int SOFT = Color.rgb(235, 245, 239);
+    public static final int BORDER = Color.rgb(229, 235, 230);
+    public static final int SOFT = Color.rgb(232, 242, 235);
 
     /** vector icon drawable tinted to a color, sized in dp */
     public static android.graphics.drawable.Drawable icon(Context c, int res, int color, int sizeDp) {
@@ -96,16 +98,76 @@ public class Ui {
     public static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(surface(c, CARD, 22, BORDER));
-        int p = dp(c, 18);
+        l.setBackground(surface(c, CARD, 24, BORDER));
+        int p = dp(c, 20);
         l.setPadding(p, p, p, p);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, dp(c, 14));
+        lp.setMargins(0, 0, 0, dp(c, 16));
         l.setLayoutParams(lp);
-        l.setElevation(dp(c, 2));
+        l.setElevation(dp(c, 1));
         l.setClipToPadding(false);
         return l;
+    }
+
+    public static LinearLayout heroCard(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{PRIMARY_DARK, Color.rgb(12, 91, 70), PRIMARY});
+        bg.setCornerRadius(dp(c, 26));
+        l.setBackground(bg);
+        int p = dp(c, 20);
+        l.setPadding(p, p, p, p);
+        l.setElevation(dp(c, 3));
+        return l;
+    }
+
+    public static LinearLayout actionTile(Context c, int iconRes, String title, String subtitle) {
+        LinearLayout tile = new LinearLayout(c);
+        tile.setOrientation(LinearLayout.HORIZONTAL);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.rgb(211, 235, 222)),
+                surface(c, CARD, 20, BORDER), rounded(Color.WHITE, 20, c)));
+        tile.setPadding(dp(c, 14), dp(c, 13), dp(c, 12), dp(c, 13));
+        tile.setMinimumHeight(dp(c, 76));
+        tile.setClickable(true);
+        tile.setFocusable(true);
+        FrameLayout iconWrap = new FrameLayout(c);
+        iconWrap.setBackground(rounded(SOFT, 15, c));
+        ImageView icon = iconView(c, iconRes, PRIMARY, 22);
+        FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(dp(c, 22), dp(c, 22), Gravity.CENTER);
+        iconWrap.addView(icon, ip);
+        tile.addView(iconWrap, new LinearLayout.LayoutParams(dp(c, 42), dp(c, 42)));
+        LinearLayout labels = new LinearLayout(c);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setPadding(dp(c, 10), 0, 0, 0);
+        TextView heading = title(c, title, 13, TEXT);
+        TextView detail = label(c, subtitle);
+        detail.setTextSize(11);
+        detail.setPadding(0, dp(c, 2), 0, 0);
+        labels.addView(heading);
+        labels.addView(detail);
+        tile.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
+        return tile;
+    }
+
+    public static TextView badge(Context c, String text, int color, int background) {
+        TextView t = new TextView(c);
+        t.setText(text);
+        t.setTextSize(12);
+        t.setTextColor(color);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(c, 12), dp(c, 7), dp(c, 12), dp(c, 7));
+        t.setBackground(rounded(background, 20, c));
+        return t;
+    }
+
+    public static TextView sectionTitle(Context c, String text) {
+        TextView t = title(c, text, 18, TEXT);
+        t.setPadding(0, dp(c, 7), 0, dp(c, 12));
+        return t;
     }
 
     public static EditText searchField(Context c, String hint) {
