@@ -33,14 +33,14 @@ public class AlarmActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
-        getWindow().setStatusBarColor(Color.rgb(7, 48, 42));
-        getWindow().setNavigationBarColor(Color.rgb(7, 48, 42));
+        getWindow().setStatusBarColor(Ui.PRIMARY_DARK);
+        getWindow().setNavigationBarColor(Ui.PRIMARY_DARK);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
         root.setBackground(new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.rgb(7, 48, 42), Color.rgb(11, 64, 54), Color.rgb(8, 38, 35)}));
+                new int[]{Ui.PRIMARY_DARK, Color.rgb(12, 91, 70), Color.rgb(8, 38, 35)}));
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         int p = Ui.dp(this, 28);
         root.setPadding(p, p, p, p);
@@ -71,7 +71,7 @@ public class AlarmActivity extends Activity {
         stop.setText("إيقاف");
         stop.setTextSize(22);
         stop.setTypeface(Typeface.DEFAULT_BOLD);
-        stop.setTextColor(Color.rgb(7, 48, 42));
+        stop.setTextColor(Ui.PRIMARY_DARK);
         stop.setGravity(Gravity.CENTER);
         stop.setBackground(Ui.rounded(Color.WHITE, 40, this));
         stop.setOnClickListener(new View.OnClickListener() {
