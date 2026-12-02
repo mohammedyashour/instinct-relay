@@ -330,8 +330,9 @@ public class PhoenixService extends Service {
         if (i >= parts.size()) { done.run(); return; }
         final String part = parts.get(i);
         final Runnable next = new Runnable() { @Override public void run() { speakChunks(ctx, parts, i + 1, done); } };
-        if (Orus.enabled(ctx)) Orus.speak(ctx, part, next, new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(part, next); } }); } });
-        else h.post(new Runnable() { @Override public void run() { sysSpeak(part, next); } });
+        final Runnable sys = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(part, next); } }); } };
+        if (Orus.enabled(ctx) || OfflineVoice.ready(ctx)) Speech.say(ctx, part, next, sys);
+        else sys.run();
     }
 
     private void sysSpeak(final String text, final Runnable done) {

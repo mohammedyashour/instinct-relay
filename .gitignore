@@ -7,3 +7,5 @@ memkey.hex
 build/
 sdk/
 jdk*/
+app/libs/
+app/jniLibs/
