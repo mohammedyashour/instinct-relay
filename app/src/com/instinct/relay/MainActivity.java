@@ -151,11 +151,16 @@ public class MainActivity extends Activity {
 
     private TextView note(String text) {
         TextView t = new TextView(this);
-        t.setText(text);
+        t.setText("🌿\\n" + text);
         t.setTextSize(14);
+        t.setLineSpacing(Ui.dp(this, 4), 1f);
         t.setTextColor(Ui.TEXT_DIM);
+        t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 24));
+        int p = Ui.dp(this, 20);
+        t.setPadding(p, p, p, p);
+        t.setMinHeight(Ui.dp(this, 112));
+        t.setBackground(Ui.rounded(Color.rgb(235, 246, 240), 18, this));
         return t;
     }
 
@@ -304,6 +309,8 @@ public class MainActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(Ui.rounded(Color.WHITE, 22, this));
+        bar.setElevation(Ui.dp(this, 2));
         bar.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 10));
         input = new EditText(this);
         input.setHint("اكتب رسالتك...");
@@ -333,7 +340,9 @@ public class MainActivity extends Activity {
         sp.setMargins(Ui.dp(this, 8), 0, 0, 0);
         bar.addView(send, sp);
         send.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { sendChat(); } });
-        col.addView(bar);
+        LinearLayout.LayoutParams composerLp = new LinearLayout.LayoutParams(-1, -2);
+        composerLp.setMargins(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 10));
+        col.addView(bar, composerLp);
         chatCount = -1;
         screenRefresh = new Runnable() { @Override public void run() { refreshChat(); } };
     }
@@ -470,6 +479,9 @@ public class MainActivity extends Activity {
         final LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         root.addView(list);
+        TextView create = Ui.button(this, "＋  اطلب تذكير جديد", true);
+        create.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { waOpen("ذكّرني بـ "); } });
+        list.addView(create);
         screenRefresh = new Runnable() {
             int cnt = -1; long sig = -1;
             @Override public void run() {
