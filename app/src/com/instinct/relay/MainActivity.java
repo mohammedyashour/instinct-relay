@@ -10,6 +10,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.text.InputType;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -40,7 +42,7 @@ public class MainActivity extends Activity {
     private EditText input;
     private final Handler h = new Handler();
     private final Runnable refresher = new Runnable() {
-        @Override public void run() { if (screenRefresh != null) screenRefresh.run(); h.postDelayed(this, 2000); }
+        @Override public void run() { if (screenRefresh != null) screenRefresh.run(); h.postDelayed(this, 5000); }
     };
 
     @Override protected void onCreate(Bundle b) {
@@ -59,11 +61,16 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 6; i++) {
             final String name = tabNames[i];
             TextView t = new TextView(this);
-            t.setText(tabLabels[i]);
-            t.setTextSize(10.5f);
+            String[] glyphs = {"⌂", "◌", "▤", "✦", "◷", "⚙"};
+            t.setText(glyphs[i] + "\n" + tabLabels[i]);
+            t.setTextSize(9.5f);
+            t.setLineSpacing(Ui.dp(this, 2), 1f);
             t.setGravity(Gravity.CENTER);
-            t.setMinHeight(Ui.dp(this, 44));
+            t.setMinHeight(Ui.dp(this, 54));
             t.setIncludeFontPadding(false);
+            t.setFocusable(true);
+            t.setClickable(true);
+            t.setContentDescription(tabLabels[i]);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
             lp.setMargins(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
             t.setLayoutParams(lp);
@@ -85,9 +92,10 @@ public class MainActivity extends Activity {
         content.removeAllViews();
         for (int i = 0; i < 6; i++) {
             boolean sel = tabNames[i].equals(name) || ("log".equals(name) && i == 0);
-            tabs[i].setTextColor(sel ? Color.WHITE : Ui.TEXT_DIM);
+            tabs[i].setTextColor(sel ? Ui.PRIMARY_DARK : Ui.TEXT_DIM);
             tabs[i].setTypeface(sel ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
-            tabs[i].setBackground(sel ? Ui.rounded(Ui.PRIMARY, 12, this) : null);
+            tabs[i].setBackground(sel ? Ui.rounded(Color.rgb(225, 244, 236), 14, this) : Ui.rounded(Color.TRANSPARENT, 14, this));
+            tabs[i].setAlpha(sel ? 1f : 0.88f);
         }
         screenRefresh = null;
         if (needsLock(name)) { buildLock(name); return; }
@@ -105,8 +113,10 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(this, 18);
-        root.setPadding(pad, pad, pad, pad);
-        root.addView(Ui.title(this, title, 26, Ui.TEXT));
+        root.setPadding(pad, Ui.dp(this, 20), pad, Ui.dp(this, 28));
+        root.setClipToPadding(false);
+        root.setFocusableInTouchMode(true);
+        root.addView(Ui.title(this, title, 24, Ui.TEXT));
         TextView s = new TextView(this);
         s.setText(sub);
         s.setTextSize(14);
@@ -115,6 +125,9 @@ public class MainActivity extends Activity {
         root.addView(s);
         if (scroll) {
             ScrollView sv = new ScrollView(this);
+            sv.setFillViewport(false);
+            sv.setClipToPadding(false);
+            sv.setVerticalScrollBarEnabled(false);
             sv.addView(root);
             content.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         }
@@ -133,7 +146,7 @@ public class MainActivity extends Activity {
 
     // ---------------- Home ----------------
     private void buildHome() {
-        LinearLayout root = page("Instinct Relay", "مساعد إنستينكت عجوالك", true);
+        LinearLayout root = page("أهلاً فيك 👋", "مساعدك الشخصي دايماً قريب منك", true);
 
         LinearLayout hm = new LinearLayout(this);
         hm.setOrientation(LinearLayout.VERTICAL);
@@ -180,13 +193,13 @@ public class MainActivity extends Activity {
 
         LinearLayout q = Ui.card(this);
         q.addView(Ui.title(this, "إجراءات سريعة", 17, Ui.PRIMARY_DARK));
-        TextView find = Ui.button(this, "دوّر على جوالي (منبه عالي)", true);
+        TextView find = Ui.button(this, "📍  دوّر على جوالي (منبه عالي)", true);
         find.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeAlarm(MainActivity.this); } });
         q.addView(find);
-        TextView stop = Ui.button(this, "إيقاف الصوت", false);
+        TextView stop = Ui.button(this, "🔇  إيقاف الصوت", false);
         stop.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.stopAll(); } });
         q.addView(stop);
-        TextView say = Ui.button(this, "تجربة الصوت", false);
+        TextView say = Ui.button(this, "🔊  تجربة الصوت", false);
         say.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeSay(MainActivity.this, "أهلا يا معلم، التطبيق شغال تمام"); } });
         q.addView(say);
         toggleBtn = Ui.button(this, "", false);
@@ -278,8 +291,10 @@ public class MainActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 10));
         input = new EditText(this);
-        input.setHint("اكتب رسالتك");
-        input.setTextSize(15);
+        input.setHint("اكتب رسالتك...");
+        input.setTextSize(16);
+        input.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        input.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         input.setTextColor(Ui.TEXT);
         input.setHintTextColor(Ui.TEXT_DIM);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -337,6 +352,8 @@ public class MainActivity extends Activity {
             TextView m = new TextView(this);
             m.setText(o.optString("text"));
             m.setTextSize(15);
+            m.setLineSpacing(Ui.dp(this, 3), 1f);
+            m.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
             m.setTextColor(in ? Ui.TEXT : Color.WHITE);
             m.setMaxWidth(Ui.dp(this, 270));
             TextView tm = new TextView(this);
@@ -763,7 +780,13 @@ public class MainActivity extends Activity {
         bub.setPadding(bp, bp / 2, bp, bp / 2);
         bub.setBackground(Ui.rounded(Color.rgb(222, 245, 236), 14, this));
         card.addView(bub);
-        m.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { tapSalt++; bub.setText(Mascot.say(mood, tapSalt)); } });
+        m.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            tapSalt++;
+            bub.setText(Mascot.say(mood, tapSalt));
+            m.animate().scaleX(1.07f).scaleY(1.07f).setDuration(130).withEndAction(new Runnable() {
+                @Override public void run() { m.animate().scaleX(1f).scaleY(1f).setDuration(170).start(); }
+            }).start();
+        } });
         TextView name = Ui.title(this, "فنك  \u2022  المستوى " + lv + ": " + Mascot.LEVEL_NAMES[lv - 1], 17, Ui.PRIMARY_DARK);
         name.setGravity(Gravity.CENTER); name.setPadding(0, Ui.dp(this, 8), 0, 0);
         card.addView(name);
