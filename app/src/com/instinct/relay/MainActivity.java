@@ -1684,11 +1684,11 @@ public class MainActivity extends Activity {
         addOptions(pr, new String[]{"تأكيد لو مش تام", "دايماً مباشر"}, s.getBoolean("call_weak_direct", false) ? 1 : 0,
                 new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("call_weak_direct", i == 1).apply(); } });
         pr.addView(Ui.label(this, "طريقة الحساب"));
-        addOptions(pr, new String[]{"مصرية (غزة)", "رابطة العالم", "كراتشي", "أم القرى"}, Prayer.method(this),
+        addOptions(pr, new String[]{"مصرية (الافتراضي)", "رابطة العالم", "كراتشي", "أم القرى"}, Prayer.method(this),
                 new OnPick() { @Override public void pick(int i) { s.edit().putInt("prayer_method", i).apply(); } });
-        pr.addView(Ui.label(this, "تحسين المواقيت والتاريخ الهجري من الإنترنت (AlAdhan.com): بيرسل الإحداثيات والتاريخ فقط، ومش له علاقة بالذكاء الأوفلاين. مطفي افتراضياً، وبيشتغل أوفلاين بالحساب المحلي بدونه."));
+        pr.addView(Ui.label(this, "التاريخ الهجري من الإنترنت (AlAdhan.com) فقط، والمواقيت تبقى محسوبة على الجوال. بيرسل إحداثيات المدينة والتاريخ، والموقع بيشوف عنوان الـ IP تبعك، وبيحفظ نسخة شهر على الجوال. مش له علاقة بالذكاء الأوفلاين. مطفي افتراضياً، وبيشتغل أوفلاين بالحساب المحلي بدونه."));
         addOptions(pr, new String[]{"مطفي", "شغال"}, PrayerNet.enabled(this) ? 1 : 0,
-                new OnPick() { @Override public void pick(int i) { PrayerNet.setEnabled(MainActivity.this, i == 1); } });
+                new OnPick() { @Override public void pick(int i) { PrayerNet.setEnabled(MainActivity.this, i == 1); if (i == 0) { java.io.File[] cf = new java.io.File(getFilesDir(), "prayer_cache").listFiles(); if (cf != null) for (java.io.File x : cf) x.delete(); } } });
         pr.addView(Ui.label(this, "المدينة"));
         String[] cn = Prayer.CITY_NAMES;
         addOptions(pr, new String[]{cn[0], cn[1], cn[2]}, s.getInt("city", 0) < 3 ? s.getInt("city", 0) : -1,
@@ -1773,7 +1773,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.44");
+        ver.setText("الإصدار 2.45");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);

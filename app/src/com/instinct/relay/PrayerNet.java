@@ -38,9 +38,12 @@ public class PrayerNet {
                 if (!enabled(c) || !OfflineVoice.online(c)) return null;
                 if (!fetchMonth(c, lat, lon, cal, api, f)) return null;
             }
-            byte[] b = new byte[(int) f.length()];
-            FileInputStream in = new FileInputStream(f); int n = in.read(b); in.close();
-            org.json.JSONArray days = new JSONObject(new String(b, 0, n, "UTF-8")).getJSONArray("data");
+            org.json.JSONArray days;
+            try {
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                FileInputStream in = new FileInputStream(f); byte[] bb = new byte[8192]; int n; while ((n = in.read(bb)) > 0) bo.write(bb, 0, n); in.close();
+                days = new JSONObject(bo.toString("UTF-8")).getJSONArray("data");
+            } catch (Throwable bad) { f.delete(); return null; } // a broken month file is removed so it can be fetched again
             for (int i = 0; i < days.length(); i++) {
                 JSONObject d = days.getJSONObject(i);
                 if (dayKey.equals(d.getJSONObject("date").getString("gregorian") != null
@@ -60,13 +63,15 @@ public class PrayerNet {
             InputStream is = con.getInputStream();
             java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
             byte[] tmp = new byte[8192]; int r;
-            while ((r = is.read(tmp)) > 0) buf.write(tmp, 0, r);
+            while ((r = is.read(tmp)) > 0) { buf.write(tmp, 0, r); if (buf.size() > 512 * 1024) { is.close(); return false; } }
             is.close();
             JSONObject root = new JSONObject(new String(buf.toByteArray(), "UTF-8"));
             if (root.optInt("code") != 200) return false;
             f.getParentFile().mkdirs();
-            FileOutputStream out = new FileOutputStream(f);
+            File tf = new File(f.getPath() + ".tmp");
+            FileOutputStream out = new FileOutputStream(tf);
             out.write(buf.toByteArray()); out.close();
+            if (!tf.renameTo(f)) { tf.delete(); return false; }
             prune(c);
             // From day 25 also cache next month so month flips never gap.
             if (cal.get(Calendar.DAY_OF_MONTH) >= 25) {
