@@ -62,6 +62,10 @@ public class PhoenixActivity extends Activity {
         TextView now = Ui.button(this, "اسأل الآن (بدون كلمة التنبيه)", false);
         now.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { askAfterPerm = true; if (!hasMic()) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7); else startPhoenix(true); } });
         ctl.addView(now);
+        TextView sms = Ui.button(this, "السماح بإرسال الرسائل (SMS) بأمر صوتي", false);
+        sms.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { requestPermissions(new String[]{"android.permission.SEND_SMS", "android.permission.READ_CONTACTS", "android.permission.CALL_PHONE"}, 9); } });
+        ctl.addView(sms);
+        ctl.addView(Ui.label(this, "بأوامر الصوت بقدر: أتصل بحدا (عبر تطبيق الهاتف الرسمي)، أحط منبه، أفتح تطبيق، أجهّز رسالة واتساب، أو أبعت SMS. الـ SMS ما بنبعت إلا بعد ما تقول «أرسل» أو تضغط إرسال."));
         TextView auto = Ui.button(this, "التشغيل التلقائي: " + (s.getBoolean("ph_auto", true) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);
         auto.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             boolean n = !s.getBoolean("ph_auto", true); s.edit().putBoolean("ph_auto", n).apply();

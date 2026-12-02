@@ -19,7 +19,12 @@ public class Phoenix {
     static final String DEFAULT_MODEL = "gemini-3.5-flash";
     static final String SYSTEM = "أنت فينكس، مساعد صوتي ذكي وودود بيحكي مع صاحبه بالعربية الشامية البسيطة. "
         + "جوابك بينقال بصوت عالي، فخليه قصير (من جملة لأربع جمل)، بدون قوائم ولا رموز ولا markdown ولا إيموجي. "
-        + "إذا سألك بالإنجليزي جاوب بالإنجليزي. إذا ما بتعرف قول إنك ما بتعرف. لا تدّعي إنك نفذت أي شي على الجهاز.";
+        + "إذا سألك بالإنجليزي جاوب بالإنجليزي. إذا ما بتعرف قول إنك ما بتعرف.\n"
+        + "إذا طلب المستخدم بوضوح تنفيذ شي على جواله، رد بـ JSON فقط، بدون أي نص قبله أو بعده، بهالشكل: {\"say\":\"جملة قصيرة\",\"action\":{...}} وأنواع الـ action: "
+        + "{\"type\":\"call\",\"name\":\"الاسم زي ما قاله\"} ، {\"type\":\"alarm\",\"time\":\"HH:MM بنظام 24 ساعة\",\"label\":\"\"} ، "
+        + "{\"type\":\"send_sms\",\"name\":\"الاسم\",\"text\":\"نص الرسالة زي ما قاله بالضبط\"} ، {\"type\":\"whatsapp\",\"name\":\"الاسم\",\"text\":\"النص\"} ، {\"type\":\"open_app\",\"app\":\"اسم التطبيق\"}. "
+        + "للأسئلة العادية رد نص عادي بدون JSON. ما تضيف action إلا إذا طلب التنفيذ صراحة. نص الرسالة لازم يكون كلام المستخدم نفسه بدون تغيير المعنى. "
+        + "بحقل say لا تحكي إنك خلصت (مثل أرسلت)، قول عم أو بدي.";
 
     static String key(Context c) {
         SharedPreferences s = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
@@ -43,7 +48,7 @@ public class Phoenix {
     static String ask(Context c, List<String[]> history, String userText) throws Exception {
         String k = key(c);
         if (k.length() < 10) throw new Exception("ما في مفتاح AI. ادخله في صفحة فينكس");
-        JSONArray msgs = new JSONArray().put(new JSONObject().put("role", "system").put("content", SYSTEM));
+        JSONArray msgs = new JSONArray().put(new JSONObject().put("role", "system").put("content", SYSTEM + "\nالوقت الحالي عند المستخدم: " + new java.text.SimpleDateFormat("EEEE yyyy-MM-dd HH:mm", java.util.Locale.ENGLISH).format(new java.util.Date()) + "."));
         for (String[] h : history) msgs.put(new JSONObject().put("role", h[0]).put("content", h[1]));
         msgs.put(new JSONObject().put("role", "user").put("content", userText));
         JSONObject body = new JSONObject().put("model", model(c)).put("messages", msgs).put("max_tokens", 400);
@@ -67,7 +72,7 @@ public class Phoenix {
         }
         String out = new JSONObject(resp).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "").trim();
         if (out.length() == 0) throw new Exception("جواب فاضي");
-        return out.replaceAll("[*#`_>]+", "");
+        return out.contains("{") ? out : out.replaceAll("[*#`_>]+", "");
     }
 
     // pulls error.message out of an error body when it is JSON (object or array)

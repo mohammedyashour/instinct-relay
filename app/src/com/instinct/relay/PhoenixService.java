@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 // "Hey Phoenix": loops Android's speech recognizer, wakes on the phrase, takes the question, asks the AI, answers by voice.
 // Not a true low-power wake-word engine: it costs battery, shows the mic indicator while on, and Android only lets it START while the app is open.
 public class PhoenixService extends Service {
-    static final String ACT_ASK = "ask", ACT_STOP = "stop", ACT_HALT = "halt";
+    static final String ACT_ASK = "ask", ACT_STOP = "stop", ACT_HALT = "halt", ACT_YES = "yes", ACT_NO = "no";
     static volatile boolean running;
     private static final Pattern WAKE = Pattern.compile("(هاي|هي|هاى|هيي|هلا|اهلا|hey|hi|hay|ay|يا)\\s*(فينكس|فونكس|فنكس|فينيكس|فونيكس|فينيكيس|phoenix|phonix|finix|fenix|feenix|phenix)");
 
@@ -58,6 +58,11 @@ public class PhoenixService extends Service {
             busy = false; cmdMode = false; killRec();
             PhoenixScreen.set("idle", "", "");
             if (running) h.postDelayed(relisten, 300);
+            return START_STICKY;
+        }
+        if ((ACT_YES.equals(act) || ACT_NO.equals(act)) && running) {
+            h.removeCallbacks(relisten); killRec(); cmdMode = false;
+            confirmReply(ACT_YES.equals(act) ? "ارسل" : "الغي");
             return START_STICKY;
         }
         if (!running) {
@@ -208,7 +213,7 @@ public class PhoenixService extends Service {
 
     private void onText(ArrayList<String> alts) {
         if (alts == null || alts.isEmpty()) { h.postDelayed(relisten, 250); return; }
-        if (cmdMode) { cmdMode = false; handle(alts.get(0)); return; }
+        if (cmdMode) { cmdMode = false; if (PhoenixActions.pending != null) confirmReply(alts.get(0)); else handle(alts.get(0)); return; }
         for (String a : alts) {
             Matcher m = WAKE.matcher(PollService.normAr(a));
             if (m.find()) {
@@ -234,7 +239,8 @@ public class PhoenixService extends Service {
             @Override public void run() {
                 String ans;
                 try {
-                    ans = Phoenix.ask(ctx, new ArrayList<String[]>(hist), q);
+                    String raw = Phoenix.ask(ctx, new ArrayList<String[]>(hist), q);
+                    ans = PhoenixActions.run(ctx, raw).say; // runs calls, alarms, app opening; SMS only stages a confirmation
                     hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", ans});
                     while (hist.size() > 12) hist.remove(0);
                     status("جاوبت");
@@ -242,13 +248,34 @@ public class PhoenixService extends Service {
                     status("تعذر سؤال الذكاء الاصطناعي: " + String.valueOf(e.getMessage()).replaceAll("key=[^&\\s]+", ""));
                     ans = "ما قدرت أوصل للذكاء الاصطناعي. شوف صفحة فينكس.";
                 }
-                final String say = ans;
-                PhoenixScreen.set("speaking", q, ans);
-                final Runnable done = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { busy = false; PhoenixScreen.set("idle", null, null); h.postDelayed(relisten, 400); } }); } };
-                if (Orus.enabled(ctx)) Orus.speak(ctx, say.length() > 1500 ? say.substring(0, 1500) : say, done, new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(say, done); } }); } });
-                else h.post(new Runnable() { @Override public void run() { sysSpeak(say, done); } });
+                deliver(ctx, ans, q);
             }
         }).start();
+    }
+
+    // spoken reply to "أرسل أو إلغاء" (or the on-screen buttons)
+    private void confirmReply(final String heard) {
+        busy = true; killRec();
+        final android.content.Context ctx = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                boolean[] open = new boolean[1];
+                String say = PhoenixActions.confirm(ctx, heard, open);
+                deliver(ctx, say, heard);
+            }
+        }).start();
+    }
+
+    private void deliver(final android.content.Context ctx, final String say, final String q) {
+        PhoenixScreen.set("speaking", q, say);
+        final Runnable done = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() {
+            busy = false;
+            if (PhoenixActions.pending != null) { cmdMode = true; PhoenixScreen.set("listening", null, null); } // waiting for أرسل / إلغاء
+            else PhoenixScreen.set("idle", null, null);
+            h.postDelayed(relisten, 400);
+        } }); } };
+        if (Orus.enabled(ctx)) Orus.speak(ctx, say.length() > 1500 ? say.substring(0, 1500) : say, done, new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(say, done); } }); } });
+        else h.post(new Runnable() { @Override public void run() { sysSpeak(say, done); } });
     }
 
     private void sysSpeak(final String text, final Runnable done) {

@@ -32,6 +32,7 @@ public class PhoenixScreen extends Activity {
     static volatile float level = 0f;
     private OrbView orb;
     private TextView stateTv, userTv, ansTv;
+    private LinearLayout confirmRow;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable autoClose = new Runnable() { @Override public void run() { finish(); } };
 
@@ -124,6 +125,16 @@ public class PhoenixScreen extends Activity {
         orb = new OrbView(this);
         col.addView(orb, new LinearLayout.LayoutParams(-1, Ui.dp(this, 190)));
 
+        confirmRow = new LinearLayout(this);
+        confirmRow.setOrientation(LinearLayout.HORIZONTAL);
+        confirmRow.setGravity(Gravity.CENTER);
+        confirmRow.addView(circleBtn("إرسال", Color.parseColor("#2E7D32"), new View.OnClickListener() { @Override public void onClick(View v) {
+            h.removeCallbacks(autoClose); startService(new Intent(PhoenixScreen.this, PhoenixService.class).setAction(PhoenixService.ACT_YES)); } }));
+        confirmRow.addView(circleBtn("إلغاء", Color.parseColor("#C62828"), new View.OnClickListener() { @Override public void onClick(View v) {
+            h.removeCallbacks(autoClose); startService(new Intent(PhoenixScreen.this, PhoenixService.class).setAction(PhoenixService.ACT_NO)); } }));
+        LinearLayout.LayoutParams crlp = new LinearLayout.LayoutParams(-1, -2);
+        crlp.bottomMargin = Ui.dp(this, 10);
+        col.addView(confirmRow, crlp);
         LinearLayout btns = new LinearLayout(this);
         btns.setOrientation(LinearLayout.HORIZONTAL);
         btns.setGravity(Gravity.CENTER);
@@ -156,8 +167,10 @@ public class PhoenixScreen extends Activity {
         userTv.setText(user);
         ansTv.setText(answer);
         orb.setState(state);
+        boolean pend = PhoenixActions.pending != null;
+        confirmRow.setVisibility(pend ? View.VISIBLE : View.GONE);
         h.removeCallbacks(autoClose);
-        if ("idle".equals(state) && answer.length() > 0) h.postDelayed(autoClose, 7000);
+        if (!pend && "idle".equals(state) && answer.length() > 0) h.postDelayed(autoClose, 7000);
     }
 
     @Override protected void onDestroy() {

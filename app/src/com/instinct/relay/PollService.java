@@ -718,6 +718,56 @@ public class PollService extends Service {
         return prev[b.length()];
     }
 
+    /** Local contact lookup with the same ranking as call-by-name. Returns {displayName, number} of the best match, or null. Nothing leaves the phone. */
+    static String[] bestContact(Context ctx, String name) {
+        if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return null;
+        String q = normAr(name);
+        if (q.length() < 2) { cmdStatus(ctx, "اتصال بالاسم: الاسم قصير"); return null; }
+        String[] toks = q.split(" ");
+        final java.util.ArrayList<Object[]> cands = new java.util.ArrayList<Object[]>(); // {name, number, score, lev}
+        java.util.HashSet<String> seen = new java.util.HashSet<String>();
+        android.database.Cursor cur = null;
+        try {
+            cur = ctx.getContentResolver().query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER},
+                null, null, null);
+            while (cur != null && cur.moveToNext()) {
+                String dn = cur.getString(0), num = cur.getString(1);
+                if (dn == null || num == null) continue;
+                String key = num.replaceAll("[^0-9+]", "");
+                if (key.length() < 3) continue;
+                String digits = key.replaceAll("[^0-9]", "");
+                String nkey = digits.length() > 9 ? digits.substring(digits.length() - 9) : digits; // same number written +972/00972/05..
+                String nn = normAr(dn);
+                String nd = " " + nn + " ";
+                int score = 0;
+                if (nn.equals(q)) score = 100;                       // same spelling
+                else {
+                    boolean starts = true;
+                    for (String t : toks) if (!nd.contains(" " + t)) { starts = false; break; }
+                    if (starts) score = 60;                           // every word starts a word of the name
+                    else score = skelTier(toks, dn);                  // 30 sound-alike, 20 sound-alike with different article
+                }
+                if (score == 0) continue;
+                if (!seen.add(nn + "|" + nkey)) continue;
+                cands.add(new Object[]{dn, key, Integer.valueOf(score), Integer.valueOf(lev(nn, q))});
+            }
+        } catch (Exception e) {
+            cmdStatus(ctx, "اتصال بالاسم: تعذرت قراءة جهات الاتصال");
+            return null;
+        } finally { try { if (cur != null) cur.close(); } catch (Exception ignored) {} }
+        if (cands.isEmpty()) { cmdStatus(ctx, "اتصال بالاسم: ما لقيت جهة اتصال بهالاسم"); return null; }
+        java.util.Collections.sort(cands, new java.util.Comparator<Object[]>() {
+            @Override public int compare(Object[] x, Object[] y) {
+                int sx = (Integer) x[2], sy = (Integer) y[2];
+                if (sx != sy) return sy - sx;
+                return (Integer) x[3] - (Integer) y[3];
+            }
+        });
+        Object[] top = cands.get(0);
+        return new String[]{(String) top[0], (String) top[1]};
+    }
+
     // relay command "call" with "name": looked up on the phone only (contacts never leave the device, nothing is logged).
     // Only an EXACT (same-spelling) single match dials directly. Every looser match needs a tap on a notification showing the name.
     static void callByName(Context ctx, String name) {
