@@ -38,33 +38,38 @@ public class AlarmActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
-        root.setBackgroundColor(Color.rgb(7, 48, 42));
+        root.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(7, 48, 42), Color.rgb(11, 64, 54), Color.rgb(8, 38, 35)}));
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         int p = Ui.dp(this, 28);
         root.setPadding(p, p, p, p);
         TextView title = new TextView(this);
         title.setText(PollService.alarmReason);
         title.setTextColor(Color.rgb(160, 230, 200));
-        title.setTextSize(22);
+        title.setTextSize(18);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER);
+        title.setPadding(Ui.dp(this, 18), Ui.dp(this, 10), Ui.dp(this, 18), Ui.dp(this, 10));
+        title.setBackground(Ui.rounded(0x2222D69B, 18, this));
         root.addView(title);
         clock = new TextView(this);
         clock.setTextColor(Color.WHITE);
-        clock.setTextSize(88);
+        clock.setTextSize(82);
         clock.setTypeface(Typeface.DEFAULT_BOLD);
         clock.setGravity(Gravity.CENTER);
+        clock.setLetterSpacing(-0.035f);
         clock.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 8));
         root.addView(clock);
         TextView sub = new TextView(this);
         sub.setText("اضغط إيقاف لإسكات الجوال");
         sub.setTextColor(Color.rgb(200, 220, 212));
-        sub.setTextSize(16);
+        sub.setTextSize(15);
         sub.setGravity(Gravity.CENTER);
         root.addView(sub);
         TextView stop = new TextView(this);
         stop.setText("إيقاف");
-        stop.setTextSize(30);
+        stop.setTextSize(22);
         stop.setTypeface(Typeface.DEFAULT_BOLD);
         stop.setTextColor(Color.rgb(7, 48, 42));
         stop.setGravity(Gravity.CENTER);
@@ -72,8 +77,8 @@ public class AlarmActivity extends Activity {
         stop.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { PollService.stopAll(); finish(); }
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 96));
-        lp.topMargin = Ui.dp(this, 56);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 72));
+        lp.topMargin = Ui.dp(this, 52);
         root.addView(stop, lp);
         setContentView(root);
         tick.run();
@@ -81,3 +86,4 @@ public class AlarmActivity extends Activity {
 
     @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); super.onDestroy(); }
 }
+
