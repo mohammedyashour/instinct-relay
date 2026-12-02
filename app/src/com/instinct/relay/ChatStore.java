@@ -48,7 +48,7 @@ public class ChatStore {
             JSONObject o = new JSONObject(bo.toString("UTF-8"));
             Conv v = new Conv(); v.id = o.getString("id"); v.title = o.optString("title", ""); v.ts = o.optLong("ts", 0);
             JSONArray a = o.getJSONArray("msgs");
-            for (int i = 0; i < a.length(); i++) v.msgs.add(new String[]{a.getJSONArray(i).getString(0), a.getJSONArray(i).getString(1)});
+            for (int i = 0; i < a.length(); i++) { try { v.msgs.add(new String[]{a.getJSONArray(i).getString(0), a.getJSONArray(i).getString(1)}); } catch (Throwable skip) { /* one bad entry never drops the chat */ } }
             return v;
         } catch (Throwable t) { return null; }
     }
@@ -57,7 +57,7 @@ public class ChatStore {
         ArrayList<Conv> out = new ArrayList<Conv>();
         File[] fs = dir(c).listFiles();
         if (fs == null) return out;
-        for (File f : fs) { if (!f.getName().endsWith(".json")) continue; Conv v = load(c, f.getName().replace(".json", "")); if (v != null) out.add(v); }
+        for (File f : fs) { if (f.getName().endsWith(".tmp") && System.currentTimeMillis() - f.lastModified() > 60000L) { f.delete(); continue; } if (!f.getName().endsWith(".json")) continue; Conv v = load(c, f.getName().replace(".json", "")); if (v != null) out.add(v); }
         java.util.Collections.sort(out, new Comparator<Conv>() { @Override public int compare(Conv x, Conv y) { return x.ts < y.ts ? 1 : x.ts > y.ts ? -1 : 0; } });
         return out;
     }

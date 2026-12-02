@@ -8,6 +8,16 @@ public class Prayer {
     static final double[][] CITY = {{31.5017, 34.4668}, {32.2211, 35.2544}, {31.7683, 35.2137}, {31.5326, 35.0998}, {31.9038, 35.2034}, {31.9454, 35.9284}};
     static final String[] NAMES = {"الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"};
 
+    // Calculation methods: label, fajr angle, isha angle, AlAdhan API method id.
+    // Default (index 0) is the Egyptian method, the closest to Palestinian Awqaf practice.
+    static final String[] METHOD_NAMES = {"المصرية (الأقرب لغزة)", "رابطة العالم الإسلامي", "كراتشي", "أم القرى (العشاء بعد المغرب ٩٠ د)"};
+    static final double[][] METHOD_ANGLES = {{19.5, 17.5}, {18, 17}, {18, 18}, {18.5, -1}}; // -1 = isha 90 min after maghrib
+    static final int[] METHOD_API = {5, 3, 1, 4};
+    static int method(android.content.Context c) {
+        int i = c.getSharedPreferences("settings", 0).getInt("prayer_method", 0);
+        return i >= 0 && i < METHOD_NAMES.length ? i : 0;
+    }
+
     private static double rad(double d) { return Math.toRadians(d); }
     private static double fixA(double a) { return a - 360 * Math.floor(a / 360); }
     private static double fixH(double a) { return a - 24 * Math.floor(a / 24); }
@@ -50,18 +60,38 @@ public class Prayer {
     }
 
     /** fajr, sunrise, dhuhr, asr, maghrib, isha as local hours */
-    static double[] times(double lat, double lon, Calendar day) {
+    static double[] times(double lat, double lon, Calendar day) { return times(lat, lon, day, 18, 17); }
+
+    static double[] times(double lat, double lon, Calendar day, double fajrAngle, double ishaAngle) {
         double tz = TimeZone.getDefault().getOffset(day.getTimeInMillis()) / 3600000.0;
         double jd = julian(day.get(Calendar.YEAR), day.get(Calendar.MONTH) + 1, day.get(Calendar.DAY_OF_MONTH)) - lon / 360.0;
         double adj = tz - lon / 15.0;
         double[] r = new double[6];
-        r[0] = angleTime(jd, lat, 18, 5 / 24.0, true) + adj;
+        r[0] = angleTime(jd, lat, fajrAngle, 5 / 24.0, true) + adj;
         r[1] = angleTime(jd, lat, 0.833, 6 / 24.0, true) + adj;
         r[2] = mid(jd, 0.5) + adj;
         r[3] = asr(jd, lat, 13 / 24.0) + adj;
         r[4] = angleTime(jd, lat, 0.833, 18 / 24.0, false) + adj;
-        r[5] = angleTime(jd, lat, 17, 18 / 24.0, false) + adj;
+        r[5] = ishaAngle < 0 ? r[4] + 1.5 : angleTime(jd, lat, ishaAngle, 18 / 24.0, false) + adj;
         return r;
+    }
+
+    /** Times for the current method. */
+    static double[] times(android.content.Context c, double lat, double lon, Calendar day) {
+        int m = method(c);
+        return times(lat, lon, day, METHOD_ANGLES[m][0], METHOD_ANGLES[m][1]);
+    }
+
+    /** Night thirds from maghrib to next-day fajr. Returns {lastThirdStart, midnight}. */
+    static double[] nightThirds(double maghrib, double fajrNext) {
+        double night = fajrNext + 24 - maghrib;
+        return new double[]{fixH(maghrib + night * 2.0 / 3.0), fixH(maghrib + night / 2.0)};
+    }
+
+    /** Index of the next prayer after hour h (0-24), or -1 when the day is done (next is tomorrow's fajr). */
+    static int nextIndex(double[] t, double h) {
+        for (int i = 0; i < t.length; i++) if (i != 1 && t[i] > h) return i; // shorooq is not a prayer
+        return -1;
     }
 
     static String fmt(double h) {

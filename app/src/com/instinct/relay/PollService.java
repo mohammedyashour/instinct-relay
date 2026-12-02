@@ -104,7 +104,7 @@ public class PollService extends Service {
         if (st.getBoolean("prayer_on", false)) {
             int city = Math.min(Math.max(st.getInt("city", 0), 0), Prayer.CITY.length - 1);
             Calendar day = Calendar.getInstance();
-            double[] t = Prayer.times(Prayer.CITY[city][0], Prayer.CITY[city][1], day);
+            double[] t = Prayer.times(this, Prayer.CITY[city][0], Prayer.CITY[city][1], day);
             int[] idx = {0, 2, 3, 4, 5};
             for (int k = 0; k < idx.length; k++) {
                 long at = Prayer.toMillis(day, t[idx[k]]);
@@ -474,6 +474,11 @@ public class PollService extends Service {
     // Every spoken output tries the Orus voice first (when a Gemini key is set in the Phoenix page); the system voice is the last resort.
     static void executeSay(final Context ctx0, final String text) {
         if (text == null || text.length() == 0) return;
+        if (OfflineAi.useOffline(ctx0)) { // offline mode: only the downloaded on-device voice, never Orus cloud or the system TTS
+            if (OfflineVoice.ready(ctx0)) OfflineVoice.speak(ctx0, text.length() > 1500 ? text.substring(0, 1500) : text, new Runnable() { @Override public void run() {} }, new Runnable() { @Override public void run() {} });
+            else cmdStatus(ctx0, "نطق: الوضع أوفلاين وما في صوت منزّل (ما استخدمت صوت النظام)");
+            return;
+        }
         if (Orus.enabled(ctx0) || OfflineVoice.ready(ctx0)) {
             Speech.say(ctx0, text.length() > 1500 ? text.substring(0, 1500) : text, null, new Runnable() { @Override public void run() { executeSaySystem(ctx0, text); } });
             return;
@@ -684,7 +689,8 @@ public class PollService extends Service {
         java.util.ArrayList<Boolean> cg = new java.util.ArrayList<Boolean>();
         for (String t : raw) { String k = skel(t); if (k.length() > 0) { cs.add(k); ca.add(hasArticle(t)); cg.add(isGeneric(t)); } }
         boolean anyQ = false;
-        for (String q : qt) if (skel(q).length() >= 2) anyQ = true;
+        int qlen = 0;
+        for (String q : qt) { qlen += skel(q).length(); if (skel(q).length() >= 1) anyQ = true; }
         if (!anyQ) return 0; // empty or one-letter skeleton must never match everything
         boolean[] used = new boolean[cs.size()];
         boolean mismatch = false;
@@ -706,6 +712,7 @@ public class PollService extends Service {
         }
         boolean full = true;
         for (boolean u : used) if (!u) full = false;     // every word of the contact name matched: full-skeleton equality
+        if (qlen < 2 && !full) return 0; // a one-letter skeleton only matches a name whose whole skeleton is the same
         return full ? (mismatch ? 25 : 40) : (mismatch ? 20 : 30);
     }
 
@@ -833,14 +840,15 @@ public class PollService extends Service {
             if (normAr((String) c[0]).equals(topName) && (Integer) c[2] == topTier) { ambiguous = true; break; } // same name, other number
             if (secondTier == 0) { secondTier = (Integer) c[2]; secondLev = (Integer) c[3]; }
         }
-        boolean clear = !ambiguous && (topTier == 100 || (topTier == 60 && cands.size() == 1)); // direct dial only when confident; weaker matches ask via a tap-to-confirm notification
+        boolean weakDirect = settings(ctx).getBoolean("call_weak_direct", false); // default: only an exact name dials without a tap
+        boolean clear = weakDirect || (!ambiguous && topTier == 100); // direct dial only when confident; weaker matches ask via a tap-to-confirm notification
         if (clear) {
             SharedPreferences p = settings(ctx);
             long now = System.currentTimeMillis();
             if (now - p.getLong("last_call_ts", 0) < 60000L) { cmdStatus(ctx, "اتصال: تجاهلت أمر ثاني خلال دقيقة"); return; }
-            p.edit().putLong("last_call_ts", now).apply();
             cmdStatus(ctx, "عم أتصل بـ " + top[0]);
             launchCall(ctx, (String) top[1], (String) top[0]);
+            p.edit().putLong("last_call_ts", now).apply();
             return;
         }
         cmdStatus(ctx, cands.size() == 1 ? "اتصال بالاسم: لقيت تطابق ضعيف واحد، أكّد من الإشعار قبل الاتصال" : "اتصال بالاسم: النتائج متقاربة، اختر من الإشعارات (الأقرب أولاً)");
@@ -865,9 +873,9 @@ public class PollService extends Service {
         SharedPreferences p = settings(ctx);
         long now = System.currentTimeMillis();
         if (now - p.getLong("last_call_ts", 0) < 60000L) { cmdStatus(ctx, "اتصال: تجاهلت أمر ثاني خلال دقيقة"); return; }
-        p.edit().putLong("last_call_ts", now).apply();
         Store.log(ctx, "call", n + " " + label);
         launchCall(ctx, n, label);
+        p.edit().putLong("last_call_ts", now).apply();
     }
 
     // Starts a call without a tap. Routes (all legitimate): overlay permission (a 1 px window lets the app start screens from

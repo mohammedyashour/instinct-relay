@@ -518,7 +518,7 @@ public class MainActivity extends Activity {
         LinearLayout pc = Ui.heroCard(this);
         int city = Math.min(Math.max(ss.getInt("city", 0), 0), Prayer.CITY.length - 1);
         Calendar day = Calendar.getInstance();
-        double[] t = Prayer.times(Prayer.CITY[city][0], Prayer.CITY[city][1], day);
+        double[] t = Prayer.times(this, Prayer.CITY[city][0], Prayer.CITY[city][1], day);
         long now = System.currentTimeMillis();
         int next = -1;
         int[] idx = {0, 2, 3, 4, 5};
@@ -571,6 +571,25 @@ public class MainActivity extends Activity {
             row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
         }
         pc.addView(row, rowLp);
+        {
+            final double[] fts = t; final int fcity = city; final Calendar fday = day;
+            final TextView extra = new TextView(this); extra.setTextSize(11.5f); extra.setTextColor(Color.rgb(203, 231, 215)); extra.setGravity(Gravity.RIGHT);
+            extra.setPadding(0, Ui.dp(this, 10), 0, 0);
+            double[] nt = Prayer.nightThirds(fts[4], fts[0]);
+            final String base = "الشروق " + Prayer.fmt(fts[1]) + "  ·  الثلث الأخير ~" + Prayer.fmt(nt[0]) + "  ·  " + Prayer.METHOD_NAMES[Prayer.method(this)];
+            extra.setText(base + "\nحساب على الجوال (تقريبي، قارن مع مسجدك)");
+            pc.addView(extra);
+            final android.content.Context fctx = getApplicationContext();
+            new Thread(new Runnable() { @Override public void run() {
+                try {
+                    org.json.JSONObject d = PrayerNet.day(fctx, Prayer.CITY[fcity][0], Prayer.CITY[fcity][1], fday);
+                    if (d == null) return;
+                    final String hj = PrayerNet.hijri(d);
+                    if (hj == null) return;
+                    runOnUiThread(new Runnable() { @Override public void run() { extra.setText(base + "\n" + hj + "  ·  مخزّن من AlAdhan.com (تقريبي، قارن مع مسجدك)"); } });
+                } catch (Throwable ignored) {}
+            } }).start();
+        }
         LinearLayout.LayoutParams pcLp = new LinearLayout.LayoutParams(-1, -2);
         pcLp.bottomMargin = Ui.dp(this, 16);
         root.addView(pc, pcLp);
@@ -1661,6 +1680,15 @@ public class MainActivity extends Activity {
         int pb = s.getInt("prayer_before", 0);
         addOptions(pr, new String[]{"بدون", "5 دقايق", "10 دقايق", "15 دقيقة"}, pb == 5 ? 1 : pb == 10 ? 2 : pb == 15 ? 3 : 0,
                 new OnPick() { @Override public void pick(int i) { s.edit().putInt("prayer_before", i == 1 ? 5 : i == 2 ? 10 : i == 3 ? 15 : 0).apply(); } });
+        pr.addView(Ui.label(this, "الاتصال بالاسم: مباشرة فقط لما يتطابق الاسم تماماً، وغير هيك إشعار تأكيد (الأكثر أماناً). خيار 'دايماً مباشر' بيتصل بأقرب اسم حتى لو مش مضبوط."));
+        addOptions(pr, new String[]{"تأكيد لو مش تام", "دايماً مباشر"}, s.getBoolean("call_weak_direct", false) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("call_weak_direct", i == 1).apply(); } });
+        pr.addView(Ui.label(this, "طريقة الحساب"));
+        addOptions(pr, new String[]{"مصرية (غزة)", "رابطة العالم", "كراتشي", "أم القرى"}, Prayer.method(this),
+                new OnPick() { @Override public void pick(int i) { s.edit().putInt("prayer_method", i).apply(); } });
+        pr.addView(Ui.label(this, "تحسين المواقيت والتاريخ الهجري من الإنترنت (AlAdhan.com): بيرسل الإحداثيات والتاريخ فقط، ومش له علاقة بالذكاء الأوفلاين. مطفي افتراضياً، وبيشتغل أوفلاين بالحساب المحلي بدونه."));
+        addOptions(pr, new String[]{"مطفي", "شغال"}, PrayerNet.enabled(this) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { PrayerNet.setEnabled(MainActivity.this, i == 1); } });
         pr.addView(Ui.label(this, "المدينة"));
         String[] cn = Prayer.CITY_NAMES;
         addOptions(pr, new String[]{cn[0], cn[1], cn[2]}, s.getInt("city", 0) < 3 ? s.getInt("city", 0) : -1,
@@ -1745,7 +1773,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.42");
+        ver.setText("الإصدار 2.43");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
