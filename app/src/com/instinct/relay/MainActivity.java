@@ -1504,7 +1504,7 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.22");
+        ver.setText("الإصدار 2.23");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
@@ -1729,6 +1729,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (wizWaiting) { wizWaiting = false; wizIndex++; h.post(new Runnable() { @Override public void run() { wizNext(); } }); }
         h.postDelayed(refresher, 500);
+        try { if (PhoenixService.wanted(this) && !PhoenixService.running && wizIndex < 0 && !wizWaiting) { Intent pi = new Intent(this, PhoenixService.class); if (Build.VERSION.SDK_INT >= 26) startForegroundService(pi); else startService(pi); } } catch (Throwable t) { PhoenixService.tapNote(this); }
         SharedPreferences sp1 = getSharedPreferences("settings", MODE_PRIVATE);
         if (sp1.getBoolean("screen_mode_pending", false) && ScreenModeService.canOverlay(this)) enableScreenMode();
         if (CrashLog.unseen(this)) { CrashLog.seen(this); showCrashLog(); }

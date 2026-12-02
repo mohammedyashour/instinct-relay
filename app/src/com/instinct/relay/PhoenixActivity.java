@@ -26,6 +26,11 @@ public class PhoenixActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         s = getSharedPreferences("settings", MODE_PRIVATE);
+        if (getIntent().getBooleanExtra("auto", false)) {
+            s.edit().putBoolean("ph_auto", true).apply();
+            if (hasMic()) { startPhoenix(false); finish(); return; }
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7);
+        }
         if (getIntent().getBooleanExtra("ask", false)) {
             askAfterPerm = true;
             if (hasMic()) { startPhoenix(true); finish(); return; }
@@ -57,6 +62,17 @@ public class PhoenixActivity extends Activity {
         TextView now = Ui.button(this, "اسأل الآن (بدون كلمة التنبيه)", false);
         now.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { askAfterPerm = true; if (!hasMic()) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7); else startPhoenix(true); } });
         ctl.addView(now);
+        TextView auto = Ui.button(this, "التشغيل التلقائي: " + (s.getBoolean("ph_auto", true) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);
+        auto.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            boolean n = !s.getBoolean("ph_auto", true); s.edit().putBoolean("ph_auto", n).apply();
+            ((TextView) v).setText("التشغيل التلقائي: " + (n ? "شغال" : "مطفي") + " (اضغط للتبديل)");
+            if (n && hasMic()) startPhoenix(false);
+        } });
+        ctl.addView(auto);
+        ctl.addView(Ui.label(this, "شغال: فينكس بيبدأ لحاله لما تفتح التطبيق، وبعد تشغيل الجهاز، وإذا أندرويد أوقفه. أندرويد 14 بيمنع المايك بالخلفية، فلو رفض بتجيك إشعار بضغطة وحدة."));
+        TextView batt = Ui.button(this, "إعفاء من توفير البطارية (مهم عشان ما ينقتل)", false);
+        batt.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { askBattery(); } });
+        ctl.addView(batt);
         TextView off = Ui.button(this, "إيقاف الاستماع", false);
         off.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startService(new Intent(PhoenixActivity.this, PhoenixService.class).setAction(PhoenixService.ACT_STOP)); refresh(); } });
         ctl.addView(off);
@@ -113,6 +129,13 @@ public class PhoenixActivity extends Activity {
         return e;
     }
 
+    private void askBattery() {
+        try {
+            if (((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName())) { Toast.makeText(this, "الإعفاء مفعّل أصلاً", Toast.LENGTH_SHORT).show(); return; }
+            startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) { try { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) {} }
+    }
+
     private boolean hasMic() { return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
 
     private void startPhoenix(boolean ask) {
@@ -149,5 +172,8 @@ public class PhoenixActivity extends Activity {
             + (s.getString("gem_tts_ok", "").length() > 0 ? "\nنموذج الصوت الشغال: " + s.getString("gem_tts_ok", "") : ""));
     }
 
-    @Override protected void onResume() { super.onResume(); refresh(); }
+    @Override protected void onResume() {
+        super.onResume(); refresh();
+        if (!getIntent().getBooleanExtra("auto", false) && PhoenixService.wanted(this) && !PhoenixService.running) startPhoenix(false); // visible, so Android allows the microphone service
+    }
 }

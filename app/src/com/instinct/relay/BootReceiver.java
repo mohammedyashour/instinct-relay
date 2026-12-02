@@ -38,6 +38,7 @@ public class BootReceiver extends BroadcastReceiver {
         } catch (Exception ignored) {
             // Android 12+ can refuse a background foreground-service start unless the app is exempt from battery optimization
         }
+        try { if (PhoenixService.wanted(ctx) && !PhoenixService.running) PhoenixService.startBest(ctx); } catch (Throwable ignored) {}
         scheduleWatchdog(ctx);
     }
 }

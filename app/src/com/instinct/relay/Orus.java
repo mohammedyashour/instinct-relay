@@ -20,6 +20,10 @@ import java.net.URL;
 public class Orus {
     static final String[] MODELS = {"gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"};
 
+    static volatile boolean halted;
+    static volatile AudioTrack curTrack;
+    static void stop() { halted = true; AudioTrack t = curTrack; if (t != null) { try { t.stop(); } catch (Exception ignored) {} } }
+
     static String key(Context c) { return c.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("gem_key", "").trim(); }
 
     static boolean enabled(Context c) {
@@ -33,6 +37,7 @@ public class Orus {
         new Thread(new Runnable() {
             @Override public void run() {
                 String err = "";
+                halted = false;
                 try {
                     SharedPreferences s = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
                     String custom = s.getString("gem_tts_model", "").trim();
@@ -119,12 +124,13 @@ public class Orus {
             .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
             .setBufferSizeInBytes(pcm.length).setTransferMode(AudioTrack.MODE_STATIC).build();
         try {
+            curTrack = t;
             t.write(pcm, 0, pcm.length);
             int frames = pcm.length / 2;
             t.play();
             long end = System.currentTimeMillis() + frames * 1000L / rate + 3000L;
-            while (t.getPlaybackHeadPosition() < frames - 200 && System.currentTimeMillis() < end) Thread.sleep(60);
+            while (!halted && t.getPlaybackHeadPosition() < frames - 200 && System.currentTimeMillis() < end) Thread.sleep(60);
             Thread.sleep(150);
-        } finally { try { t.stop(); } catch (Exception ignored) {} t.release(); }
+        } finally { curTrack = null; try { t.stop(); } catch (Exception ignored) {} t.release(); }
     }
 }

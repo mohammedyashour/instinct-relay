@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.view.View;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -29,7 +30,7 @@ import java.util.regex.Pattern;
 // "Hey Phoenix": loops Android's speech recognizer, wakes on the phrase, takes the question, asks the AI, answers by voice.
 // Not a true low-power wake-word engine: it costs battery, shows the mic indicator while on, and Android only lets it START while the app is open.
 public class PhoenixService extends Service {
-    static final String ACT_ASK = "ask", ACT_STOP = "stop";
+    static final String ACT_ASK = "ask", ACT_STOP = "stop", ACT_HALT = "halt";
     static volatile boolean running;
     private static final Pattern WAKE = Pattern.compile("(هاي|هي|هاى|هيي|هلا|اهلا|hey|hi|hay|ay|يا)\\s*(فينكس|فونكس|فنكس|فينيكس|فونيكس|فينيكيس|phoenix|phonix|finix|fenix|feenix|phenix)");
 
@@ -46,29 +47,96 @@ public class PhoenixService extends Service {
 
     @Override public int onStartCommand(Intent in, int flags, int id) {
         String act = in == null ? null : in.getAction();
-        if (ACT_STOP.equals(act)) { status("تم إيقاف الاستماع"); stopSelf(); return START_NOT_STICKY; }
+        if (ACT_STOP.equals(act)) {
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_auto", false).apply(); // explicit stop: no auto restart until he turns it on again
+            status("تم إيقاف الاستماع (التشغيل التلقائي مطفي)");
+            PhoenixScreen.set("idle", "", "");
+            stopSelf(); return START_NOT_STICKY;
+        }
+        if (ACT_HALT.equals(act)) {
+            Orus.stop(); try { if (sysTts != null) sysTts.stop(); } catch (Exception ignored) {}
+            busy = false; cmdMode = false; killRec();
+            PhoenixScreen.set("idle", "", "");
+            if (running) h.postDelayed(relisten, 300);
+            return START_STICKY;
+        }
         if (!running) {
+            Notification n = buildNote();
             try {
-                Notification n = buildNote();
                 if (Build.VERSION.SDK_INT >= 29) startForeground(98, n, 128 /* FOREGROUND_SERVICE_TYPE_MICROPHONE */);
                 else startForeground(98, n);
             } catch (Throwable t) {
-                status("أندرويد رفض تشغيل المايك بالخلفية: " + t.getClass().getSimpleName() + ". افتح صفحة فينكس واضغط تشغيل");
+                // Android refused a microphone service from the background. Satisfy the foreground rule with the special-use type, then ask for one tap.
+                try { if (Build.VERSION.SDK_INT >= 29) startForeground(98, n, 1073741824 /* SPECIAL_USE */); else startForeground(98, n); } catch (Throwable ignored) {}
+                status("أندرويد منع تشغيل المايك بالخلفية، اضغط الإشعار لتشغيل فينكس");
+                tapNote(this);
                 stopSelf();
                 return START_NOT_STICKY;
             }
             running = true;
             if (!SpeechRecognizer.isRecognitionAvailable(this)) { status("الجهاز ما عنده خدمة تعرف على الصوت (Google)"); stopSelf(); return START_NOT_STICKY; }
+            try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(100); } catch (Exception ignored) {}
             status("أسمعك، قول «هاي فينكس»");
-            if (ACT_ASK.equals(act)) { cmdMode = true; beep(); }
+            if (ACT_ASK.equals(act)) { cmdMode = true; beep(); PhoenixScreen.set("listening", "", ""); PhoenixScreen.open(this); }
             h.postDelayed(relisten, 400);
         } else if (ACT_ASK.equals(act) && !busy) {
             cmdMode = true; beep();
+            PhoenixScreen.set("listening", "", ""); PhoenixScreen.open(this);
             h.removeCallbacks(relisten);
             killRec();
             h.postDelayed(relisten, 300);
         }
         return START_STICKY;
+    }
+
+    static boolean wanted(Context c) {
+        return c.getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_auto", true)
+            && (Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED);
+    }
+
+    /** Best allowed way to start listening with nobody touching the phone: a 1 px overlay window (the app's "appear on top" permission)
+     *  is what lets a background app start a microphone service. If Android still refuses, the service posts a one-tap notification. */
+    static void startBest(final Context ctx0) {
+        final Context ctx = ctx0.getApplicationContext();
+        if (running || !wanted(ctx)) return;
+        final Handler mh = new Handler(Looper.getMainLooper());
+        mh.post(new Runnable() { @Override public void run() {
+            final View[] hold = new View[1];
+            final android.view.WindowManager wm = (android.view.WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
+            try {
+                if (ScreenModeService.canOverlay(ctx)) {
+                    View v = new View(ctx);
+                    android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(1, 1,
+                        Build.VERSION.SDK_INT >= 26 ? android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_PHONE,
+                        android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, android.graphics.PixelFormat.TRANSLUCENT);
+                    wm.addView(v, lp);
+                    hold[0] = v;
+                }
+            } catch (Throwable ignored) {}
+            mh.postDelayed(new Runnable() { @Override public void run() {
+                try {
+                    Intent i = new Intent(ctx, PhoenixService.class);
+                    if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i); else ctx.startService(i);
+                } catch (Throwable t) { tapNote(ctx); }
+            } }, hold[0] != null ? 200 : 0);
+            mh.postDelayed(new Runnable() { @Override public void run() { try { if (hold[0] != null) wm.removeView(hold[0]); } catch (Throwable ignored) {} } }, 3000);
+        } });
+    }
+
+    // one-tap fallback: opening the app screen is allowed to start the microphone service
+    static void tapNote(Context ctx) {
+        try {
+            SharedPreferences sp = ctx.getSharedPreferences("settings", MODE_PRIVATE);
+            long now = System.currentTimeMillis();
+            if (now - sp.getLong("ph_tapnote_ts", 0) < 10 * 60000L) return;
+            sp.edit().putLong("ph_tapnote_ts", now).apply();
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("phoenix_tap", "Phoenix start", NotificationManager.IMPORTANCE_HIGH));
+            PendingIntent pi = PendingIntent.getActivity(ctx, 4, new Intent(ctx, PhoenixActivity.class).putExtra("auto", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "phoenix_tap") : new Notification.Builder(ctx);
+            b.setContentTitle("فينكس متوقف").setContentText("اضغط مرة وحدة وبرجع أسمعك").setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentIntent(pi).setAutoCancel(true);
+            nm.notify(100, b.build());
+        } catch (Throwable ignored) {}
     }
 
     private Notification buildNote() {
@@ -106,16 +174,21 @@ public class PhoenixService extends Service {
             rec.setRecognitionListener(new RecognitionListener() {
                 @Override public void onReadyForSpeech(Bundle p) {}
                 @Override public void onBeginningOfSpeech() {}
-                @Override public void onRmsChanged(float v) {}
+                @Override public void onRmsChanged(float v) { PhoenixScreen.level = Math.max(0f, Math.min(1f, (v + 2f) / 12f)); }
                 @Override public void onBufferReceived(byte[] b) {}
                 @Override public void onEndOfSpeech() {}
-                @Override public void onPartialResults(Bundle p) {}
+                @Override public void onPartialResults(Bundle p) {
+                    ArrayList<String> l = p.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (l == null || l.isEmpty()) return;
+                    if (cmdMode) { PhoenixScreen.set("listening", l.get(0), ""); return; }
+                    for (String a : l) if (WAKE.matcher(PollService.normAr(a)).find()) { PhoenixScreen.set("listening", "", ""); PhoenixScreen.open(PhoenixService.this); return; }
+                }
                 @Override public void onEvent(int t, Bundle p) {}
                 @Override public void onResults(Bundle r) { errStreak = 0; onText(r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)); }
                 @Override public void onError(int e) {
                     errStreak++;
                     if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { status("ما في إذن المايك. افتح صفحة فينكس واسمح"); stopSelf(); return; }
-                    if (cmdMode && (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) { cmdMode = false; status("ما سمعتك، قول «هاي فينكس» تاني"); }
+                    if (cmdMode && (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) { cmdMode = false; status("ما سمعتك، قول «هاي فينكس» تاني"); PhoenixScreen.set("idle", null, "ما سمعتك، جرب تاني"); }
                     long d = e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 1500 : (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) ? 250 : 1200;
                     if (errStreak > 20) { d = 6000; status("الاستماع متقطع (خطأ " + e + "). تأكد من الإنترنت وخدمة Google"); }
                     h.postDelayed(relisten, d);
@@ -141,8 +214,8 @@ public class PhoenixService extends Service {
             if (m.find()) {
                 String rest = PollService.normAr(a);
                 rest = rest.substring(Math.min(rest.length(), m.end())).trim();
-                if (rest.length() > 2) { handle(rest); return; }
-                cmdMode = true; beep(); status("تفضل، أنا أسمعك");
+                if (rest.length() > 2) { PhoenixScreen.open(this); handle(rest); return; }
+                cmdMode = true; beep(); status("تفضل، أنا أسمعك"); PhoenixScreen.set("listening", "", ""); PhoenixScreen.open(this);
                 h.postDelayed(relisten, 250);
                 return;
             }
@@ -153,6 +226,7 @@ public class PhoenixService extends Service {
     private void handle(final String q) {
         busy = true; killRec();
         status("بفكر...");
+        PhoenixScreen.set("thinking", q, "");
         final android.content.Context ctx = getApplicationContext();
         if (System.currentTimeMillis() - lastTurn > 5 * 60000L) hist.clear();
         lastTurn = System.currentTimeMillis();
@@ -169,7 +243,8 @@ public class PhoenixService extends Service {
                     ans = "ما قدرت أوصل للذكاء الاصطناعي. شوف صفحة فينكس.";
                 }
                 final String say = ans;
-                final Runnable done = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { busy = false; h.postDelayed(relisten, 400); } }); } };
+                PhoenixScreen.set("speaking", q, ans);
+                final Runnable done = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { busy = false; PhoenixScreen.set("idle", null, null); h.postDelayed(relisten, 400); } }); } };
                 if (Orus.enabled(ctx)) Orus.speak(ctx, say.length() > 1500 ? say.substring(0, 1500) : say, done, new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(say, done); } }); } });
                 else h.post(new Runnable() { @Override public void run() { sysSpeak(say, done); } });
             }
