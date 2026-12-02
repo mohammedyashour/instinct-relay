@@ -35,7 +35,7 @@ public class OfflineVoiceUi {
     private static void fill(final Activity a, final LinearLayout box) {
         box.removeAllViews();
         LinearLayout head = Ui.card(a);
-        head.addView(Ui.title(a, "الصوت بدون إنترنت", 17, Ui.PRIMARY_DARK));
+        head.addView(Ui.title(a, "الأصوات المحلية (بدون إنترنت)", 17, Ui.PRIMARY_DARK));
         head.addView(Ui.label(a, "صوت Orus (Gemini) يبقى الأول لما في إنترنت ومفتاح. لما ينقطع الإنترنت أو يفشل Orus، بيحكي الصوت المحلي اللي بتختاره، وإذا ما في بيحكي صوت النظام. النماذج بتنزل مرة وحدة من GitHub وبتنحفظ على جهازك بس، والنص المنطوق ما بيطلع من الجوال. الجودة بالعربية متوسطة وما جربتها بأذني على جهازك، فجرّب كل صوت بزر التجربة."));
         if (!OfflineVoice.libOk()) head.addView(Ui.label(a, "تنبيه: مكتبة الصوت المحلي ما اشتغلت على هالجهاز (بتحتاج جهاز 64 بت)."));
         String st = OfflineVoice.note;
