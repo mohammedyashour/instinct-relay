@@ -152,7 +152,7 @@ public class MainActivity extends Activity {
 
     private TextView note(String text) {
         TextView t = new TextView(this);
-        t.setText("🌿\\n" + text);
+        t.setText("🌿\n" + text);
         t.setTextSize(14);
         t.setLineSpacing(Ui.dp(this, 4), 1f);
         t.setTextColor(Ui.TEXT_DIM);
