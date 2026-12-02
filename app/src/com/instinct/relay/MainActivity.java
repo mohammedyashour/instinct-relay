@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         }
         tabBar.setOnItemSelectedListener(new com.google.android.material.navigation.NavigationBarView.OnItemSelectedListener() {
             @Override public boolean onNavigationItemSelected(android.view.MenuItem item) {
-                if (!navQuiet) show(navNames[item.getItemId()]);
+                if (!navQuiet) { if ("settings".equals(navNames[item.getItemId()])) settingsSection = null; show(navNames[item.getItemId()]); }
                 return true;
             }
         });
@@ -97,7 +97,8 @@ public class MainActivity extends Activity {
         show("home");
         askBatteryOnce();
         SharedPreferences wsp = getSharedPreferences("settings", MODE_PRIVATE);
-        if (wsp.getBoolean("intro_seen", false) && !wsp.getBoolean("wiz_done", false)) {
+        if (wsp.getBoolean("intro_seen", false) && (!wsp.getBoolean("wiz_done", false) || (Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.RECORD_AUDIO") != android.content.pm.PackageManager.PERMISSION_GRANTED && !wsp.getBoolean("mic_asked", false)))) {
+            wsp.edit().putBoolean("mic_asked", true).apply();
             new Handler().postDelayed(new Runnable() { @Override public void run() { if (!isFinishing()) { wizIndex = 0; wizNext(); } } }, 700);
         }
         if (!getSharedPreferences("settings", MODE_PRIVATE).getBoolean("intro_seen", false)) {
@@ -1352,8 +1353,9 @@ public class MainActivity extends Activity {
     }
 
     private void buildSettings() {
+        if (settingsSection == null) { buildSettingsHub(); return; }
         final SharedPreferences s = getSharedPreferences("settings", MODE_PRIVATE);
-        LinearLayout root = page("الإعدادات", "خصص إنستينكت بالطريقة اللي بتريحك", true);
+        LinearLayout root = page(sectionTitle(settingsSection), "خصص هالقسم بالطريقة اللي بتريحك", true);
         TextView speechLine = new TextView(this);
         speechLine.setText("آخر حالة للصوت: " + s.getString("speech_status", "لا شيء بعد") + "\nآخر أمر هاتف: " + s.getString("cmd_status", "لا شيء بعد"));
         speechLine.setTextSize(13);
@@ -1361,50 +1363,14 @@ public class MainActivity extends Activity {
         speechLine.setGravity(Gravity.RIGHT);
         speechLine.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         speechLine.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 10));
-        root.addView(speechLine);
-        LinearLayout phx = Ui.card(this);
-        phx.addView(Ui.title(this, "فينكس: المساعد الصوتي", 17, Ui.PRIMARY_DARK));
-        phx.addView(Ui.label(this, "قول «هاي فينكس» وبجاوبك بصوتي. مفتاح الذكاء الاصطناعي بتدخله هون على الجهاز."));
-        TextView phxBtn = Ui.button(this, "فتح صفحة فينكس", true);
-        phxBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, PhoenixActivity.class)); } });
-        phx.addView(phxBtn);
-        root.addView(phx);
-        final EditText search = new EditText(this);
-        search.setSingleLine(true);
-        search.setTextSize(14);
-        search.setHint("ابحث عن إعداد... مثل الصوت أو الصلاة");
-        search.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        search.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        search.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
-        search.setBackground(Ui.rounded(Color.WHITE, 14, this));
-        search.setMinHeight(Ui.dp(this, 50));
-        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, -2);
-        searchLp.bottomMargin = Ui.dp(this, 14);
-        root.addView(search, searchLp);
-        search.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence value, int start, int before, int count) {
-                String q = value.toString().trim().toLowerCase(new Locale("ar"));
-                for (int i = 0; i < root.getChildCount(); i++) {
-                    View child = root.getChildAt(i);
-                    if (child == search || !(child instanceof LinearLayout)) continue;
-                    LinearLayout group = (LinearLayout) child;
-                    String heading = "";
-                    if (group.getChildCount() > 0 && group.getChildAt(0) instanceof TextView)
-                        heading = ((TextView) group.getChildAt(0)).getText().toString().toLowerCase(new Locale("ar"));
-                    group.setVisibility(q.length() == 0 || heading.contains(q) ? View.VISIBLE : View.GONE);
-                }
-            }
-            @Override public void afterTextChanged(Editable value) {}
-        });
-
+        speechLine.setTag("system"); root.addView(speechLine);
         LinearLayout conn = Ui.card(this);
         conn.addView(Ui.title(this, "الاتصال", 17, Ui.PRIMARY_DARK));
         conn.addView(Ui.label(this, "كل قديش يفحص الأوامر"));
         long pv = s.getLong("poll_ms", 30000L);
         addOptions(conn, new String[]{"15 ثانية", "30 ثانية", "دقيقة", "دقيقتين"}, pv <= 15000L ? 0 : pv <= 30000L ? 1 : pv <= 60000L ? 2 : 3,
                 new OnPick() { @Override public void pick(int i) { s.edit().putLong("poll_ms", i == 0 ? 15000L : i == 1 ? 30000L : i == 2 ? 60000L : 120000L).apply(); } });
-        root.addView(conn);
+        conn.setTag("calls"); root.addView(conn);
 
         LinearLayout alarm = Ui.card(this);
         alarm.addView(Ui.title(this, "المنبه", 17, Ui.PRIMARY_DARK));
@@ -1418,7 +1384,7 @@ public class MainActivity extends Activity {
         alarm.addView(Ui.label(this, "وضع عدم الإزعاج"));
         addOptions(alarm, new String[]{"تجاهله", "احترمه (إشعار بس)"}, s.getBoolean("respect_dnd", false) ? 1 : 0,
                 new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("respect_dnd", i == 1).apply(); } });
-        root.addView(alarm);
+        alarm.setTag("alarm"); root.addView(alarm);
 
         LinearLayout voice = Ui.card(this);
         voice.addView(Ui.title(this, "الصوت", 17, Ui.PRIMARY_DARK));
@@ -1443,7 +1409,7 @@ public class MainActivity extends Activity {
         Ui.btnIcon(testBtn, R.drawable.ic_volume);
         testBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeSay(MainActivity.this, "أهلا يا معلم، هاد صوتي الجديد. كيف سمعتني؟"); } });
         voice.addView(testBtn);
-        root.addView(voice);
+        voice.setTag("voice"); root.addView(voice);
 
         LinearLayout pr = Ui.card(this);
         pr.addView(Ui.title(this, "الصلاة", 17, Ui.PRIMARY_DARK));
@@ -1463,7 +1429,7 @@ public class MainActivity extends Activity {
                 new OnPick() { @Override public void pick(int i) { s.edit().putInt("city", i).apply(); } });
         addOptions(pr, new String[]{cn[3], cn[4], cn[5]}, s.getInt("city", 0) >= 3 ? s.getInt("city", 0) - 3 : -1,
                 new OnPick() { @Override public void pick(int i) { s.edit().putInt("city", i + 3).apply(); } });
-        root.addView(pr);
+        pr.setTag("prayer"); root.addView(pr);
 
         LinearLayout fc = Ui.card(this);
         fc.addView(Ui.title(this, "وضع التركيز (الدوام)", 17, Ui.PRIMARY_DARK));
@@ -1472,7 +1438,7 @@ public class MainActivity extends Activity {
                 new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("focus_on", i == 1).apply(); } });
         timeRow(fc, "بداية الدوام", "focus_start", 15 * 60, s);
         timeRow(fc, "نهاية الدوام", "focus_end", 23 * 60 + 30, s);
-        root.addView(fc);
+        fc.setTag("focus"); root.addView(fc);
 
         LinearLayout sp = Ui.card(this);
         sp.addView(Ui.title(this, "الصوت لكل التنبيهات", 17, Ui.PRIMARY_DARK));
@@ -1491,9 +1457,11 @@ public class MainActivity extends Activity {
         TextView test = Ui.button(this, "جرّب الصوت الآن", false);
         test.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeSay(MainActivity.this, "هيك رح أحكيلك التنبيهات يا بطل"); } });
         sp.addView(test);
-        root.addView(sp);
+        sp.setTag("voice"); root.addView(sp);
 
+        int smStart = root.getChildCount();
         screenModeCard(root);
+        for (int q = smStart; q < root.getChildCount(); q++) root.getChildAt(q).setTag("screen");
 
         LinearLayout lk = Ui.card(this);
         lk.addView(Ui.title(this, "قفل الخصوصية", 17, Ui.PRIMARY_DARK));
@@ -1508,7 +1476,7 @@ public class MainActivity extends Activity {
                     unlockedAt = System.currentTimeMillis();
                     applySecure();
                 } });
-        root.addView(lk);
+        lk.setTag("privacy"); root.addView(lk);
 
         LinearLayout bk = Ui.card(this);
         bk.addView(Ui.title(this, "نسخة احتياطية مشفّرة", 17, Ui.PRIMARY_DARK));
@@ -1519,28 +1487,118 @@ public class MainActivity extends Activity {
         TextView im = Ui.button(this, "استيراد نسخة", false);
         im.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startImport(); } });
         bk.addView(im);
-        root.addView(bk);
+        bk.setTag("privacy"); root.addView(bk);
 
         LinearLayout hc = Ui.card(this);
         hc.addView(Ui.title(this, "تذكير العادات", 17, Ui.PRIMARY_DARK));
         hc.addView(Ui.label(this, "إشعار لطيف الساعة 9 بالليل إذا في عادات ناقصة، وملخص الأسبوع يوم الجمعة"));
         addOptions(hc, new String[]{"مطفي", "شغال"}, s.getBoolean("habit_notify", true) ? 1 : 0,
                 new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("habit_notify", i == 1).apply(); } });
-        root.addView(hc);
+        hc.setTag("focus"); root.addView(hc);
 
         TextView crashBtn = Ui.button(this, "سجل الأخطاء", false);
         crashBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showCrashLog(); } });
-        root.addView(crashBtn);
+        crashBtn.setTag("system"); root.addView(crashBtn);
 
         LinearLayout sys = Ui.card(this);
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.18");
+        ver.setText("الإصدار 2.22");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
-        root.addView(sys);
+        sys.setTag("system"); root.addView(sys);
+        if ("calls".equals(settingsSection)) { View cc = callsCard(); cc.setTag("calls"); root.addView(cc, 1); }
+        root.addView(backRow(), 1);
+        for (int q = root.getChildCount() - 1; q >= 2; q--) {
+            View ch = root.getChildAt(q);
+            if (!settingsSection.equals(ch.getTag())) root.removeViewAt(q);
+        }
+    }
+
+    private String settingsSection = null;
+
+    private static final String[][] SECTIONS = {
+        {"phoenix", "فينكس (المساعد الصوتي)", "هاي فينكس، مفتاح الذكاء الاصطناعي، صوت Orus", "فينكس هاي مساعد ذكاء مفتاح gemini orus"},
+        {"voice", "الصوت والنطق", "اللغة، السرعة، المحرك، نطق التنبيهات", "صوت نطق tts سرعة نبرة لغة محرك تنبيهات"},
+        {"calls", "الاتصال والمكالمات", "فحص الأوامر، أذونات الاتصال والمايك وجهات الاتصال", "اتصال مكالمة اتصل اذونات إذن مايك جهات contacts dialer فحص"},
+        {"alarm", "المنبه", "مدة الرنين، الصوت، عدم الإزعاج", "منبه رنين alarm"},
+        {"prayer", "الصلاة", "أوقات الصلاة والتنبيه والمدينة", "صلاة اذان prayer مدينة"},
+        {"focus", "التركيز والعادات", "وقت الدوام وتذكير العادات", "تركيز دوام عادات تذكير"},
+        {"screen", "وضع الشاشة", "فقاعة فنك فوق التطبيقات", "شاشة فقاعة فنك overlay"},
+        {"privacy", "الخصوصية والنسخ الاحتياطي", "قفل التطبيق، نسخة مشفرة", "خصوصية قفل بصمة نسخة احتياطية تصدير استيراد"},
+        {"system", "النظام والحالة", "حالة الصوت والأوامر، البطارية، سجل الأخطاء", "نظام بطارية سجل أخطاء حالة إصدار"}};
+
+    private String sectionTitle(String key) {
+        for (String[] r : SECTIONS) if (r[0].equals(key)) return r[1];
+        return "الإعدادات";
+    }
+
+    private void buildSettingsHub() {
+        final LinearLayout root = page("الإعدادات", "اختر القسم اللي بدك تعدله", true);
+        final EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(14);
+        search.setHint("ابحث عن قسم... مثل الصوت أو الصلاة");
+        search.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        search.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        search.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+        search.setBackground(Ui.rounded(Color.WHITE, 14, this));
+        search.setMinHeight(Ui.dp(this, 50));
+        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, -2);
+        searchLp.bottomMargin = Ui.dp(this, 14);
+        root.addView(search, searchLp);
+        for (final String[] r : SECTIONS) {
+            LinearLayout row = Ui.card(this);
+            row.setTag(r[1] + " " + r[2] + " " + r[3]);
+            row.addView(Ui.title(this, r[1], 17, Ui.PRIMARY_DARK));
+            row.addView(Ui.label(this, r[2]));
+            row.setClickable(true);
+            row.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                if ("phoenix".equals(r[0])) { startActivity(new Intent(MainActivity.this, PhoenixActivity.class)); return; }
+                settingsSection = r[0]; show("settings");
+            } });
+            root.addView(row);
+        }
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence value, int start, int before, int count) {
+                String q = value.toString().trim().toLowerCase(new Locale("ar"));
+                for (int i = 0; i < root.getChildCount(); i++) {
+                    View child = root.getChildAt(i);
+                    if (!(child.getTag() instanceof String)) continue;
+                    child.setVisibility(q.length() == 0 || ((String) child.getTag()).toLowerCase(new Locale("ar")).contains(q) ? View.VISIBLE : View.GONE);
+                }
+            }
+            @Override public void afterTextChanged(Editable value) {}
+        });
+    }
+
+    private View backRow() {
+        TextView b = Ui.button(this, "رجوع للإعدادات", false);
+        b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { settingsSection = null; show("settings"); } });
+        return b;
+    }
+
+    @Override public void onBackPressed() {
+        if ("settings".equals(screen) && settingsSection != null) { settingsSection = null; show("settings"); return; }
+        super.onBackPressed();
+    }
+
+    // permissions that calls and the voice assistant need, in one place
+    private View callsCard() {
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.title(this, "الأذونات", 17, Ui.PRIMARY_DARK));
+        c.addView(Ui.label(this, "كل المكالمات بتتم عن طريق تطبيق الهاتف الرسمي بالنظام، مش من داخل التطبيق."));
+        TextView p1 = Ui.button(this, "السماح: الاتصال + جهات الاتصال + المايك", true);
+        p1.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            requestPermissions(new String[]{"android.permission.CALL_PHONE", "android.permission.READ_CONTACTS", "android.permission.RECORD_AUDIO"}, 7); } });
+        c.addView(p1);
+        TextView p2 = Ui.button(this, "إعادة تشغيل شاشة الأذونات الأولى", false);
+        p2.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { wizIndex = 0; wizNext(); } });
+        c.addView(p2);
+        return c;
     }
 
     // ---------------- share contacts (local .vcf + Android share sheet; nothing is uploaded by the app) ----------------
@@ -1599,13 +1657,14 @@ public class MainActivity extends Activity {
     // ---------------- first-run permission walkthrough ----------------
     private int wizIndex = -1;
     private boolean wizWaiting = false;
-    private static final String[] WIZ_TITLES = {"الإشعارات", "الظهور فوق التطبيقات", "شاشة المنبه الكاملة", "جهات الاتصال", "الاتصال الهاتفي", "توفير البطارية"};
+    private static final String[] WIZ_TITLES = {"الإشعارات", "الظهور فوق التطبيقات", "شاشة المنبه الكاملة", "جهات الاتصال", "الاتصال الهاتفي", "المايك (هاي فينكس)", "توفير البطارية"};
     private static final String[] WIZ_TEXT = {
         "عشان توصلك تنبيهات وتذكيرات إنستينكت.",
         "عشان فقاعة فنك تطفو فوق أي تطبيق (وضع الشاشة).",
         "عشان لما أدور على جوالك تطلع شاشة المنبه فوق القفل.",
         "عشان أقدر أدور على الاسم (مثل أبو العز) داخل جوالك. الأسماء ما بتطلع من الجهاز أبداً.",
         "عشان أتصل بالرقم اللي بتطلبه مني مباشرة.",
+        "عشان أسمعك لما تحكي مع فينكس (هاي فينكس). بيشتغل بس لما تشغّله إنت.",
         "عشان الخدمة ما تتوقف بالخلفية وتوصلك الأوامر على طول."};
 
     private boolean wizGranted(int i) {
@@ -1615,6 +1674,7 @@ public class MainActivity extends Activity {
             if (i == 2) return Build.VERSION.SDK_INT < 34 || ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).canUseFullScreenIntent();
             if (i == 3) return Build.VERSION.SDK_INT < 23 || checkSelfPermission("android.permission.READ_CONTACTS") == android.content.pm.PackageManager.PERMISSION_GRANTED;
             if (i == 4) return Build.VERSION.SDK_INT < 23 || checkSelfPermission("android.permission.CALL_PHONE") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (i == 5) return Build.VERSION.SDK_INT < 23 || checkSelfPermission("android.permission.RECORD_AUDIO") == android.content.pm.PackageManager.PERMISSION_GRANTED;
             return ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName());
         } catch (Exception e) { return true; }
     }
@@ -1648,6 +1708,7 @@ public class MainActivity extends Activity {
             if (i == 0) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 21);
             else if (i == 3) requestPermissions(new String[]{"android.permission.READ_CONTACTS"}, 21);
             else if (i == 4) requestPermissions(new String[]{"android.permission.CALL_PHONE"}, 21);
+            else if (i == 5) requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, 21);
             else {
                 Intent in;
                 if (i == 1) in = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
