@@ -1,0 +1,368 @@
+package com.instinct.relay;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.speech.tts.TextToSpeech;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Calendar;
+import java.util.Locale;
+
+public class PollService extends Service {
+    public static final String RELAY_URL = "https://drive.google.com/uc?export=download&id=YOUR_RELAY_FILE_ID";
+    public static final String TOKEN = "YOUR_RELAY_TOKEN";
+    public static volatile boolean running = false;
+
+    private HandlerThread thread;
+    private Handler worker;
+    private Handler main;
+    private static Ringtone ringtone;
+    private static Vibrator vibrator;
+    private static TextToSpeech tts;
+
+    static SharedPreferences settings(Context ctx) {
+        return ctx.getSharedPreferences("settings", MODE_PRIVATE);
+    }
+
+    private final Runnable pollLoop = new Runnable() {
+        @Override public void run() {
+            doPoll();
+            if (worker != null) worker.postDelayed(this, settings(PollService.this).getLong("poll_ms", 30000L));
+        }
+    };
+
+    private final Runnable tickLoop = new Runnable() {
+        @Override public void run() {
+            try { tick(); } catch (Exception ignored) {}
+            if (worker != null) worker.postDelayed(this, 10000L);
+        }
+    };
+
+    private void tick() {
+        long now = System.currentTimeMillis();
+        org.json.JSONArray rem = Store.get(this, "rem");
+        boolean changed = false;
+        for (int i = 0; i < rem.length(); i++) {
+            final JSONObject r = rem.optJSONObject(i);
+            if (r == null || r.optBoolean("done")) continue;
+            if (r.optLong("due") * 1000L <= now) {
+                try { r.put("done", true); } catch (Exception ignored) {}
+                changed = true;
+                main.post(new Runnable() { @Override public void run() { fireReminder(PollService.this, r); } });
+            }
+        }
+        if (changed) Store.put(this, "rem", rem);
+        SharedPreferences st = settings(this);
+        boolean fa = focusActive(this);
+        if (st.getBoolean("focus_was", false) && !fa) {
+            int held = st.getInt("focus_held", 0);
+            st.edit().putInt("focus_held", 0).apply();
+            if (held > 0) notifyMsg(this, 14, "انتهى وقت التركيز", "اجتك " + held + " إشعارات بصمت خلال الدوام. افتح المحادثة للتفاصيل.", true);
+        }
+        if (st.getBoolean("focus_was", false) != fa) st.edit().putBoolean("focus_was", fa).apply();
+        Calendar hc = Calendar.getInstance();
+        String today = Streaks.day(0);
+        if (st.getBoolean("habit_notify", true) && hc.get(Calendar.HOUR_OF_DAY) == 21 && !today.equals(st.getString("habit_notified", ""))) {
+            st.edit().putString("habit_notified", today).apply();
+            org.json.JSONObject all = Streaks.load(this);
+            if (hc.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) notifyMsg(this, 15, "ملخص أسبوعك", Streaks.weekSummary(all));
+            else {
+                int pend = Streaks.pendingToday(all);
+                int best = 0; for (String k : Streaks.KEYS) best = Math.max(best, Streaks.streak(all, k));
+                if (pend > 0) notifyMsg(this, 15, "عاداتك اليوم", "باقي " + pend + " من 4." + (best > 0 ? " سلسلتك " + best + " أيام بتستاهل تكمّلها." : " ابدأ بوحدة صغيرة."));
+            }
+        }
+        if (st.getBoolean("prayer_on", false)) {
+            int city = Math.min(Math.max(st.getInt("city", 0), 0), Prayer.CITY.length - 1);
+            Calendar day = Calendar.getInstance();
+            double[] t = Prayer.times(Prayer.CITY[city][0], Prayer.CITY[city][1], day);
+            int[] idx = {0, 2, 3, 4, 5};
+            for (int k = 0; k < idx.length; k++) {
+                long at = Prayer.toMillis(day, t[idx[k]]);
+                String key = day.get(Calendar.YEAR) + "-" + day.get(Calendar.DAY_OF_YEAR) + "-" + idx[k];
+                if (now >= at && now < at + 90000L && !key.equals(st.getString("prayer_fired", ""))) {
+                    st.edit().putString("prayer_fired", key).apply();
+                    notifyMsg(this, 3, "حان وقت صلاة " + Prayer.NAMES[idx[k]], Prayer.fmt(t[idx[k]]) + " - " + Prayer.CITY_NAMES[city]);
+                    Store.log(this, "prayer", Prayer.NAMES[idx[k]]);
+                }
+            }
+        }
+    }
+
+    static void notifyMsg(Context ctx, int id, String title, String text) { notifyMsg(ctx, id, title, text, false); }
+
+    static boolean focusActive(Context ctx) {
+        SharedPreferences s = settings(ctx);
+        if (!s.getBoolean("focus_on", false)) return false;
+        int a = s.getInt("focus_start", 15 * 60), b = s.getInt("focus_end", 23 * 60 + 30);
+        Calendar c = Calendar.getInstance();
+        int m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
+        if (a == b) return false;
+        return a < b ? (m >= a && m < b) : (m >= a || m < b);
+    }
+
+    static void notifyMsg(Context ctx, int id, String title, String text, boolean urgent) {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(NOTIFICATION_SERVICE);
+        boolean quiet = !urgent && focusActive(ctx);
+        String ch = quiet ? "quiet" : "msg";
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(quiet ? new NotificationChannel("quiet", "Focus (silent)", NotificationManager.IMPORTANCE_LOW)
+                    : new NotificationChannel("msg", "Instinct Messages", NotificationManager.IMPORTANCE_HIGH));
+        }
+        PendingIntent pi = PendingIntent.getActivity(ctx, 0, new Intent(ctx, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, ch) : new Notification.Builder(ctx);
+        b.setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
+         .setSmallIcon(android.R.drawable.stat_notify_chat).setContentIntent(pi).setAutoCancel(true);
+        if (settings(ctx).getInt("lock_mode", 0) > 0) {
+            Notification.Builder pb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, ch) : new Notification.Builder(ctx);
+            pb.setContentTitle("Instinct").setContentText("إشعار جديد").setSmallIcon(android.R.drawable.stat_notify_chat);
+            b.setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(pb.build());
+        }
+        if (quiet) {
+            SharedPreferences st = settings(ctx);
+            st.edit().putInt("focus_held", st.getInt("focus_held", 0) + 1).apply();
+        }
+        nm.notify(id == 3 ? 3 : (int) (System.currentTimeMillis() % 100000) + 10, b.build());
+    }
+
+    static boolean muted(Context ctx) {
+        if (!settings(ctx).getBoolean("respect_dnd", false)) return false;
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(NOTIFICATION_SERVICE);
+        return Build.VERSION.SDK_INT >= 23 && nm.getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL;
+    }
+
+    static void fireReminder(Context ctx, JSONObject r) {
+        String text = r.optString("text", "");
+        String mode = r.optString("mode", "notify");
+        notifyMsg(ctx, 11, "تذكير", text, "alarm".equals(mode));
+        Store.log(ctx, "remind", text);
+        if (muted(ctx)) return;
+        if (!"alarm".equals(mode) && focusActive(ctx)) return;
+        if ("alarm".equals(mode)) executeAlarm(ctx);
+        else if ("say".equals(mode)) executeSay(ctx, text);
+    }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        main = new Handler(Looper.getMainLooper());
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel("relay", "Instinct Relay", NotificationManager.IMPORTANCE_LOW);
+            nm.createNotificationChannel(ch);
+        }
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "relay") : new Notification.Builder(this);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        b.setContentTitle("Instinct Relay")
+         .setContentText("بستنى أوامر إنستينكت")
+         .setSmallIcon(android.R.drawable.stat_notify_sync)
+         .setContentIntent(pi)
+         .setOngoing(true);
+        startForeground(1, b.build());
+        thread = new HandlerThread("poll");
+        thread.start();
+        worker = new Handler(thread.getLooper());
+        worker.post(pollLoop);
+        worker.postDelayed(tickLoop, 5000L);
+        running = true;
+        settings(this).edit().putBoolean("service_enabled", true).apply();
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        return START_STICKY;
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override public void onDestroy() {
+        running = false;
+        if (worker != null) { worker.removeCallbacks(pollLoop); worker.removeCallbacks(tickLoop); }
+        if (thread != null) thread.quitSafely();
+        super.onDestroy();
+    }
+
+    private void doPoll() {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "instinct:poll");
+        wl.acquire(20000L);
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(RELAY_URL).openConnection();
+            c.setInstanceFollowRedirects(true);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(15000);
+            c.setRequestProperty("User-Agent", "InstinctRelay/1.2");
+            InputStream in = c.getInputStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
+            in.close();
+            c.disconnect();
+            JSONObject root = new JSONObject(new String(bos.toByteArray(), "UTF-8"));
+            if (!TOKEN.equals(root.optString("token"))) return;
+            JSONArray arr = root.optJSONArray("commands");
+            if (arr == null) return;
+            final SharedPreferences p = getSharedPreferences("relay", MODE_PRIVATE);
+            int last = p.getInt("last_id", 0);
+            int max = last;
+            for (int i = 0; i < arr.length(); i++) {
+                final JSONObject cmd = arr.getJSONObject(i);
+                int id = cmd.optInt("id", 0);
+                if (id > last) {
+                    max = Math.max(max, id);
+                    long ts = cmd.optLong("ts", 0);
+                    long now = System.currentTimeMillis() / 1000L;
+                    String ty = cmd.optString("type");
+                    long win = ("message".equals(ty) || "remind".equals(ty)) ? 86400L : 600L;
+                    if (ts > 0 && now - ts <= win) {
+                        main.post(new Runnable() { @Override public void run() { execute(PollService.this, cmd); } });
+                    }
+                }
+            }
+            if (max > last) p.edit().putInt("last_id", max).apply();
+            p.edit().putLong("last_ok", System.currentTimeMillis()).apply();
+            if (System.currentTimeMillis() - Store.sp(this).getLong("mem_try", 0) > 600000L) {
+                Store.sp(this).edit().putLong("mem_try", System.currentTimeMillis()).apply();
+                Memory.fetch(this);
+            }
+        } catch (Exception e) {
+            getSharedPreferences("relay", MODE_PRIVATE).edit().putString("last_error", String.valueOf(e)).apply();
+        } finally {
+            if (wl.isHeld()) wl.release();
+        }
+    }
+
+    static void execute(final Context ctx, JSONObject cmd) {
+        final String type = cmd.optString("type");
+        final SharedPreferences p = ctx.getSharedPreferences("relay", MODE_PRIVATE);
+        p.edit().putString("last_cmd", type).putLong("last_cmd_ts", System.currentTimeMillis()).apply();
+        if ("alarm".equals(type)) {
+            Store.log(ctx, type, "");
+            if (muted(ctx)) { notifyMsg(ctx, 12, "منبه مكتوم", "وضع عدم الإزعاج شغال", true); return; }
+            executeAlarm(ctx);
+        } else if ("say".equals(type)) {
+            String t = cmd.optString("text", "");
+            if (t.length() > 500) t = t.substring(0, 500);
+            Store.log(ctx, type, t);
+            boolean urg = cmd.optBoolean("urgent");
+            if (muted(ctx)) { notifyMsg(ctx, 12, "رسالة صوتية مكتومة", t); return; }
+            if (!urg && focusActive(ctx)) { notifyMsg(ctx, 12, "رسالة صوتية (وضع التركيز)", t); return; }
+            executeSay(ctx, t);
+        } else if ("stop".equals(type)) {
+            Store.log(ctx, type, "");
+            stopAll();
+        } else if ("ping".equals(type)) {
+            Store.log(ctx, type, "");
+            notifyMsg(ctx, 2, "Instinct Relay", "Ping وصل", true);
+        } else if ("message".equals(type)) {
+            String t = cmd.optString("text", "");
+            if (t.length() > 1000) t = t.substring(0, 1000);
+            if (t.length() == 0) return;
+            Store.chat(ctx, true, t);
+            Store.log(ctx, type, t);
+            boolean urg = cmd.optBoolean("urgent");
+            notifyMsg(ctx, 13, "إنستينكت", t, urg);
+            if (cmd.optBoolean("speak") && !muted(ctx) && (urg || !focusActive(ctx))) executeSay(ctx, t);
+        } else if ("remind".equals(type)) {
+            String t = cmd.optString("text", "");
+            if (t.length() > 300) t = t.substring(0, 300);
+            long due = cmd.optLong("due", 0);
+            if (t.length() == 0 || due <= 0) return;
+            String mode = cmd.optString("mode", "notify");
+            if (!"alarm".equals(mode) && !"say".equals(mode)) mode = "notify";
+            try {
+                JSONObject r = new JSONObject();
+                r.put("id", cmd.optInt("id")); r.put("text", t); r.put("due", due); r.put("mode", mode); r.put("done", false);
+                Store.add(ctx, "rem", r, 50);
+                Store.log(ctx, type, t);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    static void executeAlarm(Context ctx) {
+        stopAll();
+        SharedPreferences s = settings(ctx);
+        long durMs = s.getLong("alarm_ms", 60000L);
+        int vol = s.getInt("alarm_vol", 0);
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(AUDIO_SERVICE);
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+            int level = vol == 1 ? (int) (max * 0.6) : vol == 2 ? (int) (max * 0.3) : max;
+            am.setStreamVolume(AudioManager.STREAM_ALARM, level, 0);
+            Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+            if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+            ringtone = RingtoneManager.getRingtone(ctx, uri);
+            ringtone.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            if (Build.VERSION.SDK_INT >= 28) ringtone.setLooping(true);
+            ringtone.play();
+        } catch (Exception ignored) {}
+        try {
+            vibrator = (Vibrator) ctx.getSystemService(VIBRATOR_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26) {
+                vibrator.vibrate(VibrationEffect.createWaveform(new long[]{0, 600, 400, 600, 400, 600, 400, 600}, 0));
+            } else {
+                vibrator.vibrate(new long[]{0, 600, 400, 600, 400, 600, 400, 600}, 0);
+            }
+        } catch (Exception ignored) {}
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() { @Override public void run() { stopAll(); } }, durMs);
+    }
+
+    static void executeSay(final Context ctx, final String text) {
+        if (text.length() == 0) return;
+        if (tts == null) {
+            tts = new TextToSpeech(ctx.getApplicationContext(), new TextToSpeech.OnInitListener() {
+                @Override public void onInit(int status) {
+                    if (status == TextToSpeech.SUCCESS) speak(ctx, text);
+                }
+            });
+        } else {
+            speak(ctx, text);
+        }
+    }
+
+    private static void speak(Context ctx, String text) {
+        try {
+            SharedPreferences s = settings(ctx);
+            String lang = s.getString("tts_lang", "ar");
+            float rate = s.getFloat("tts_rate", 0.95f);
+            int res = tts.setLanguage(new Locale(lang));
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts.setLanguage(Locale.getDefault());
+            }
+            tts.setSpeechRate(rate);
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cmd");
+        } catch (Exception ignored) {}
+    }
+
+    static void stopAll() {
+        try { if (ringtone != null && ringtone.isPlaying()) ringtone.stop(); } catch (Exception ignored) {}
+        try { if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) {}
+        try { if (tts != null) tts.stop(); } catch (Exception ignored) {}
+    }
+}

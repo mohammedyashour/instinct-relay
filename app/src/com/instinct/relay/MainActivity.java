@@ -1,0 +1,992 @@
+package com.instinct.relay;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    static final String WA = "https://wa.me/YOUR_ASSISTANT_WHATSAPP_NUMBER";
+    private FrameLayout content;
+    private LinearLayout tabBar;
+    private final TextView[] tabs = new TextView[6];
+    private final String[] tabNames = {"home", "chat", "mem", "habits", "rem", "settings"};
+    private final String[] tabLabels = {"الرئيسية", "المحادثة", "الذاكرة", "العادات", "التذكيرات", "الإعدادات"};
+    private String screen = "home";
+    private Runnable screenRefresh;
+    private TextView stService, stContact, stCmd, toggleBtn;
+    private EditText input;
+    private final Handler h = new Handler();
+    private final Runnable refresher = new Runnable() {
+        @Override public void run() { if (screenRefresh != null) screenRefresh.run(); h.postDelayed(this, 2000); }
+    };
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.BG);
+        content = new FrameLayout(this);
+        root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
+        tabBar = new LinearLayout(this);
+        tabBar.setOrientation(LinearLayout.HORIZONTAL);
+        tabBar.setBackgroundColor(Color.WHITE);
+        tabBar.setElevation(Ui.dp(this, 8));
+        int tp = Ui.dp(this, 6);
+        tabBar.setPadding(tp, tp, tp, tp);
+        for (int i = 0; i < 6; i++) {
+            final String name = tabNames[i];
+            TextView t = new TextView(this);
+            t.setText(tabLabels[i]);
+            t.setTextSize(10.5f);
+            t.setGravity(Gravity.CENTER);
+            t.setMinHeight(Ui.dp(this, 44));
+            t.setIncludeFontPadding(false);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.setMargins(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
+            t.setLayoutParams(lp);
+            t.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show(name); } });
+            tabs[i] = t;
+            tabBar.addView(t);
+        }
+        root.addView(tabBar, new LinearLayout.LayoutParams(-1, -2));
+        setContentView(root);
+        Ui.rtl(root);
+        applySecure();
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("service_enabled", true)) startRelay();
+        show("home");
+    }
+
+    private void show(String name) {
+        screen = name;
+        content.removeAllViews();
+        for (int i = 0; i < 6; i++) {
+            boolean sel = tabNames[i].equals(name) || ("log".equals(name) && i == 0);
+            tabs[i].setTextColor(sel ? Color.WHITE : Ui.TEXT_DIM);
+            tabs[i].setTypeface(sel ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+            tabs[i].setBackground(sel ? Ui.rounded(Ui.PRIMARY, 12, this) : null);
+        }
+        screenRefresh = null;
+        if (needsLock(name)) { buildLock(name); return; }
+        if ("home".equals(name)) buildHome();
+        else if ("chat".equals(name)) buildChat();
+        else if ("mem".equals(name)) buildMem();
+        else if ("habits".equals(name)) buildHabits();
+        else if ("rem".equals(name)) buildRem();
+        else if ("log".equals(name)) buildLog();
+        else buildSettings();
+        if (screenRefresh != null) screenRefresh.run();
+    }
+
+    private LinearLayout page(String title, String sub, boolean scroll) {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 18);
+        root.setPadding(pad, pad, pad, pad);
+        root.addView(Ui.title(this, title, 26, Ui.TEXT));
+        TextView s = new TextView(this);
+        s.setText(sub);
+        s.setTextSize(14);
+        s.setTextColor(Ui.TEXT_DIM);
+        s.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 14));
+        root.addView(s);
+        if (scroll) {
+            ScrollView sv = new ScrollView(this);
+            sv.addView(root);
+            content.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+        }
+        return root;
+    }
+
+    private TextView note(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(14);
+        t.setTextColor(Ui.TEXT_DIM);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 24));
+        return t;
+    }
+
+    // ---------------- Home ----------------
+    private void buildHome() {
+        LinearLayout root = page("Instinct Relay", "مساعد إنستينكت عجوالك", true);
+
+        LinearLayout hm = new LinearLayout(this);
+        hm.setOrientation(LinearLayout.VERTICAL);
+        addMascotCard(hm, false);
+        hm.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("habits"); } });
+        root.addView(hm);
+
+        LinearLayout st = Ui.card(this);
+        st.addView(Ui.title(this, "الحالة", 17, Ui.PRIMARY_DARK));
+        stService = Ui.value(this, ""); stContact = Ui.value(this, ""); stCmd = Ui.value(this, "");
+        stCmd.setPadding(0, 0, 0, 0);
+        st.addView(stService); st.addView(stContact); st.addView(stCmd);
+        root.addView(st);
+
+        SharedPreferences ss = getSharedPreferences("settings", MODE_PRIVATE);
+        LinearLayout pc = Ui.card(this);
+        int city = Math.min(Math.max(ss.getInt("city", 0), 0), Prayer.CITY.length - 1);
+        pc.addView(Ui.title(this, "مواقيت الصلاة - " + Prayer.CITY_NAMES[city], 17, Ui.PRIMARY_DARK));
+        Calendar day = Calendar.getInstance();
+        double[] t = Prayer.times(Prayer.CITY[city][0], Prayer.CITY[city][1], day);
+        long now = System.currentTimeMillis();
+        int next = -1;
+        int[] idx = {0, 2, 3, 4, 5};
+        for (int k = 0; k < 5; k++) if (Prayer.toMillis(day, t[idx[k]]) > now) { next = k; break; }
+        TextView nx = Ui.value(this, next >= 0 ? "الجاية: " + Prayer.NAMES[idx[next]] + "  " + Prayer.fmt(t[idx[next]]) : "خلصت صلوات اليوم");
+        nx.setTextColor(Ui.PRIMARY);
+        nx.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        pc.addView(nx);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for (int k = 0; k < 5; k++) {
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setGravity(Gravity.CENTER);
+            col.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+            col.setBackground(k == next ? Ui.rounded(Color.rgb(222, 245, 236), 10, this) : null);
+            TextView n = new TextView(this); n.setText(Prayer.NAMES[idx[k]]); n.setTextSize(12); n.setTextColor(Ui.TEXT_DIM); n.setGravity(Gravity.CENTER);
+            TextView v = new TextView(this); v.setText(Prayer.fmt(t[idx[k]])); v.setTextSize(14); v.setTextColor(Ui.TEXT); v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); v.setGravity(Gravity.CENTER);
+            col.addView(n); col.addView(v);
+            row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        pc.addView(row);
+        root.addView(pc);
+
+        LinearLayout q = Ui.card(this);
+        q.addView(Ui.title(this, "إجراءات سريعة", 17, Ui.PRIMARY_DARK));
+        TextView find = Ui.button(this, "دوّر على جوالي (منبه عالي)", true);
+        find.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeAlarm(MainActivity.this); } });
+        q.addView(find);
+        TextView stop = Ui.button(this, "إيقاف الصوت", false);
+        stop.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.stopAll(); } });
+        q.addView(stop);
+        TextView say = Ui.button(this, "تجربة الصوت", false);
+        say.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeSay(MainActivity.this, "أهلا يا معلم، التطبيق شغال تمام"); } });
+        q.addView(say);
+        toggleBtn = Ui.button(this, "", false);
+        toggleBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { toggleService(); } });
+        q.addView(toggleBtn);
+        root.addView(q);
+
+        LinearLayout sys = Ui.card(this);
+        sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
+        TextView lg = Ui.button(this, "سجل الأوامر", false);
+        lg.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("log"); } });
+        sys.addView(lg);
+        sys.addView(batteryButton());
+        root.addView(sys);
+        screenRefresh = new Runnable() { @Override public void run() { refreshHome(); } };
+    }
+
+    private TextView batteryButton() {
+        TextView b = Ui.button(this, "استثناء من توفير البطارية (مهم)", false);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    i.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                } catch (Exception e) {
+                    startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                }
+            }
+        });
+        return b;
+    }
+
+    private void startRelay() {
+        Intent s = new Intent(this, PollService.class);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
+    }
+
+    private void toggleService() {
+        SharedPreferences s = getSharedPreferences("settings", MODE_PRIVATE);
+        if (PollService.running) { s.edit().putBoolean("service_enabled", false).apply(); stopService(new Intent(this, PollService.class)); }
+        else { s.edit().putBoolean("service_enabled", true).apply(); startRelay(); }
+        refreshHome();
+    }
+
+    private void refreshHome() {
+        SharedPreferences p = getSharedPreferences("relay", MODE_PRIVATE);
+        boolean on = PollService.running;
+        stService.setText("الخدمة:  " + (on ? "شغالة" : "موقوفة"));
+        stService.setTextColor(on ? Ui.PRIMARY : Ui.DANGER);
+        long ok = p.getLong("last_ok", 0);
+        String err = p.getString("last_error", "");
+        if (ok > 0) { stContact.setText("آخر اتصال ناجح:  قبل " + ((System.currentTimeMillis() - ok) / 1000) + " ثانية"); stContact.setTextColor(Ui.TEXT); }
+        else { stContact.setText(err.length() > 0 ? ("آخر خطأ:  " + err) : "لسا ما اتصل بالخادم"); stContact.setTextColor(err.length() > 0 ? Ui.DANGER : Ui.TEXT_DIM); }
+        String last = p.getString("last_cmd", "");
+        long lts = p.getLong("last_cmd_ts", 0);
+        stCmd.setText(last.length() > 0 ? "آخر أمر:  " + last + " (قبل " + ((System.currentTimeMillis() - lts) / 1000) + " ثانية)" : "آخر أمر:  لسا ما وصل ولا أمر");
+        toggleBtn.setText(on ? "إيقاف الخدمة" : "تشغيل الخدمة");
+        toggleBtn.setTextColor(on ? Ui.DANGER : Ui.PRIMARY_DARK);
+    }
+
+    // ---------------- Chat ----------------
+    private int chatCount = -1;
+    private LinearLayout bubbles;
+    private ScrollView chatScroll;
+
+    private void buildChat() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        content.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        int pad = Ui.dp(this, 18);
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setPadding(pad, pad, pad, Ui.dp(this, 6));
+        head.addView(Ui.title(this, "المحادثة", 26, Ui.TEXT));
+        TextView s = new TextView(this);
+        s.setText("ردود إنستينكت بتظهر هون. الإرسال بيفتح واتساب وبتضغط إرسال.");
+        s.setTextSize(13); s.setTextColor(Ui.TEXT_DIM);
+        head.addView(s);
+        col.addView(head);
+        chatScroll = new ScrollView(this);
+        bubbles = new LinearLayout(this);
+        bubbles.setOrientation(LinearLayout.VERTICAL);
+        bubbles.setPadding(pad, Ui.dp(this, 6), pad, Ui.dp(this, 6));
+        chatScroll.addView(bubbles);
+        col.addView(chatScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 10));
+        input = new EditText(this);
+        input.setHint("اكتب رسالتك");
+        input.setTextSize(15);
+        input.setTextColor(Ui.TEXT);
+        input.setHintTextColor(Ui.TEXT_DIM);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setMaxLines(4);
+        input.setMinHeight(Ui.dp(this, 46));
+        input.setIncludeFontPadding(false);
+        input.setBackground(Ui.rounded(Color.WHITE, 23, this));
+        input.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
+        bar.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView send = new TextView(this);
+        send.setText("إرسال");
+        send.setTextColor(Color.WHITE);
+        send.setTextSize(14);
+        send.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        send.setGravity(Gravity.CENTER);
+        send.setMinHeight(Ui.dp(this, 46));
+        send.setMinWidth(Ui.dp(this, 72));
+        send.setIncludeFontPadding(false);
+        send.setBackground(Ui.rounded(Ui.PRIMARY, 23, this));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+        sp.setMargins(Ui.dp(this, 8), 0, 0, 0);
+        bar.addView(send, sp);
+        send.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { sendChat(); } });
+        col.addView(bar);
+        chatCount = -1;
+        screenRefresh = new Runnable() { @Override public void run() { refreshChat(); } };
+    }
+
+    private void sendChat() {
+        String t = input.getText().toString().trim();
+        if (t.length() == 0) return;
+        Store.chat(this, false, t);
+        input.setText("");
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WA + "?text=" + Uri.encode(t))));
+        } catch (Exception ignored) {}
+        refreshChat();
+    }
+
+    private void refreshChat() {
+        JSONArray a = Store.get(this, "chat");
+        if (a.length() == chatCount) return;
+        chatCount = a.length();
+        bubbles.removeAllViews();
+        if (a.length() == 0) bubbles.addView(note("لسا ما في رسائل. لما إنستينكت يبعتلك رسالة رح تظهر هون."));
+        SimpleDateFormat f = new SimpleDateFormat("HH:mm", Locale.ENGLISH);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            boolean in = o.optBoolean("in");
+            LinearLayout b = new LinearLayout(this);
+            b.setOrientation(LinearLayout.VERTICAL);
+            b.setBackground(Ui.rounded(in ? Color.WHITE : Ui.PRIMARY, 16, this));
+            b.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 8));
+            TextView m = new TextView(this);
+            m.setText(o.optString("text"));
+            m.setTextSize(15);
+            m.setTextColor(in ? Ui.TEXT : Color.WHITE);
+            m.setMaxWidth(Ui.dp(this, 270));
+            TextView tm = new TextView(this);
+            tm.setText(f.format(new Date(o.optLong("t"))));
+            tm.setTextSize(11);
+            tm.setTextColor(in ? Ui.TEXT_DIM : Color.rgb(200, 235, 222));
+            b.addView(m); b.addView(tm);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.gravity = in ? Gravity.START : Gravity.END;
+            lp.setMargins(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+            bubbles.addView(b, lp);
+        }
+        chatScroll.post(new Runnable() { @Override public void run() { chatScroll.fullScroll(View.FOCUS_DOWN); } });
+    }
+
+    // ---------------- Memory ----------------
+    private void waOpen(String text) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WA + "?text=" + Uri.encode(text)))); } catch (Exception ignored) {}
+    }
+
+    private TextView link(String label, int color, View.OnClickListener l) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextSize(13);
+        t.setTextColor(color);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setPadding(0, Ui.dp(this, 8), Ui.dp(this, 22), 0);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    private void buildMem() {
+        final LinearLayout root = page("الذاكرة", "شو بتذكر عنك. التعديل بيتم عن طريق واتساب", true);
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        root.addView(list);
+        screenRefresh = new Runnable() {
+            long sig = -2;
+            @Override public void run() {
+                JSONObject m = Memory.current(MainActivity.this);
+                long sg = m == null ? -1 : m.toString().hashCode();
+                if (sg == sig) return;
+                sig = sg;
+                list.removeAllViews();
+                if (m == null) {
+                    list.addView(note("ما في ذاكرة معروضة هلأ. اطلب من إنستينكت يبعتها."));
+                } else {
+                    SimpleDateFormat f = new SimpleDateFormat("d/M HH:mm", Locale.ENGLISH);
+                    TextView info = Ui.label(MainActivity.this, "آخر تحديث " + f.format(new Date(m.optLong("at") * 1000L)) + "  -  بتنمسح تلقائيا " + f.format(new Date(m.optLong("exp") * 1000L)));
+                    list.addView(info);
+                    JSONArray it = m.optJSONArray("items");
+                    String cur = "";
+                    LinearLayout card = null;
+                    for (int i = 0; it != null && i < it.length(); i++) {
+                        JSONObject o = it.optJSONObject(i);
+                        if (o == null) continue;
+                        String sec = o.optString("s");
+                        if (card == null || !sec.equals(cur)) {
+                            cur = sec;
+                            card = Ui.card(MainActivity.this);
+                            card.addView(Ui.title(MainActivity.this, sec, 17, Ui.PRIMARY_DARK));
+                            list.addView(card);
+                        }
+                        final String txt = o.optString("t");
+                        LinearLayout row = new LinearLayout(MainActivity.this);
+                        row.setOrientation(LinearLayout.VERTICAL);
+                        row.setPadding(0, Ui.dp(MainActivity.this, 10), 0, Ui.dp(MainActivity.this, 4));
+                        TextView t = new TextView(MainActivity.this);
+                        t.setText(txt); t.setTextSize(15); t.setTextColor(Ui.TEXT);
+                        row.addView(t);
+                        LinearLayout acts = new LinearLayout(MainActivity.this);
+                        acts.setOrientation(LinearLayout.HORIZONTAL);
+                        acts.addView(link("تعديل", Ui.PRIMARY, new View.OnClickListener() { @Override public void onClick(View v) { waOpen("عدّل بالذاكرة: \"" + txt + "\" \u2190 "); } }));
+                        acts.addView(link("حذف", Ui.DANGER, new View.OnClickListener() { @Override public void onClick(View v) { waOpen("احذف من الذاكرة: \"" + txt + "\""); } }));
+                        row.addView(acts);
+                        card.addView(row);
+                    }
+                }
+                TextView add = Ui.button(MainActivity.this, "أضف شي للذاكرة", true);
+                add.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { waOpen("أضف للذاكرة: "); } });
+                list.addView(add);
+                TextView ask = Ui.button(MainActivity.this, "اطلب تحديث الذاكرة", false);
+                ask.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { waOpen("حدّث الذاكرة بالتطبيق"); } });
+                list.addView(ask);
+                TextView wipe = Ui.button(MainActivity.this, "امسح الذاكرة من الجوال", false);
+                wipe.setTextColor(Ui.DANGER);
+                wipe.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { Store.sp(MainActivity.this).edit().remove("mem").apply(); } });
+                list.addView(wipe);
+                TextView p = note("اللقطة مشفرة بالطريق ومخزنة بالجوال بس. ما فيها أرقام ولا إيميلات ولا حسابات ولا بطاقات.");
+                p.setTextSize(12);
+                list.addView(p);
+            }
+        };
+    }
+
+    // ---------------- Reminders ----------------
+    private void buildRem() {
+        final LinearLayout root = page("التذكيرات", "إنستينكت بيضيفها وبتنفذ حتى لو الجوال بالجيب", true);
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        root.addView(list);
+        screenRefresh = new Runnable() {
+            int cnt = -1; long sig = -1;
+            @Override public void run() {
+                JSONArray a = Store.get(MainActivity.this, "rem");
+                long sg = a.toString().hashCode();
+                if (sg == sig) return;
+                sig = sg;
+                list.removeAllViews();
+                if (a.length() == 0) list.addView(note("ما في تذكيرات. اطلب من إنستينكت يذكرك بأي شي."));
+                SimpleDateFormat f = new SimpleDateFormat("d/M  HH:mm", Locale.ENGLISH);
+                int done = 0;
+                for (int i = a.length() - 1; i >= 0; i--) {
+                    JSONObject o = a.optJSONObject(i);
+                    if (o == null) continue;
+                    boolean d = o.optBoolean("done");
+                    if (d) done++;
+                    LinearLayout c = Ui.card(MainActivity.this);
+                    TextView t = Ui.title(MainActivity.this, o.optString("text"), 16, d ? Ui.TEXT_DIM : Ui.TEXT);
+                    c.addView(t);
+                    String mode = o.optString("mode");
+                    String md = "alarm".equals(mode) ? "منبه" : "say".equals(mode) ? "صوت" : "إشعار";
+                    TextView tm = Ui.label(MainActivity.this, f.format(new Date(o.optLong("due") * 1000L)) + "  -  " + md + "  -  " + (d ? "تم" : "بالانتظار"));
+                    tm.setTextColor(d ? Ui.TEXT_DIM : Ui.PRIMARY);
+                    tm.setPadding(0, Ui.dp(MainActivity.this, 4), 0, 0);
+                    c.addView(tm);
+                    list.addView(c);
+                }
+                if (done > 0) {
+                    TextView clr = Ui.button(MainActivity.this, "مسح المنتهية", false);
+                    clr.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                        JSONArray src = Store.get(MainActivity.this, "rem");
+                        JSONArray keep = new JSONArray();
+                        for (int i = 0; i < src.length(); i++) { JSONObject o = src.optJSONObject(i); if (o != null && !o.optBoolean("done")) keep.put(o); }
+                        Store.put(MainActivity.this, "rem", keep);
+                    }});
+                    list.addView(clr);
+                }
+            }
+        };
+    }
+
+    // ---------------- Log ----------------
+    private void buildLog() {
+        LinearLayout root = page("سجل الأوامر", "آخر الأوامر اللي وصلت للجوال", true);
+        TextView back = Ui.button(this, "رجوع", false);
+        back.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("home"); } });
+        root.addView(back);
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        root.addView(list);
+        screenRefresh = new Runnable() {
+            long sig = -1;
+            @Override public void run() {
+                JSONArray a = Store.get(MainActivity.this, "log");
+                long sg = a.toString().hashCode();
+                if (sg == sig) return;
+                sig = sg;
+                list.removeAllViews();
+                if (a.length() == 0) list.addView(note("السجل فاضي."));
+                SimpleDateFormat f = new SimpleDateFormat("d/M  HH:mm:ss", Locale.ENGLISH);
+                for (int i = a.length() - 1; i >= 0; i--) {
+                    JSONObject o = a.optJSONObject(i);
+                    if (o == null) continue;
+                    LinearLayout c = Ui.card(MainActivity.this);
+                    c.addView(Ui.title(MainActivity.this, o.optString("type"), 15, Ui.PRIMARY_DARK));
+                    String info = o.optString("info");
+                    if (info.length() > 0) c.addView(Ui.value(MainActivity.this, info));
+                    c.addView(Ui.label(MainActivity.this, f.format(new Date(o.optLong("t")))));
+                    list.addView(c);
+                }
+                if (a.length() > 0) {
+                    TextView clr = Ui.button(MainActivity.this, "مسح السجل", false);
+                    clr.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { Store.put(MainActivity.this, "log", new JSONArray()); } });
+                    list.addView(clr);
+                }
+            }
+        };
+    }
+
+    // ---------------- Settings ----------------
+    private interface OnPick { void pick(int i); }
+
+    private void addOptions(LinearLayout card, String[] labels, int selected, final OnPick cb) {
+        final LinearLayout row = Ui.optionRow(this);
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            TextView o = Ui.option(this, labels[i]);
+            o.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { Ui.selectRow(MainActivity.this, row, idx); cb.pick(idx); }
+            });
+            row.addView(o);
+        }
+        Ui.selectRow(this, row, selected);
+        card.addView(row);
+        LinearLayout sp = new LinearLayout(this);
+        sp.setPadding(0, 0, 0, Ui.dp(this, 6));
+        card.addView(sp);
+    }
+
+    // ---------------- Privacy lock ----------------
+    private long unlockedAt = 0, leftAt = 0;
+    private boolean authBusy = false;
+
+    private void applySecure() {
+        if (getSharedPreferences("settings", MODE_PRIVATE).getInt("lock_mode", 0) > 0)
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+    }
+
+    private boolean deviceSecure() {
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        return km != null && km.isDeviceSecure();
+    }
+
+    private boolean needsLock(String name) {
+        int mode = getSharedPreferences("settings", MODE_PRIVATE).getInt("lock_mode", 0);
+        if (mode == 0 || unlockedAt > 0) return false;
+        if (mode == 2) return !"settings".equals(name) || true;
+        return "chat".equals(name) || "mem".equals(name);
+    }
+
+    private void buildLock(final String target) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        int pad = Ui.dp(this, 28);
+        box.setPadding(pad, pad, pad, pad);
+        TextView ic = new TextView(this);
+        ic.setText("\uD83D\uDD12"); ic.setTextSize(54); ic.setGravity(Gravity.CENTER);
+        box.addView(ic);
+        box.addView(Ui.title(this, "مقفول", 24, Ui.TEXT));
+        TextView d = new TextView(this);
+        d.setText("افتح ببصمتك أو رمز الجهاز");
+        d.setTextSize(15); d.setTextColor(Ui.TEXT_DIM); d.setGravity(Gravity.CENTER);
+        d.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 18));
+        box.addView(d);
+        TextView b = Ui.button(this, "فتح القفل", true);
+        b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { authenticate(target); } });
+        box.addView(b);
+        content.addView(box, new FrameLayout.LayoutParams(-1, -1));
+        Ui.rtl(box);
+        authenticate(target);
+    }
+
+    private void authDone(String target) {
+        authBusy = false;
+        unlockedAt = System.currentTimeMillis();
+        show(target);
+    }
+
+    private void authenticate(final String target) {
+        if (authBusy) return;
+        if (!deviceSecure()) { unlockedAt = System.currentTimeMillis(); show(target); return; }
+        authBusy = true;
+        pendingTarget = target;
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                android.hardware.biometrics.BiometricPrompt bp = new android.hardware.biometrics.BiometricPrompt.Builder(this)
+                        .setTitle("Instinct Relay")
+                        .setSubtitle("افتح القفل")
+                        .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK
+                                | android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                        .build();
+                bp.authenticate(new android.os.CancellationSignal(), getMainExecutor(),
+                        new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                            @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) { authDone(target); }
+                            @Override public void onAuthenticationError(int code, CharSequence msg) { authBusy = false; }
+                        });
+                return;
+            } catch (Exception ignored) { authBusy = false; authBusy = true; }
+        }
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        Intent i = km.createConfirmDeviceCredentialIntent("Instinct Relay", "افتح القفل");
+        if (i == null) { authDone(target); return; }
+        startActivityForResult(i, 77);
+    }
+
+    private String pendingTarget = "home";
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if ((req == 78 || req == 79) && res == RESULT_OK && data != null && data.getData() != null) {
+            if (req == 78) doExport(data.getData()); else doImport(data.getData());
+        }
+        if (req == 77) { if (res == RESULT_OK) authDone(pendingTarget); else authBusy = false; }
+    }
+
+    // ---------------- Focus helpers ----------------
+    private String hm(int m) { return String.format(Locale.US, "%02d:%02d", m / 60, m % 60); }
+
+    private void timeRow(LinearLayout card, String label, final String key, final int def, final SharedPreferences s) {
+        card.addView(Ui.label(this, label));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        final TextView val = Ui.title(this, hm(s.getInt(key, def)), 22, Ui.TEXT);
+        val.setGravity(Gravity.CENTER);
+        TextView minus = Ui.button(this, "\u2212", false);
+        TextView plus = Ui.button(this, "+", false);
+        minus.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            int m = (s.getInt(key, def) - 30 + 1440) % 1440; s.edit().putInt(key, m).apply(); val.setText(hm(m)); } });
+        plus.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            int m = (s.getInt(key, def) + 30) % 1440; s.edit().putInt(key, m).apply(); val.setText(hm(m)); } });
+        row.addView(minus, new LinearLayout.LayoutParams(Ui.dp(this, 64), -2));
+        row.addView(val, new LinearLayout.LayoutParams(0, -2, 1f));
+        row.addView(plus, new LinearLayout.LayoutParams(Ui.dp(this, 64), -2));
+        card.addView(row);
+    }
+
+    // ---------------- Habits ----------------
+    private TextView flame(int n, boolean on) {
+        TextView t = new TextView(this);
+        t.setText("\uD83D\uDD25 " + n);
+        t.setTextSize(22); t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setTextColor(on ? Color.rgb(230, 110, 20) : Ui.TEXT_DIM);
+        t.setAlpha(on ? 1f : 0.55f);
+        return t;
+    }
+
+    private void buildHabits() {
+        final LinearLayout root = page("العادات", "سلسلتك بتكبر كل يوم بتلتزم فيه", true);
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        root.addView(list);
+        screenRefresh = new Runnable() {
+            int sig = 0;
+            @Override public void run() {
+                JSONObject all = Streaks.load(MainActivity.this);
+                int sg = all.toString().hashCode() + Streaks.day(0).hashCode() + Points.total(MainActivity.this) * 31 + Points.mood(MainActivity.this) * 7 + Store.sp(MainActivity.this).getString("levelup", "").hashCode();
+                if (sg == sig) return;
+                sig = sg;
+                list.removeAllViews();
+                addMascotCard(list, true);
+                for (int i = 0; i < Streaks.KEYS.length; i++) addHabit(list, all, i);
+                addOutfits(list);
+                LinearLayout wk = Ui.card(MainActivity.this);
+                wk.addView(Ui.title(MainActivity.this, "ملخص الأسبوع", 17, Ui.PRIMARY_DARK));
+                for (int i = 0; i < Streaks.KEYS.length; i++)
+                    wk.addView(Ui.label(MainActivity.this, Streaks.NAMES[i] + ":  " + Streaks.week(all, Streaks.KEYS[i]) + " / 7"));
+                TextView sendWeek = Ui.button(MainActivity.this, "ابعت الملخص لإنستينكت (واتساب)", false);
+                sendWeek.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { waOpen(Streaks.weekSummary(Streaks.load(MainActivity.this))); } });
+                wk.addView(sendWeek);
+                TextView sendDay = Ui.button(MainActivity.this, "ابعت حالة اليوم (واتساب)", true);
+                sendDay.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { waOpen(Streaks.todaySummary(Streaks.load(MainActivity.this))); } });
+                wk.addView(sendDay);
+                TextView nt = new TextView(MainActivity.this);
+                nt.setText("العلامات بتنحفظ على جوالك. إنستينكت ما بيشوفها إلا لما تبعتها بالواتساب.");
+                nt.setTextSize(12.5f); nt.setTextColor(Ui.TEXT_DIM); nt.setPadding(0, Ui.dp(MainActivity.this, 6), 0, 0);
+                wk.addView(nt);
+                list.addView(wk);
+            }
+        };
+    }
+
+    private void addHabit(LinearLayout list, JSONObject all, final int i) {
+        final String key = Streaks.KEYS[i];
+        final String today = Streaks.day(0);
+        int st = Streaks.state(all, key, today);
+        int n = Streaks.streak(all, key);
+        LinearLayout card = Ui.card(this);
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = Ui.title(this, Streaks.NAMES[i], 18, Ui.TEXT);
+        top.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+        top.addView(flame(n, n > 0));
+        card.addView(top);
+        LinearLayout dots = new LinearLayout(this);
+        dots.setOrientation(LinearLayout.HORIZONTAL);
+        for (int d = 6; d >= 0; d--) {
+            int ds = Streaks.state(all, key, Streaks.day(d));
+            TextView dt = new TextView(this);
+            dt.setText(ds == 1 ? "\u25CF" : ds == 2 ? "\u25D0" : "\u25CB");
+            dt.setTextSize(20); dt.setGravity(Gravity.CENTER);
+            dt.setTextColor(ds > 0 ? Ui.ACCENT : Color.rgb(190, 200, 196));
+            dots.addView(dt, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        card.addView(dots);
+        TextView g = new TextView(this);
+        g.setText(Streaks.gentle(all, i));
+        g.setTextSize(13.5f); g.setTextColor(Ui.TEXT_DIM);
+        g.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        card.addView(g);
+        TextView b = Ui.button(this, st == 1 ? "تم اليوم \u2713  (تراجع)" : "تمام اليوم", st != 1);
+        b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            int cur = Streaks.state(Streaks.load(MainActivity.this), key, today);
+            Streaks.set(MainActivity.this, key, today, cur == 1 ? 0 : 1);
+            Points.onChange(MainActivity.this, key, today, cur == 1 ? 0 : 1);
+            if (screenRefresh != null) screenRefresh.run();
+        } });
+        card.addView(b);
+        if ("g".equals(key)) {
+            TextView r = Ui.button(this, st == 2 ? "يوم راحة (تراجع)" : "يوم راحة (بيحافظ على السلسلة)", false);
+            r.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                int cur = Streaks.state(Streaks.load(MainActivity.this), key, today);
+                Streaks.set(MainActivity.this, key, today, cur == 2 ? 0 : 2);
+                Points.onChange(MainActivity.this, key, today, cur == 2 ? 0 : 2);
+                if (screenRefresh != null) screenRefresh.run();
+            } });
+            card.addView(r);
+        }
+        list.addView(card);
+    }
+
+    // ---------------- Mascot ----------------
+    private int tapSalt = 0;
+
+    private void addMascotCard(LinearLayout list, boolean big) {
+        final int pts = Points.total(this), lv = Mascot.levelOf(pts);
+        final int mood = Points.mood(this);
+        LinearLayout card = Ui.card(this);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        final Mascot m = new Mascot(this);
+        m.set(mood, lv);
+        card.addView(m, new LinearLayout.LayoutParams(-1, Ui.dp(this, big ? 210 : 120)));
+        final TextView bub = new TextView(this);
+        SharedPreferences sp = Store.sp(this);
+        String lu = sp.getString("levelup", ""), ct = sp.getString("cheer_txt", "");
+        boolean cheering = System.currentTimeMillis() < sp.getLong("cheer_until", 0);
+        bub.setText(cheering && lu.length() > 0 ? lu : cheering && ct.length() > 0 ? ct + "  " + Mascot.say(1, tapSalt) : Mascot.say(mood, tapSalt));
+        bub.setTextSize(15); bub.setTextColor(Ui.TEXT); bub.setGravity(Gravity.CENTER);
+        int bp = Ui.dp(this, 12);
+        bub.setPadding(bp, bp / 2, bp, bp / 2);
+        bub.setBackground(Ui.rounded(Color.rgb(222, 245, 236), 14, this));
+        card.addView(bub);
+        m.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { tapSalt++; bub.setText(Mascot.say(mood, tapSalt)); } });
+        TextView name = Ui.title(this, "فنك  \u2022  المستوى " + lv + ": " + Mascot.LEVEL_NAMES[lv - 1], 17, Ui.PRIMARY_DARK);
+        name.setGravity(Gravity.CENTER); name.setPadding(0, Ui.dp(this, 8), 0, 0);
+        card.addView(name);
+        int next = lv < Mascot.TH.length ? Mascot.TH[lv] : -1;
+        TextView pt = Ui.label(this, "\u2B50 " + pts + " نقطة" + (next > 0 ? "   (بعد " + (next - pts) + " بتفتح: " + Mascot.UNLOCK[lv] + ")" : "   (وصلت لأعلى مستوى)"));
+        pt.setGravity(Gravity.CENTER);
+        card.addView(pt);
+        if (next > 0) {
+            float frac = (pts - Mascot.TH[lv - 1]) / (float) (next - Mascot.TH[lv - 1]);
+            LinearLayout bar = new LinearLayout(this);
+            bar.setOrientation(LinearLayout.HORIZONTAL);
+            bar.setBackground(Ui.rounded(Color.rgb(228, 236, 233), 6, this));
+            View fillv = new View(this);
+            fillv.setBackground(Ui.rounded(Ui.ACCENT, 6, this));
+            bar.addView(fillv, new LinearLayout.LayoutParams(0, Ui.dp(this, 10), Math.max(0.02f, Math.min(1f, frac))));
+            bar.addView(new View(this), new LinearLayout.LayoutParams(0, Ui.dp(this, 10), Math.max(0.0f, 1f - Math.max(0.02f, Math.min(1f, frac)))));
+            card.addView(bar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 10)));
+        }
+        list.addView(card);
+    }
+
+    private void addOutfits(LinearLayout list) {
+        int lv = Mascot.levelOf(Points.total(this));
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.title(this, "اللبس والنقاط", 17, Ui.PRIMARY_DARK));
+        for (int i = 0; i < Mascot.TH.length; i++) {
+            TextView t = Ui.label(this, (i < lv ? "\u2705  " : "\uD83D\uDD12  ") + "المستوى " + (i + 1) + ": " + Mascot.UNLOCK[i] + "  (" + Mascot.TH[i] + " نقطة)");
+            c.addView(t);
+        }
+        TextView r = new TextView(this);
+        r.setText("النقاط: صلاة بوقتها 15، باقي العادات 10، يوم راحة 3، كل العادات بيوم +20، وجوائز السلسلة عند 3 و7 و14 و30 و60 و100 يوم. النقاط على جوالك بس.");
+        r.setTextSize(12.5f); r.setTextColor(Ui.TEXT_DIM);
+        c.addView(r);
+        list.addView(c);
+    }
+
+    // ---------------- Backup ----------------
+    private byte[] pendingBackup; private char[] pendingPass;
+
+    private void askPass(String title, final boolean confirm, final java.util.function.Consumer<char[]> cb) {
+        final EditText a = new EditText(this), b = new EditText(this);
+        a.setHint("كلمة السر (8 أحرف على الأقل)"); b.setHint("أعدها للتأكيد");
+        a.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        b.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 20); l.setPadding(p, p / 2, p, 0);
+        l.addView(a); if (confirm) l.addView(b);
+        new android.app.AlertDialog.Builder(this).setTitle(title).setView(l)
+            .setPositiveButton("تابع", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                String x = a.getText().toString();
+                if (x.length() < 8) { toast("كلمة السر أقصر من 8 أحرف"); return; }
+                if (confirm && !x.equals(b.getText().toString())) { toast("كلمتي السر مش متطابقتين"); return; }
+                cb.accept(x.toCharArray());
+            } })
+            .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void toast(String t) { android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_LONG).show(); }
+
+    private void startExport() {
+        askPass("كلمة سر النسخة الاحتياطية", true, new java.util.function.Consumer<char[]>() { @Override public void accept(char[] pass) {
+            pendingPass = pass;
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("application/octet-stream");
+            i.putExtra(Intent.EXTRA_TITLE, "instinct-backup-" + Streaks.day(0) + ".irb");
+            startActivityForResult(i, 78);
+        } });
+    }
+
+    private void startImport() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");
+        startActivityForResult(i, 79);
+    }
+
+    private void doExport(final Uri uri) {
+        final char[] pass = pendingPass; pendingPass = null;
+        toast("جاري التشفير...");
+        new Thread(new Runnable() { @Override public void run() {
+            String msg;
+            try {
+                byte[] data = Backup.export(MainActivity.this, pass);
+                java.io.OutputStream o = getContentResolver().openOutputStream(uri);
+                o.write(data); o.close();
+                msg = "انحفظت النسخة المشفّرة";
+            } catch (Exception e) { msg = "فشل التصدير"; }
+            final String m = msg;
+            h.post(new Runnable() { @Override public void run() { toast(m); } });
+        } }).start();
+    }
+
+    private void doImport(final Uri uri) {
+        askPass("كلمة سر النسخة", false, new java.util.function.Consumer<char[]>() { @Override public void accept(final char[] pass) {
+            toast("جاري فك التشفير...");
+            new Thread(new Runnable() { @Override public void run() {
+                String msg;
+                try {
+                    java.io.InputStream in = getContentResolver().openInputStream(uri);
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192]; int r;
+                    while ((r = in.read(buf)) > 0) bo.write(buf, 0, r);
+                    in.close();
+                    String n = Backup.restore(MainActivity.this, pass, bo.toByteArray());
+                    msg = "انرجعت النسخة (" + n + " تذكيرات + العادات + الذاكرة)";
+                } catch (javax.crypto.AEADBadTagException e) { msg = "كلمة السر غلط أو الملف تالف"; }
+                catch (Exception e) { msg = "ما قدرت أفتح الملف"; }
+                final String m = msg;
+                h.post(new Runnable() { @Override public void run() { toast(m); } });
+            } }).start();
+        } });
+    }
+
+    private void buildSettings() {
+        final SharedPreferences s = getSharedPreferences("settings", MODE_PRIVATE);
+        LinearLayout root = page("الإعدادات", "كل التغييرات بتنحفظ فورا", true);
+
+        LinearLayout conn = Ui.card(this);
+        conn.addView(Ui.title(this, "الاتصال", 17, Ui.PRIMARY_DARK));
+        conn.addView(Ui.label(this, "كل قديش يفحص الأوامر"));
+        long pv = s.getLong("poll_ms", 30000L);
+        addOptions(conn, new String[]{"15 ثانية", "30 ثانية", "دقيقة", "دقيقتين"}, pv <= 15000L ? 0 : pv <= 30000L ? 1 : pv <= 60000L ? 2 : 3,
+                new OnPick() { @Override public void pick(int i) { s.edit().putLong("poll_ms", i == 0 ? 15000L : i == 1 ? 30000L : i == 2 ? 60000L : 120000L).apply(); } });
+        root.addView(conn);
+
+        LinearLayout alarm = Ui.card(this);
+        alarm.addView(Ui.title(this, "المنبه", 17, Ui.PRIMARY_DARK));
+        alarm.addView(Ui.label(this, "مدة الرنين"));
+        long dv = s.getLong("alarm_ms", 60000L);
+        addOptions(alarm, new String[]{"15 ثانية", "30 ثانية", "دقيقة", "دقيقتين"}, dv <= 15000L ? 0 : dv <= 30000L ? 1 : dv <= 60000L ? 2 : 3,
+                new OnPick() { @Override public void pick(int i) { s.edit().putLong("alarm_ms", i == 0 ? 15000L : i == 1 ? 30000L : i == 2 ? 60000L : 120000L).apply(); } });
+        alarm.addView(Ui.label(this, "الصوت"));
+        addOptions(alarm, new String[]{"الأقصى", "متوسط", "منخفض"}, s.getInt("alarm_vol", 0),
+                new OnPick() { @Override public void pick(int i) { s.edit().putInt("alarm_vol", i).apply(); } });
+        alarm.addView(Ui.label(this, "وضع عدم الإزعاج"));
+        addOptions(alarm, new String[]{"تجاهله", "احترمه (إشعار بس)"}, s.getBoolean("respect_dnd", false) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("respect_dnd", i == 1).apply(); } });
+        root.addView(alarm);
+
+        LinearLayout voice = Ui.card(this);
+        voice.addView(Ui.title(this, "الصوت", 17, Ui.PRIMARY_DARK));
+        voice.addView(Ui.label(this, "لغة الكلام"));
+        addOptions(voice, new String[]{"العربية", "English"}, "ar".equals(s.getString("tts_lang", "ar")) ? 0 : 1,
+                new OnPick() { @Override public void pick(int i) { s.edit().putString("tts_lang", i == 0 ? "ar" : "en").apply(); } });
+        voice.addView(Ui.label(this, "سرعة الكلام"));
+        float rv = s.getFloat("tts_rate", 0.95f);
+        addOptions(voice, new String[]{"بطيء", "عادي", "سريع"}, rv < 0.85f ? 0 : rv < 1.05f ? 1 : 2,
+                new OnPick() { @Override public void pick(int i) { s.edit().putFloat("tts_rate", i == 0 ? 0.75f : i == 1 ? 0.95f : 1.2f).apply(); } });
+        root.addView(voice);
+
+        LinearLayout pr = Ui.card(this);
+        pr.addView(Ui.title(this, "الصلاة", 17, Ui.PRIMARY_DARK));
+        pr.addView(Ui.label(this, "تنبيه وقت الصلاة (إشعار بصوت، مش تسجيل أذان)"));
+        addOptions(pr, new String[]{"مطفي", "شغال"}, s.getBoolean("prayer_on", false) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("prayer_on", i == 1).apply(); } });
+        pr.addView(Ui.label(this, "المدينة"));
+        String[] cn = Prayer.CITY_NAMES;
+        addOptions(pr, new String[]{cn[0], cn[1], cn[2]}, s.getInt("city", 0) < 3 ? s.getInt("city", 0) : -1,
+                new OnPick() { @Override public void pick(int i) { s.edit().putInt("city", i).apply(); } });
+        addOptions(pr, new String[]{cn[3], cn[4], cn[5]}, s.getInt("city", 0) >= 3 ? s.getInt("city", 0) - 3 : -1,
+                new OnPick() { @Override public void pick(int i) { s.edit().putInt("city", i + 3).apply(); } });
+        root.addView(pr);
+
+        LinearLayout fc = Ui.card(this);
+        fc.addView(Ui.title(this, "وضع التركيز (الدوام)", 17, Ui.PRIMARY_DARK));
+        fc.addView(Ui.label(this, "بكتم إشعارات التطبيق غير المستعجلة وبمنع الصوت الحكي. المنبه والتذكير بنمط منبه والمستعجل بيضلوا يوصلوا. بعد الانتهاء بيجيك ملخص."));
+        addOptions(fc, new String[]{"مطفي", "شغال"}, s.getBoolean("focus_on", false) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("focus_on", i == 1).apply(); } });
+        timeRow(fc, "بداية الدوام", "focus_start", 15 * 60, s);
+        timeRow(fc, "نهاية الدوام", "focus_end", 23 * 60 + 30, s);
+        root.addView(fc);
+
+        LinearLayout lk = Ui.card(this);
+        lk.addView(Ui.title(this, "قفل الخصوصية", 17, Ui.PRIMARY_DARK));
+        lk.addView(Ui.label(this, "بصمة أو رمز الجهاز. بيقفل لحاله بعد ما تطلع من التطبيق نص دقيقة. بيخبي شاشة التطبيق من قائمة التطبيقات الأخيرة وبيمنع لقطة الشاشة."));
+        addOptions(lk, new String[]{"مطفي", "المحادثة والذاكرة", "كل التطبيق"}, s.getInt("lock_mode", 0),
+                new OnPick() { @Override public void pick(int i) {
+                    if (i > 0 && !deviceSecure()) {
+                        android.widget.Toast.makeText(MainActivity.this, "فعّل قفل شاشة للجهاز أول (بصمة أو رمز) وبعدين جرب", android.widget.Toast.LENGTH_LONG).show();
+                        show("settings"); return;
+                    }
+                    s.edit().putInt("lock_mode", i).apply();
+                    unlockedAt = System.currentTimeMillis();
+                    applySecure();
+                } });
+        root.addView(lk);
+
+        LinearLayout bk = Ui.card(this);
+        bk.addView(Ui.title(this, "نسخة احتياطية مشفّرة", 17, Ui.PRIMARY_DARK));
+        bk.addView(Ui.label(this, "بتحفظ التذكيرات والعادات ونسخة الذاكرة بملف مشفّر بكلمة سر بتختارها. اسم الملف ما إله علاقة بالتشفير. إذا نسيت كلمة السر ما في طريقة لفتحه."));
+        TextView ex = Ui.button(this, "تصدير نسخة", true);
+        ex.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startExport(); } });
+        bk.addView(ex);
+        TextView im = Ui.button(this, "استيراد نسخة", false);
+        im.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startImport(); } });
+        bk.addView(im);
+        root.addView(bk);
+
+        LinearLayout hc = Ui.card(this);
+        hc.addView(Ui.title(this, "تذكير العادات", 17, Ui.PRIMARY_DARK));
+        hc.addView(Ui.label(this, "إشعار لطيف الساعة 9 بالليل إذا في عادات ناقصة، وملخص الأسبوع يوم الجمعة"));
+        addOptions(hc, new String[]{"مطفي", "شغال"}, s.getBoolean("habit_notify", true) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("habit_notify", i == 1).apply(); } });
+        root.addView(hc);
+
+        LinearLayout sys = Ui.card(this);
+        sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
+        sys.addView(batteryButton());
+        TextView ver = new TextView(this);
+        ver.setText("الإصدار 1.7");
+        ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
+        ver.setPadding(0, Ui.dp(this, 8), 0, 0);
+        sys.addView(ver);
+        root.addView(sys);
+    }
+
+    @Override protected void onResume() { super.onResume(); h.postDelayed(refresher, 500); }
+    @Override protected void onPause() { super.onPause(); h.removeCallbacks(refresher); }
+    @Override protected void onStop() { super.onStop(); if (!authBusy) leftAt = System.currentTimeMillis(); }
+    @Override protected void onStart() {
+        super.onStart();
+        if (leftAt > 0 && unlockedAt > 0 && System.currentTimeMillis() - leftAt > 30000L && !authBusy) {
+            unlockedAt = 0; leftAt = 0; show(screen);
+        }
+    }
+}
