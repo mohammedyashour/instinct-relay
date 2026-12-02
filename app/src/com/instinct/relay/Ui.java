@@ -16,7 +16,7 @@ import android.widget.TextView;
 public class Ui {
     public static final int PRIMARY = Color.rgb(14, 122, 95);
     public static final int PRIMARY_DARK = Color.rgb(8, 78, 61);
-    public static final int ACCENT = Color.rgb(20, 166, 119);
+    public static final int ACCENT = Color.rgb(14, 122, 95);
     public static final int BG = Color.rgb(246, 249, 247);
     public static final int CARD = Color.WHITE;
     public static final int TEXT = Color.rgb(20, 37, 31);
