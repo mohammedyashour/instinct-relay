@@ -1362,6 +1362,13 @@ public class MainActivity extends Activity {
         speechLine.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         speechLine.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 10));
         root.addView(speechLine);
+        LinearLayout phx = Ui.card(this);
+        phx.addView(Ui.title(this, "فينكس: المساعد الصوتي", 17, Ui.PRIMARY_DARK));
+        phx.addView(Ui.label(this, "قول «هاي فينكس» وبجاوبك بصوتي. مفتاح الذكاء الاصطناعي بتدخله هون على الجهاز."));
+        TextView phxBtn = Ui.button(this, "فتح صفحة فينكس", true);
+        phxBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, PhoenixActivity.class)); } });
+        phx.addView(phxBtn);
+        root.addView(phx);
         final EditText search = new EditText(this);
         search.setSingleLine(true);
         search.setTextSize(14);

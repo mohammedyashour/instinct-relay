@@ -1,0 +1,153 @@
+package com.instinct.relay;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+// Settings and controls for "Hey Phoenix". Keys are typed here on the phone and kept only in this app's private settings.
+public class PhoenixActivity extends Activity {
+    private SharedPreferences s;
+    private TextView statusLine;
+    private boolean askAfterPerm;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        s = getSharedPreferences("settings", MODE_PRIVATE);
+        if (getIntent().getBooleanExtra("ask", false)) {
+            askAfterPerm = true;
+            if (hasMic()) { startPhoenix(true); finish(); return; }
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7);
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(Ui.BG);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 16);
+        root.setPadding(p, Ui.dp(this, 36), p, Ui.dp(this, 28));
+        sv.addView(root);
+        Ui.rtl(root);
+
+        root.addView(Ui.title(this, "فينكس: المساعد الصوتي", 24, Ui.PRIMARY_DARK));
+        root.addView(Ui.label(this, "قول «هاي فينكس» وبعدها سؤالك، وبجاوبك بصوتي."));
+
+        statusLine = Ui.value(this, "");
+        LinearLayout st = Ui.card(this);
+        st.addView(statusLine);
+        root.addView(st);
+
+        LinearLayout ctl = Ui.card(this);
+        ctl.addView(Ui.title(this, "التشغيل", 17, Ui.PRIMARY_DARK));
+        ctl.addView(Ui.label(this, "الاستماع الدائم بيستهلك بطارية وبيظهر مؤشر المايك طول ما هو شغال. أندرويد بيسمح يبدأ بس وانت فاتح التطبيق، فبعد إعادة تشغيل الجهاز لازم تفتح هالصفحة وتضغط تشغيل. الاستماع بيستعمل خدمة Google للتعرف على الصوت وبيحتاج إنترنت."));
+        TextView on = Ui.button(this, "تشغيل الاستماع (هاي فينكس)", true);
+        on.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { askAfterPerm = false; if (!hasMic()) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7); else startPhoenix(false); } });
+        ctl.addView(on);
+        TextView now = Ui.button(this, "اسأل الآن (بدون كلمة التنبيه)", false);
+        now.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { askAfterPerm = true; if (!hasMic()) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7); else startPhoenix(true); } });
+        ctl.addView(now);
+        TextView off = Ui.button(this, "إيقاف الاستماع", false);
+        off.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startService(new Intent(PhoenixActivity.this, PhoenixService.class).setAction(PhoenixService.ACT_STOP)); refresh(); } });
+        ctl.addView(off);
+        ctl.addView(Ui.label(this, "بديل أضمن من الاستماع الدائم: زر «اسأل الآن» بالإشعار، أو أضف مربع «اسأل فينكس» من لوحة الإعدادات السريعة (اسحب من فوق، قلم التعديل)."));
+        root.addView(ctl);
+
+        LinearLayout ai = Ui.card(this);
+        ai.addView(Ui.title(this, "الذكاء الاصطناعي والصوت", 17, Ui.PRIMARY_DARK));
+        ai.addView(Ui.label(this, "مفتاح Gemini API (بتحصل عليه من Google AI Studio). بينحفظ على هالجهاز بس، وما بيروح لأي مكان غير Google. بيشغل الأجوبة وصوت Orus."));
+        final EditText key = field(ai, "مفتاح Gemini", s.getString("gem_key", ""), true);
+        ai.addView(Ui.label(this, "اختياري: مزود ثاني متوافق مع OpenAI للأجوبة بس (رابط، مفتاح، نموذج). اتركهم فاضيين لاستعمال Gemini."));
+        final EditText base = field(ai, "رابط المزود (مثال https://api.openai.com/v1)", s.getString("ai_base", ""), false);
+        final EditText akey = field(ai, "مفتاح المزود الثاني", s.getString("ai_key", ""), true);
+        final EditText model = field(ai, "اسم النموذج (الافتراضي " + Phoenix.DEFAULT_MODEL + ")", s.getString("ai_model", ""), false);
+        ai.addView(Ui.label(this, "نموذج الصوت لـ Orus (اتركه فاضي للتلقائي)"));
+        final EditText tm = field(ai, "نموذج TTS", s.getString("gem_tts_model", ""), false);
+        TextView save = Ui.button(this, "حفظ", true);
+        save.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            s.edit().putString("gem_key", key.getText().toString().trim()).putString("ai_base", base.getText().toString().trim())
+                .putString("ai_key", akey.getText().toString().trim()).putString("ai_model", model.getText().toString().trim())
+                .putString("gem_tts_model", tm.getText().toString().trim()).apply();
+            Toast.makeText(PhoenixActivity.this, "انحفظ", Toast.LENGTH_SHORT).show();
+        } });
+        ai.addView(save);
+        TextView tai = Ui.button(this, "تجربة الذكاء الاصطناعي والصوت", false);
+        tai.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { testAi(); } });
+        ai.addView(tai);
+        TextView orus = Ui.button(this, "الصوت: " + (s.getBoolean("orus_on", true) ? "Orus (إذا في مفتاح)" : "صوت النظام فقط") + " (اضغط للتبديل)", false);
+        orus.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            boolean n = !s.getBoolean("orus_on", true); s.edit().putBoolean("orus_on", n).apply();
+            ((TextView) v).setText("الصوت: " + (n ? "Orus (إذا في مفتاح)" : "صوت النظام فقط") + " (اضغط للتبديل)");
+        } });
+        ai.addView(orus);
+        ai.addView(Ui.label(this, "ملاحظة خصوصية: كلامك بينرسل لـ Google للتعرف على الصوت، ونص سؤالك بينرسل لمزود الذكاء الاصطناعي. ما في شي بينحفظ عندي."));
+        root.addView(ai);
+        setContentView(sv);
+        refresh();
+    }
+
+    private EditText field(LinearLayout parent, String hint, String val, boolean secret) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setText(val);
+        e.setSingleLine(true);
+        e.setTextSize(15);
+        e.setTextColor(Ui.TEXT);
+        e.setInputType(secret ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD) : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI));
+        e.setBackground(Ui.rounded(Color.rgb(237, 246, 241), 14, this));
+        e.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        e.setTextDirection(View.TEXT_DIRECTION_LTR);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, 0, 0, Ui.dp(this, 10));
+        parent.addView(e, lp);
+        return e;
+    }
+
+    private boolean hasMic() { return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
+
+    private void startPhoenix(boolean ask) {
+        Intent i = new Intent(this, PhoenixService.class);
+        if (ask) i.setAction(PhoenixService.ACT_ASK);
+        try { if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i); } catch (Exception e) { Toast.makeText(this, "تعذر التشغيل: " + e.getClass().getSimpleName(), Toast.LENGTH_LONG).show(); }
+        if (statusLine != null) statusLine.postDelayed(new Runnable() { @Override public void run() { refresh(); } }, 1200);
+    }
+
+    @Override public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
+        if (rc == 7 && g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) {
+            startPhoenix(askAfterPerm);
+            if (getIntent().getBooleanExtra("ask", false)) finish();
+        } else Toast.makeText(this, "بدون إذن المايك ما بقدر أسمعك", Toast.LENGTH_LONG).show();
+    }
+
+    private void testAi() {
+        final Context c = getApplicationContext();
+        s.edit().putString("ph_status", "جاري التجربة...").apply(); refresh();
+        new Thread(new Runnable() { @Override public void run() {
+            String ans;
+            try { ans = Phoenix.ask(c, new java.util.ArrayList<String[]>(), "قول مرحبا بجملة وحدة قصيرة"); }
+            catch (Throwable e) { s.edit().putString("ph_status", "فشل الذكاء الاصطناعي: " + String.valueOf(e.getMessage()).replaceAll("key=[^&\\s]+", "")).apply(); runOnUiThread(new Runnable() { @Override public void run() { refresh(); } }); return; }
+            s.edit().putString("ph_status", "الذكاء الاصطناعي اشتغل: " + ans).apply();
+            PollService.executeSay(c, ans);
+            runOnUiThread(new Runnable() { @Override public void run() { refresh(); } });
+        } }).start();
+    }
+
+    private void refresh() {
+        if (statusLine == null) return;
+        statusLine.setText("الحالة: " + (PhoenixService.running ? "الاستماع شغال" : "مطفي") + "\n" + s.getString("ph_status", "لا شيء بعد")
+            + "\nآخر صوت: " + s.getString("speech_status", "لا شيء بعد")
+            + (s.getString("gem_tts_ok", "").length() > 0 ? "\nنموذج الصوت الشغال: " + s.getString("gem_tts_ok", "") : ""));
+    }
+
+    @Override protected void onResume() { super.onResume(); refresh(); }
+}

@@ -467,7 +467,17 @@ public class PollService extends Service {
         } catch (Exception ignored) {}
     }
 
+    // Every spoken output tries the Orus voice first (when a Gemini key is set in the Phoenix page); the system voice is the last resort.
     static void executeSay(final Context ctx0, final String text) {
+        if (text == null || text.length() == 0) return;
+        if (Orus.enabled(ctx0)) {
+            Orus.speak(ctx0, text.length() > 1500 ? text.substring(0, 1500) : text, null, new Runnable() { @Override public void run() { executeSaySystem(ctx0, text); } });
+            return;
+        }
+        executeSaySystem(ctx0, text);
+    }
+
+    static void executeSaySystem(final Context ctx0, final String text) {
         if (text == null || text.length() == 0) return;
         final Context ctx = ctx0.getApplicationContext();
         synchronized (ttsQueue) {
