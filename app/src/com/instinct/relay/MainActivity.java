@@ -964,7 +964,7 @@ public class MainActivity extends Activity {
         box.removeAllViews();
         LinearLayout card = Ui.card(this);
         card.addView(Ui.title(this, "ذاكرة الجوال (للذكاء)", 17, Ui.PRIMARY_DARK));
-        card.addView(Ui.label(this, "اللي بتكتبه هون بيقراه الذكاء الأوفلاين بالمحادثة (آخر العناصر اللي بتساع بحوالي 700 حرف). فينكس/Nabd ما بيقراها لسا. بتضل على جوالك بس، ما بتنرفع ولا بتتزامن، وبتنمسح إذا حذفت التطبيق. بتنكتب بإيدك بس، ما في حفظ تلقائي."));
+        card.addView(Ui.label(this, "اللي بتكتبه هون بيقراه الذكاء الأوفلاين بالمحادثة (آخر العناصر اللي بتساع بحوالي 400 حرف). فينكس/Nabd ما بيقراها لسا. بتضل على جوالك بس، ما بتنرفع ولا بتتزامن، وبتنمسح إذا حذفت التطبيق. بتنكتب بإيدك بس، ما في حفظ تلقائي."));
         java.util.ArrayList<LocalMemory.Item> items = LocalMemory.list(this);
         for (final LocalMemory.Item it : items) {
             LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.VERTICAL); row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
@@ -978,7 +978,7 @@ public class MainActivity extends Activity {
         TextView add = Ui.button(this, "أضف للذاكرة", true);
         add.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { editLocalMemory(box, null, ""); } });
         card.addView(add);
-        card.addView(Ui.label(this, "استخدام الذاكرة بالذكاء الأوفلاين"));
+        card.addView(Ui.label(this, "استخدام الذاكرة بمحادثة الأوفلاين فقط (فينكس لسا لا)"));
         addOptions(card, new String[]{"مطفي", "شغال"}, LocalMemory.useInAi(this) ? 1 : 0,
             new OnPick() { @Override public void pick(int i) { Store.sp(MainActivity.this).edit().putBoolean("local_mem_ai", i == 1).apply(); } });
         if (!items.isEmpty()) {
@@ -1814,7 +1814,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.48");
+        ver.setText("الإصدار 2.49");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);

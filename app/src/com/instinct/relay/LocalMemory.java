@@ -19,7 +19,9 @@ public class LocalMemory {
                 Item it = new Item(); it.id = o.optString("id"); it.text = o.optString("t"); it.ts = o.optLong("u");
                 if (it.id.length() > 0 && it.text.length() > 0) out.add(it);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable bad) { // unreadable list: keep a copy so the next add cannot silently overwrite it
+            try { String raw = Store.sp(c).getString("local_mem", ""); if (raw.length() > 0) Store.sp(c).edit().putString("local_mem_bak", raw).apply(); } catch (Throwable ignored) {}
+        }
         return out;
     }
 
@@ -63,7 +65,7 @@ public class LocalMemory {
             String t = l.get(i).text.replace('\n', ' ').replace('\r', ' ').trim();
             while (t.startsWith("-") || t.startsWith("*") || t.startsWith("#")) t = t.substring(1).trim();
             if (t.length() == 0) continue;
-            if (b.length() + t.length() + 3 > 700) break; // never cut an item in half
+            if (b.length() + t.length() + 3 > 420) break; // never cut an item in half
             b.append("\n- ").append(t);
         }
         return b.toString();
