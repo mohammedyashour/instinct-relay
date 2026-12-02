@@ -23,6 +23,8 @@ import android.widget.TextView;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.navigation.NavigationBarView;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.textfield.TextInputLayout;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -128,12 +130,19 @@ public class MainActivity extends Activity {
         root.setPadding(pad, Ui.dp(this, 20), pad, Ui.dp(this, 28));
         root.setClipToPadding(false);
         root.setFocusableInTouchMode(true);
-        root.addView(Ui.title(this, title, 24, Ui.TEXT));
+        MaterialToolbar toolbar = new MaterialToolbar(this);
+        toolbar.setTitle(title);
+        toolbar.setTitleTextColor(Ui.TEXT);
+        toolbar.setTitleTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_TitleLarge);
+        toolbar.setBackgroundColor(Color.TRANSPARENT);
+        toolbar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        root.addView(toolbar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 52)));
         TextView s = new TextView(this);
         s.setText(sub);
-        s.setTextSize(14);
+        s.setTextSize(13);
         s.setTextColor(Ui.TEXT_DIM);
-        s.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 14));
+        s.setLineSpacing(Ui.dp(this, 3), 1f);
+        s.setPadding(0, Ui.dp(this, 1), 0, Ui.dp(this, 16));
         root.addView(s);
         if (scroll) {
             ScrollView sv = new ScrollView(this);
@@ -291,10 +300,17 @@ public class MainActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.VERTICAL);
         head.setPadding(pad, pad, pad, Ui.dp(this, 6));
-        head.addView(Ui.title(this, "المحادثة", 26, Ui.TEXT));
+        MaterialToolbar chatToolbar = new MaterialToolbar(this);
+        chatToolbar.setTitle("المحادثة");
+        chatToolbar.setTitleTextColor(Ui.TEXT);
+        chatToolbar.setTitleTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_TitleLarge);
+        chatToolbar.setBackgroundColor(Color.TRANSPARENT);
+        chatToolbar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        head.addView(chatToolbar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 52)));
         TextView s = new TextView(this);
         s.setText("ردود إنستينكت بتظهر هون. الإرسال بيفتح واتساب وبتضغط إرسال.");
         s.setTextSize(13); s.setTextColor(Ui.TEXT_DIM);
+        s.setLineSpacing(Ui.dp(this, 3), 1f);
         head.addView(s);
         col.addView(head);
         chatScroll = new ScrollView(this);
@@ -322,7 +338,14 @@ public class MainActivity extends Activity {
         input.setIncludeFontPadding(false);
         input.setBackground(Ui.rounded(Color.WHITE, 23, this));
         input.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
-        bar.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextInputLayout composerField = new TextInputLayout(this);
+        composerField.setHint("اكتب رسالتك...");
+        composerField.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_FILLED);
+        composerField.setBoxBackgroundColor(Color.rgb(246, 249, 247));
+        composerField.setBoxCornerRadii(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18));
+        composerField.setBoxStrokeColor(Ui.BORDER);
+        composerField.addView(input, new ViewGroup.LayoutParams(-1, -2));
+        bar.addView(composerField, new LinearLayout.LayoutParams(0, -2, 1f));
         TextView send = new TextView(this);
         send.setText("إرسال");
         send.setTextColor(Color.WHITE);
