@@ -22,15 +22,18 @@ public class ChatStore {
 
     static String newId() { return "c" + System.currentTimeMillis(); }
 
-    static synchronized void save(Context c, Conv v) {
+    static synchronized boolean save(Context c, Conv v) {
         try {
             JSONArray a = new JSONArray();
             for (String[] m : v.msgs) a.put(new JSONArray().put(m[0]).put(m[1]));
             JSONObject o = new JSONObject().put("id", v.id).put("title", v.title).put("ts", v.ts).put("msgs", a);
             File f = new File(dir(c), v.id + ".json");
-            FileOutputStream fo = new FileOutputStream(f);
-            fo.write(o.toString().getBytes("UTF-8")); fo.close();
-        } catch (Throwable ignored) {}
+            File tmp = new File(dir(c), v.id + ".json.tmp");
+            FileOutputStream fo = new FileOutputStream(tmp);
+            fo.write(o.toString().getBytes("UTF-8")); fo.getFD().sync(); fo.close();
+            if (!tmp.renameTo(f)) { tmp.delete(); return false; }
+            return true;
+        } catch (Throwable t) { return false; }
     }
 
     static synchronized Conv load(Context c, String id) {

@@ -219,7 +219,7 @@ public class OfflineChatActivity extends Activity {
     private synchronized void store(String q, String a) {
         if (cur == null) { cur = new ChatStore.Conv(); cur.id = ChatStore.newId(); cur.title = q.length() > 40 ? q.substring(0, 40) + "..." : q; }
         cur.msgs.add(new String[]{"user", q}); cur.msgs.add(new String[]{"assistant", a}); cur.ts = System.currentTimeMillis();
-        ChatStore.save(this, cur);
+        if (!ChatStore.save(this, cur)) runOnUiThread(new Runnable() { @Override public void run() { android.widget.Toast.makeText(OfflineChatActivity.this, "ما قدرت أحفظ المحادثة على الجوال (المساحة؟)", android.widget.Toast.LENGTH_LONG).show(); } });
     }
 
     private void open(ChatStore.Conv v) {

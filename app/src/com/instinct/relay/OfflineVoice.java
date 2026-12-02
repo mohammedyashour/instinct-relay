@@ -44,7 +44,7 @@ public class OfflineVoice {
     }
 
     static final M[] MODELS = {
-        new M("nabra", "نابرا (فصحى، الأوضح غالباً)", "نموذج Kokoro مدرّب على العربية الفصحى. رخصة Apache-2.0. الأكبر والأبطأ.",
+        new M("nabra", "نابرا (موصى به، فصحى)", "نموذج Kokoro مدرّب على العربية الفصحى. رخصة Apache-2.0. الأكبر والأبطأ.",
             "nabra-82m-arabic-int8", "model.int8.onnx", "kokoro", "nabra-82m-arabic-int8.tar.bz2",
             "a8608a504b1db4dd538b821409fe50b2d5cf37650c0a8753fa215bd6445e9964", 83),
         new M("kareem", "كريم (أردني، صوت رجالي)", "نموذج Piper متوسط. صغير وسريع. رخصة بيانات الصوت غير واضحة، للاستخدام الشخصي.",
@@ -153,7 +153,7 @@ public class OfflineVoice {
                     File dst = dirOf(ctx, m);
                     deleteAll(dst);
                     if (!part.renameTo(dst)) throw new Exception("تعذر حفظ النموذج");
-                    if (selected(ctx).length() == 0) select(ctx, m.id);
+                    if (selected(ctx).length() == 0 || "nabra".equals(m.id)) select(ctx, m.id);
                     note = "تم التنزيل";
                     PollService.speechStatus(ctx, "نُزّل الصوت المحلي: " + m.id);
                 } catch (Throwable t) {
