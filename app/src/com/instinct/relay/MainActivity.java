@@ -91,11 +91,14 @@ public class MainActivity extends Activity {
         setContentView(root);
         Ui.rtl(root);
         applySecure();
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("service_enabled", true)) startRelay();
         if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("screen_mode", false) && ScreenModeService.canOverlay(this)) ScreenModeService.start(this);
         show("home");
         askBatteryOnce();
+        SharedPreferences wsp = getSharedPreferences("settings", MODE_PRIVATE);
+        if (wsp.getBoolean("intro_seen", false) && !wsp.getBoolean("wiz_done", false)) {
+            new Handler().postDelayed(new Runnable() { @Override public void run() { if (!isFinishing()) { wizIndex = 0; wizNext(); } } }, 700);
+        }
         if (!getSharedPreferences("settings", MODE_PRIVATE).getBoolean("intro_seen", false)) {
             new Handler().postDelayed(new Runnable() {
                 @Override public void run() {
@@ -106,6 +109,7 @@ public class MainActivity extends Activity {
                         .setPositiveButton("يلا نبدأ", new android.content.DialogInterface.OnClickListener() {
                             @Override public void onClick(android.content.DialogInterface d, int w) {
                                 getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("intro_seen", true).apply();
+                                wizIndex = 0; wizNext();
                             }
                         }).show();
                 }
@@ -448,7 +452,7 @@ public class MainActivity extends Activity {
     // second launch onwards: one polite system prompt so the relay isn't put to sleep
     private void askBatteryOnce() {
         final SharedPreferences sp = getSharedPreferences("settings", MODE_PRIVATE);
-        if (!sp.getBoolean("intro_seen", false) || sp.getBoolean("battery_asked", false)) return;
+        if (!sp.getBoolean("intro_seen", false) || !sp.getBoolean("wiz_done", false) || sp.getBoolean("battery_asked", false)) return;
         try {
             if (((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName())) return;
             sp.edit().putBoolean("battery_asked", true).apply();
@@ -1524,15 +1528,84 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.12");
+        ver.setText("الإصدار 2.13");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
         root.addView(sys);
     }
 
+    // ---------------- first-run permission walkthrough ----------------
+    private int wizIndex = -1;
+    private boolean wizWaiting = false;
+    private static final String[] WIZ_TITLES = {"الإشعارات", "الظهور فوق التطبيقات", "شاشة المنبه الكاملة", "جهات الاتصال", "الاتصال الهاتفي", "توفير البطارية"};
+    private static final String[] WIZ_TEXT = {
+        "عشان توصلك تنبيهات وتذكيرات إنستينكت.",
+        "عشان فقاعة فنك تطفو فوق أي تطبيق (وضع الشاشة).",
+        "عشان لما أدور على جوالك تطلع شاشة المنبه فوق القفل.",
+        "عشان أقدر أدور على الاسم (مثل أبو العز) داخل جوالك. الأسماء ما بتطلع من الجهاز أبداً.",
+        "عشان أتصل بالرقم اللي بتطلبه مني مباشرة.",
+        "عشان الخدمة ما تتوقف بالخلفية وتوصلك الأوامر على طول."};
+
+    private boolean wizGranted(int i) {
+        try {
+            if (i == 0) return Build.VERSION.SDK_INT < 33 || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (i == 1) return ScreenModeService.canOverlay(this);
+            if (i == 2) return Build.VERSION.SDK_INT < 34 || ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).canUseFullScreenIntent();
+            if (i == 3) return Build.VERSION.SDK_INT < 23 || checkSelfPermission("android.permission.READ_CONTACTS") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (i == 4) return Build.VERSION.SDK_INT < 23 || checkSelfPermission("android.permission.CALL_PHONE") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            return ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName());
+        } catch (Exception e) { return true; }
+    }
+
+    private void wizNext() {
+        if (isFinishing()) return;
+        while (wizIndex >= 0 && wizIndex < WIZ_TITLES.length && wizGranted(wizIndex)) wizIndex++;
+        if (wizIndex < 0) return;
+        if (wizIndex >= WIZ_TITLES.length) {
+            wizIndex = -1;
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("wiz_done", true).apply();
+            Toast.makeText(this, "تمام، كل شي جاهز", Toast.LENGTH_LONG).show();
+            show(screen);
+            return;
+        }
+        final int i = wizIndex;
+        new android.app.AlertDialog.Builder(this)
+            .setTitle((i + 1) + "/" + WIZ_TITLES.length + "  " + WIZ_TITLES[i])
+            .setMessage(WIZ_TEXT[i])
+            .setCancelable(false)
+            .setPositiveButton("السماح", new android.content.DialogInterface.OnClickListener() {
+                @Override public void onClick(android.content.DialogInterface d, int w) { wizAllow(i); }
+            })
+            .setNegativeButton("تخطي", new android.content.DialogInterface.OnClickListener() {
+                @Override public void onClick(android.content.DialogInterface d, int w) { wizIndex++; wizNext(); }
+            }).show();
+    }
+
+    private void wizAllow(int i) {
+        try {
+            if (i == 0) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 21);
+            else if (i == 3) requestPermissions(new String[]{"android.permission.READ_CONTACTS"}, 21);
+            else if (i == 4) requestPermissions(new String[]{"android.permission.CALL_PHONE"}, 21);
+            else {
+                Intent in;
+                if (i == 1) in = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
+                else if (i == 2) in = new Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:" + getPackageName()));
+                else in = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()));
+                wizWaiting = true;
+                startActivity(in);
+            }
+        } catch (Exception e) { wizWaiting = false; wizIndex++; wizNext(); }
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 21 && wizIndex >= 0) { wizIndex++; wizNext(); }
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        if (wizWaiting) { wizWaiting = false; wizIndex++; h.post(new Runnable() { @Override public void run() { wizNext(); } }); }
         h.postDelayed(refresher, 500);
         SharedPreferences sp1 = getSharedPreferences("settings", MODE_PRIVATE);
         if (sp1.getBoolean("screen_mode_pending", false) && ScreenModeService.canOverlay(this)) enableScreenMode();
