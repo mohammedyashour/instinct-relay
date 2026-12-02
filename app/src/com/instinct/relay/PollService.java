@@ -667,7 +667,8 @@ public class PollService extends Service {
         String[] raw = normAr(contactName).replaceAll("(^| )(al|el|ul|ال) ", "$1$2").split(" "); // "El Ezz" -> "Elezz"
         java.util.ArrayList<String> cs = new java.util.ArrayList<String>();
         java.util.ArrayList<Boolean> ca = new java.util.ArrayList<Boolean>();
-        for (String t : raw) { String k = skel(t); if (k.length() > 0) { cs.add(k); ca.add(hasArticle(t)); } }
+        java.util.ArrayList<Boolean> cg = new java.util.ArrayList<Boolean>();
+        for (String t : raw) { String k = skel(t); if (k.length() > 0) { cs.add(k); ca.add(hasArticle(t)); cg.add(isGeneric(t)); } }
         boolean[] used = new boolean[cs.size()];
         boolean mismatch = false;
         boolean anyDistinct = false;
@@ -679,13 +680,16 @@ public class PollService extends Service {
             boolean hit = false;
             for (int i = 0; i < cs.size() && !hit; i++) {
                 if (used[i]) continue;
+                if (anyDistinct && cg.get(i) != generic) continue; // generic words (ابو، ام، عبد...) only pair with generic words
                 String c = cs.get(i), qn = noArticle(qs), cn = noArticle(c);
-                boolean ok = qs.length() == 1 ? c.equals(qs) : (c.startsWith(qs) || cn.startsWith(qn) || qs.startsWith(cn) && cn.length() >= 2 && cn.length() >= qn.length() - 1);
+                boolean ok = c.equals(qs) || cn.equals(qn) || (qn.length() >= 3 && cn.length() >= 3 && Math.abs(cn.length() - qn.length()) <= 1 && (cn.startsWith(qn) || qn.startsWith(cn))); // all consonants must match, no loose subset
                 if (ok) { used[i] = true; hit = true; if (hasArticle(q) != ca.get(i)) mismatch = true; }
             }
             if (!hit) { if (generic) { mismatch = true; continue; } return 0; }
         }
-        return mismatch ? 20 : 30;
+        boolean full = true;
+        for (boolean u : used) if (!u) full = false;     // every word of the contact name matched: full-skeleton equality
+        return full ? (mismatch ? 25 : 40) : (mismatch ? 20 : 30);
     }
 
     static int lev(String a, String b) {
@@ -762,8 +766,7 @@ public class PollService extends Service {
             if (normAr((String) c[0]).equals(topName) && (Integer) c[2] == topTier) { ambiguous = true; break; } // same name, other number
             if (secondTier == 0) { secondTier = (Integer) c[2]; secondLev = (Integer) c[3]; }
         }
-        boolean clear = !ambiguous && topTier >= 30 && (secondTier == 0 || topTier > secondTier
-            || (topTier >= 60 && secondLev - (Integer) top[3] >= 3));
+        boolean clear = true; // user decision: always dial the single best-ranked candidate (score, then edit distance); notifications only if nothing matches or Android blocks the call
         if (clear) {
             SharedPreferences p = settings(ctx);
             long now = System.currentTimeMillis();
@@ -782,7 +785,7 @@ public class PollService extends Service {
         int n = Math.min(5, cands.size());
         for (int i = n - 1; i >= 0; i--) { // post the best last so it shows on top
             Object[] c = cands.get(i);
-            String why = (Integer) c[2] == 100 ? "تطابق تام" : (Integer) c[2] == 60 ? "تطابق قريب" : (Integer) c[2] == 30 ? "تشابه بالنطق" : "تشابه ضعيف";
+            String why = (Integer) c[2] == 100 ? "تطابق تام" : (Integer) c[2] == 60 ? "تطابق قريب" : (Integer) c[2] >= 30 ? "تشابه بالنطق" : "تشابه ضعيف";
             actionNote(ctx, (cands.size() == 1 ? "هل تقصد " : "اتصل بـ ") + c[0] + (cands.size() == 1 ? "؟" : ""), why + ". اضغط للاتصال (ما رح أتصل قبل ما تأكد)", new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode((String) c[1]))));
         }
     }
