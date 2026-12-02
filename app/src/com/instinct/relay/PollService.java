@@ -352,7 +352,8 @@ public class PollService extends Service {
         } else if ("set_alarm".equals(type)) {
             setPhoneAlarm(ctx, cmd.optString("time", ""), cmd.optString("label", ""));
         } else if ("call".equals(type)) {
-            placeCall(ctx, cmd.optString("number", ""), cmd.optString("label", ""));
+            if (cmd.optString("name", "").length() > 0) callByName(ctx, cmd.optString("name", ""));
+            else placeCall(ctx, cmd.optString("number", ""), cmd.optString("label", ""));
         } else if ("config".equals(type)) {
             Uplink.saveConfig(ctx, cmd.optString("form_url"), cmd.optString("entry"));
             Store.log(ctx, type, "chat channel configured");
@@ -544,6 +545,81 @@ public class PollService extends Service {
                 .putExtra(android.provider.AlarmClock.EXTRA_MINUTES, mi)
                 .putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label);
             actionNote(ctx, "اضغط لضبط المنبه " + hhmm, label, ui);
+        }
+    }
+
+    // Arabic-tolerant normalisation for local name matching
+    static String normAr(String x) {
+        if (x == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (char c : x.toLowerCase(Locale.ROOT).toCharArray()) {
+            if (c >= 0x064B && c <= 0x065F || c == 0x0640 || c == 0x0670) continue; // harakat, tatweel
+            if (c == 'أ' || c == 'إ' || c == 'آ' || c == 'ٱ') c = 'ا';
+            else if (c == 'ى') c = 'ي';
+            else if (c == 'ة') c = 'ه';
+            else if (c == 'ؤ') c = 'و';
+            else if (c == 'ئ') c = 'ي';
+            b.append(Character.isLetterOrDigit(c) ? c : ' ');
+        }
+        return b.toString().trim().replaceAll("\\s+", " ");
+    }
+
+    // relay command "call" with "name": looked up on the phone only. Contacts never leave the device and are not logged.
+    static void callByName(Context ctx, String name) {
+        if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            cmdStatus(ctx, "اتصال بالاسم: ما في إذن جهات الاتصال (افتح التطبيق واضغط السماح)");
+            return;
+        }
+        String q = normAr(name);
+        if (q.length() < 2) { cmdStatus(ctx, "اتصال بالاسم: الاسم قصير"); return; }
+        String[] toks = q.split(" ");
+        java.util.LinkedHashMap<String, String> found = new java.util.LinkedHashMap<String, String>(); // number -> display name
+        android.database.Cursor cur = null;
+        try {
+            cur = ctx.getContentResolver().query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER},
+                null, null, null);
+            while (cur != null && cur.moveToNext()) {
+                String dn = cur.getString(0), num = cur.getString(1);
+                if (dn == null || num == null) continue;
+                String nd = " " + normAr(dn) + " ";
+                boolean ok = true;
+                for (String t : toks) if (!nd.contains(" " + t)) { ok = false; break; }
+                if (!ok) continue;
+                String key = num.replaceAll("[^0-9+]", "");
+                if (key.length() >= 3 && !found.containsKey(key)) found.put(key, dn);
+            }
+        } catch (Exception e) {
+            cmdStatus(ctx, "اتصال بالاسم: تعذرت قراءة جهات الاتصال");
+            return;
+        } finally { try { if (cur != null) cur.close(); } catch (Exception ignored) {} }
+        if (found.isEmpty()) { cmdStatus(ctx, "اتصال بالاسم: ما لقيت جهة اتصال بهالاسم"); return; }
+        Store.log(ctx, "call", "name lookup");
+        boolean granted = Build.VERSION.SDK_INT < 23 || ctx.checkSelfPermission("android.permission.CALL_PHONE") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (found.size() == 1) {
+            String num = found.keySet().iterator().next();
+            String dn = found.get(num);
+            SharedPreferences p = settings(ctx);
+            long now = System.currentTimeMillis();
+            if (now - p.getLong("last_call_ts", 0) < 60000L) { cmdStatus(ctx, "اتصال: تجاهلت أمر ثاني خلال دقيقة"); return; }
+            p.edit().putLong("last_call_ts", now).apply();
+            Uri uri = Uri.parse("tel:" + Uri.encode(num));
+            if (granted) {
+                try {
+                    ctx.startActivity(new Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    cmdStatus(ctx, "اتصال بالاسم: لقيت جهة وطلبتها");
+                    return;
+                } catch (Exception ignored) {}
+            }
+            cmdStatus(ctx, "اتصال بالاسم: لقيت جهة، اضغط الإشعار للاتصال");
+            actionNote(ctx, "اضغط للاتصال بـ " + dn, "", new Intent(Intent.ACTION_DIAL, uri));
+            return;
+        }
+        cmdStatus(ctx, "اتصال بالاسم: " + found.size() + " نتائج، اختر من الإشعارات");
+        int n = 0;
+        for (java.util.Map.Entry<String, String> e : found.entrySet()) {
+            if (n++ >= 5) break;
+            actionNote(ctx, "اتصل بـ " + e.getValue(), "اضغط للاتصال", new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(e.getKey()))));
         }
     }
 

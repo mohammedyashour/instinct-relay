@@ -411,10 +411,11 @@ public class MainActivity extends Activity {
         Ui.btnIcon(say, R.drawable.ic_volume);
         say.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeSay(MainActivity.this, "أهلا يا معلم، التطبيق شغال تمام"); } });
         q.addView(say);
-        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.CALL_PHONE") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            TextView callBtn = Ui.button(this, "السماح لإنستينكت بالاتصال بأمر منك", false);
+        if (Build.VERSION.SDK_INT >= 23 && (checkSelfPermission("android.permission.CALL_PHONE") != android.content.pm.PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED)) {
+            TextView callBtn = Ui.button(this, "السماح بالاتصال وقراءة جهات الاتصال (على جوالك فقط)", false);
             Ui.btnIcon(callBtn, R.drawable.ic_phone);
-            callBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { requestPermissions(new String[]{"android.permission.CALL_PHONE"}, 7); } });
+            callBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { requestPermissions(new String[]{"android.permission.CALL_PHONE", "android.permission.READ_CONTACTS"}, 7); } });
             q.addView(callBtn);
         }
         TextView memBtn = Ui.button(this, "الذاكرة", false);
@@ -1515,7 +1516,7 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.10");
+        ver.setText("الإصدار 2.11");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
