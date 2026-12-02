@@ -23,7 +23,6 @@ import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.appbar.MaterialToolbar;
-import com.google.android.material.textfield.TextInputLayout;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -137,14 +136,70 @@ public class MainActivity extends Activity {
         }
         screenRefresh = null;
         if (needsLock(name)) { buildLock(name); return; }
-        if ("home".equals(name)) buildHome();
-        else if ("chat".equals(name)) buildChat();
-        else if ("mem".equals(name)) buildMem();
-        else if ("habits".equals(name)) buildHabits();
-        else if ("rem".equals(name)) buildRem();
-        else if ("log".equals(name)) buildLog();
-        else buildSettings();
-        if (screenRefresh != null) screenRefresh.run();
+        try {
+            if ("home".equals(name)) buildHome();
+            else if ("chat".equals(name)) buildChat();
+            else if ("mem".equals(name)) buildMem();
+            else if ("habits".equals(name)) buildHabits();
+            else if ("rem".equals(name)) buildRem();
+            else if ("log".equals(name)) buildLog();
+            else buildSettings();
+            if (screenRefresh != null) screenRefresh.run();
+        } catch (Throwable t) {
+            CrashLog.record(this, "screen " + name, t);
+            screenRefresh = null;
+            content.removeAllViews();
+            content.addView(errorView(name, t));
+        }
+    }
+
+    private View errorView(String name, Throwable t) {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 18);
+        col.setPadding(p, p, p, p);
+        col.addView(Ui.title(this, "صار خطأ بهالشاشة", 20, Ui.DANGER));
+        col.addView(Ui.label(this, "التطبيق ما سكّر. الخطأ انحفظ. ابعت النص تحت لفنك (انسخه بالزر)."));
+        final String txt = "screen " + name + "\n" + CrashLog.trace(t);
+        TextView tv = new TextView(this);
+        tv.setText(txt);
+        tv.setTextSize(11);
+        tv.setTextDirection(View.TEXT_DIRECTION_LTR);
+        tv.setTextIsSelectable(true);
+        tv.setBackground(Ui.rounded(Color.WHITE, 12, this));
+        tv.setPadding(p, p, p, p);
+        col.addView(tv);
+        TextView copy = Ui.button(this, "نسخ الخطأ", true);
+        copy.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("error", txt));
+            android.widget.Toast.makeText(MainActivity.this, "اننسخ", android.widget.Toast.LENGTH_SHORT).show();
+        } });
+        col.addView(copy);
+        sv.addView(col);
+        return sv;
+    }
+
+    private void showCrashLog() {
+        String log = CrashLog.last(this);
+        TextView tv = new TextView(this);
+        tv.setText(log.isEmpty() ? "ما في أخطاء مسجلة." : log);
+        tv.setTextSize(11);
+        tv.setTextDirection(View.TEXT_DIRECTION_LTR);
+        tv.setTextIsSelectable(true);
+        int p = Ui.dp(this, 16);
+        tv.setPadding(p, p, p, p);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(tv);
+        new android.app.AlertDialog.Builder(this).setTitle("سجل الأخطاء").setView(sv)
+                .setPositiveButton("نسخ", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("log", CrashLog.last(MainActivity.this)));
+                } })
+                .setNegativeButton("مسح", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { CrashLog.clear(MainActivity.this); } })
+                .show();
+        CrashLog.seen(this);
     }
 
     private LinearLayout page(String title, String sub, boolean scroll) {
@@ -195,6 +250,61 @@ public class MainActivity extends Activity {
     }
 
     // ---------------- Home ----------------
+    // ---------------- Screen mode (one-tap enable) ----------------
+    private boolean screenModeOn() {
+        return getSharedPreferences("settings", MODE_PRIVATE).getBoolean("screen_mode", false) && ScreenModeService.canOverlay(this) && ScreenModeService.running;
+    }
+
+    private void enableScreenMode() {
+        SharedPreferences sp0 = getSharedPreferences("settings", MODE_PRIVATE);
+        if (!ScreenModeService.canOverlay(this)) {
+            sp0.edit().putBoolean("screen_mode_pending", true).apply();
+            android.widget.Toast.makeText(this, "فعّل «السماح بالظهور فوق التطبيقات» لـ Instinct Relay، وبعدين ارجع", android.widget.Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION)); } catch (Exception ignored) {}
+            }
+            return;
+        }
+        sp0.edit().putBoolean("screen_mode", true).putBoolean("screen_mode_pending", false).apply();
+        try { ScreenModeService.start(this); } catch (Throwable t) { CrashLog.record(this, "screen mode start", t); }
+        android.widget.Toast.makeText(this, "تفعّل. بتلاقي فقاعة فنك على الشاشة", android.widget.Toast.LENGTH_LONG).show();
+        h.postDelayed(new Runnable() { @Override public void run() { show(screen); } }, 600);
+    }
+
+    private void disableScreenMode() {
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("screen_mode", false).putBoolean("screen_mode_pending", false).apply();
+        ScreenModeService.stop(this);
+        h.postDelayed(new Runnable() { @Override public void run() { show(screen); } }, 300);
+    }
+
+    private void screenModeCard(LinearLayout root) {
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.title(this, "وضع الشاشة (زي جيميناي)", 17, Ui.PRIMARY_DARK));
+        c.addView(Ui.label(this, "فقاعة فنك بتطفو فوق أي تطبيق. بتضغطها وبتسأل بالكتابة أو بالصوت."));
+        boolean on = screenModeOn();
+        TextView st0 = Ui.value(this, on ? "الحالة: شغال ✓" : "الحالة: مطفي");
+        st0.setTextColor(on ? Ui.PRIMARY : Ui.TEXT_DIM);
+        c.addView(st0);
+        if (!on) {
+            TextView b = Ui.button(this, "فعّل وضع الشاشة", true);
+            b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { enableScreenMode(); } });
+            c.addView(b);
+            c.addView(Ui.label(this, "الخطوات: 1) اضغط الزر  2) بتفتح صفحة إعدادات، فعّل «السماح بالظهور فوق التطبيقات»  3) ارجع للتطبيق وبتتفعّل لحالها."));
+        } else {
+            TextView open = Ui.button(this, "افتح شريط السؤال الآن", true);
+            open.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, AskActivity.class));
+            } });
+            c.addView(open);
+            TextView off = Ui.button(this, "إيقاف", false);
+            off.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { disableScreenMode(); } });
+            c.addView(off);
+        }
+        root.addView(c);
+    }
+
     private void buildHome() {
         LinearLayout root = page("أهلاً فيك 👋", "مساعدك الشخصي دايماً قريب منك", true);
 
@@ -203,6 +313,8 @@ public class MainActivity extends Activity {
         addMascotCard(hm, false);
         hm.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("habits"); } });
         root.addView(hm);
+
+        screenModeCard(root);
 
         LinearLayout st = Ui.card(this);
         st.addView(Ui.title(this, "الحالة", 17, Ui.PRIMARY_DARK));
@@ -347,7 +459,7 @@ public class MainActivity extends Activity {
         chatToolbar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         head.addView(chatToolbar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 52)));
         TextView s = new TextView(this);
-        s.setText("ردود إنستينكت بتظهر هون. الإرسال بيفتح واتساب وبتضغط إرسال.");
+        s.setText((Uplink.configured(this) ? "اكتب أو احكي، والرد بيوصل هون (ممكن ياخد من نص دقيقة لدقيقتين)." : "ردود إنستينكت بتظهر هون. الإرسال بيفتح واتساب لحد ما يتفعّل الإرسال داخل التطبيق."));
         s.setTextSize(13); s.setTextColor(Ui.TEXT_DIM);
         s.setLineSpacing(Ui.dp(this, 3), 1f);
         head.addView(s);
@@ -376,14 +488,8 @@ public class MainActivity extends Activity {
         input.setMinHeight(Ui.dp(this, 46));
         input.setIncludeFontPadding(false);
         input.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
-        TextInputLayout composerField = new TextInputLayout(this);
-        composerField.setHint("اكتب رسالتك...");
-        composerField.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_FILLED);
-        composerField.setBoxBackgroundColor(Color.rgb(246, 249, 247));
-        composerField.setBoxCornerRadii(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18));
-        composerField.setBoxStrokeColor(Ui.BORDER);
-        composerField.addView(input, new ViewGroup.LayoutParams(-1, -2));
-        bar.addView(composerField, new LinearLayout.LayoutParams(0, -2, 1f));
+        input.setBackground(Ui.rounded(Color.rgb(246, 249, 247), 20, this));
+        bar.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
         TextView send = new TextView(this);
         send.setText("إرسال");
         send.setTextColor(Color.WHITE);
@@ -750,6 +856,15 @@ public class MainActivity extends Activity {
     }
 
     private void authenticate(final String target) {
+        try { authenticate0(target); }
+        catch (Throwable t) {
+            authBusy = false;
+            CrashLog.record(this, "lock/authenticate", t);
+            android.widget.Toast.makeText(this, "قفل الخصوصية فشل. الخطأ انحفظ بسجل الأخطاء.", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void authenticate0(final String target) {
         if (authBusy) return;
         if (!deviceSecure()) { unlockedAt = System.currentTimeMillis(); show(target); return; }
         authBusy = true;
@@ -1192,26 +1307,7 @@ public class MainActivity extends Activity {
         sp.addView(test);
         root.addView(sp);
 
-        LinearLayout sm = Ui.card(this);
-        sm.addView(Ui.title(this, "وضع الشاشة (زي جيميناي)", 17, Ui.PRIMARY_DARK));
-        sm.addView(Ui.label(this, "فقاعة فنك بتطفو فوق أي تطبيق. بتضغطها وبتسأل بالكتابة أو بالصوت، وإذا بدك بتاخذ لقطة للشاشة وبتنبعت لفنك بواتساب (إنت بتضغط إرسال). بيحتاج إذن الظهور فوق التطبيقات، ولقطة الشاشة بتطلب موافقتك كل مرة. إذا قفل الخصوصية شغال بيطلب بصمتك أو رمز الجهاز قبل اللقطة."));
-        addOptions(sm, new String[]{"مطفي", "شغال"}, s.getBoolean("screen_mode", false) ? 1 : 0,
-                new OnPick() { @Override public void pick(int i) {
-                    if (i == 1) {
-                        if (!ScreenModeService.canOverlay(MainActivity.this)) {
-                            android.widget.Toast.makeText(MainActivity.this, "فعّل «الظهور فوق التطبيقات» لتطبيق Instinct Relay وارجع", android.widget.Toast.LENGTH_LONG).show();
-                            s.edit().putBoolean("screen_mode", false).apply();
-                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-                            return;
-                        }
-                        s.edit().putBoolean("screen_mode", true).apply();
-                        ScreenModeService.start(MainActivity.this);
-                    } else {
-                        s.edit().putBoolean("screen_mode", false).apply();
-                        ScreenModeService.stop(MainActivity.this);
-                    }
-                } });
-        root.addView(sm);
+        screenModeCard(root);
 
         LinearLayout lk = Ui.card(this);
         lk.addView(Ui.title(this, "قفل الخصوصية", 17, Ui.PRIMARY_DARK));
@@ -1246,18 +1342,28 @@ public class MainActivity extends Activity {
                 new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("habit_notify", i == 1).apply(); } });
         root.addView(hc);
 
+        TextView crashBtn = Ui.button(this, "سجل الأخطاء", false);
+        crashBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showCrashLog(); } });
+        root.addView(crashBtn);
+
         LinearLayout sys = Ui.card(this);
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.2");
+        ver.setText("الإصدار 2.3");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
         root.addView(sys);
     }
 
-    @Override protected void onResume() { super.onResume(); h.postDelayed(refresher, 500); }
+    @Override protected void onResume() {
+        super.onResume();
+        h.postDelayed(refresher, 500);
+        SharedPreferences sp1 = getSharedPreferences("settings", MODE_PRIVATE);
+        if (sp1.getBoolean("screen_mode_pending", false) && ScreenModeService.canOverlay(this)) enableScreenMode();
+        if (CrashLog.unseen(this)) { CrashLog.seen(this); showCrashLog(); }
+    }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(refresher); }
     @Override protected void onStop() { super.onStop(); if (!authBusy) leftAt = System.currentTimeMillis(); }
     @Override protected void onStart() {
