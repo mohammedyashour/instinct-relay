@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private Runnable screenRefresh;
     private TextView stService, stContact, stCmd, toggleBtn;
     private EditText input;
+    private String memoryFilter = "";
     private final Handler h = new Handler();
     private final Runnable refresher = new Runnable() {
         @Override public void run() { if (screenRefresh != null) screenRefresh.run(); h.postDelayed(this, 5000); }
@@ -411,14 +412,32 @@ public class MainActivity extends Activity {
 
     private void buildMem() {
         final LinearLayout root = page("الذاكرة", "شو بتذكر عنك. التعديل بيتم عن طريق واتساب", true);
+        final EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(14);
+        search.setHint("ابحث في ذاكرتك...");
+        search.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        search.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        search.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+        search.setBackground(Ui.rounded(Color.WHITE, 14, this));
+        search.setMinHeight(Ui.dp(this, 48));
+        root.addView(search);
         final LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         root.addView(list);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence v, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence v, int start, int before, int count) {
+                memoryFilter = v.toString().trim().toLowerCase(new Locale("ar"));
+                if (screenRefresh != null) screenRefresh.run();
+            }
+            @Override public void afterTextChanged(Editable v) {}
+        });
         screenRefresh = new Runnable() {
             long sig = -2;
             @Override public void run() {
                 JSONObject m = Memory.current(MainActivity.this);
-                long sg = m == null ? -1 : m.toString().hashCode();
+                long sg = (m == null ? -1 : m.toString().hashCode()) * 31L + memoryFilter.hashCode();
                 if (sg == sig) return;
                 sig = sg;
                 list.removeAllViews();
@@ -442,6 +461,8 @@ public class MainActivity extends Activity {
                             list.addView(card);
                         }
                         final String txt = o.optString("t");
+                        if (memoryFilter.length() > 0 && !txt.toLowerCase(new Locale("ar")).contains(memoryFilter)
+                                && !sec.toLowerCase(new Locale("ar")).contains(memoryFilter)) continue;
                         LinearLayout row = new LinearLayout(MainActivity.this);
                         row.setOrientation(LinearLayout.VERTICAL);
                         row.setPadding(0, Ui.dp(MainActivity.this, 10), 0, Ui.dp(MainActivity.this, 4));
@@ -455,6 +476,8 @@ public class MainActivity extends Activity {
                         row.addView(acts);
                         card.addView(row);
                     }
+                    if (it != null && it.length() > 0 && list.getChildCount() == 0)
+                        list.addView(note("ما لقينا نتيجة مطابقة. جرّب كلمة ثانية."));
                 }
                 TextView add = Ui.button(MainActivity.this, "أضف شي للذاكرة", true);
                 add.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { waOpen("أضف للذاكرة: "); } });
