@@ -24,7 +24,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.appbar.MaterialToolbar;
 
 import org.json.JSONArray;
@@ -38,12 +37,10 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     static final String WA = "https://wa.me/YOUR_ASSISTANT_WHATSAPP_NUMBER";
     private FrameLayout content;
-    private BottomNavigationView tabBar;
-    private boolean navQuiet = false;
-    private final String[] navNames = {"home", "chat", "habits", "rem", "settings"};
+    private LinearLayout tabBar;
+    private final String[] navNames = {"home", "chat", "mem", "habits", "rem", "settings"};
     private final int[] navIcons = {R.drawable.ic_nav_home, R.drawable.ic_nav_chat, R.drawable.ic_nav_memory,
             R.drawable.ic_nav_habits, R.drawable.ic_nav_reminders, R.drawable.ic_nav_settings};
-    private final String[] tabNames = {"home", "chat", "mem", "habits", "rem", "settings"};
     private final String[] tabLabels = {"الرئيسية", "المحادثة", "الذاكرة", "العادات", "التذكيرات", "الإعدادات"};
     private String screen = "home";
     private Runnable screenRefresh;
@@ -70,27 +67,16 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Ui.BG);
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
-        tabBar = new BottomNavigationView(this);
+        tabBar = new LinearLayout(this);
+        tabBar.setOrientation(LinearLayout.HORIZONTAL);
+        tabBar.setGravity(Gravity.CENTER);
         tabBar.setBackgroundColor(Color.WHITE);
-        tabBar.setElevation(Ui.dp(this, 8));
-        tabBar.setLabelVisibilityMode(com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED);
-        int[][] st = new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}};
-        tabBar.setItemIconTintList(new android.content.res.ColorStateList(st, new int[]{Ui.PRIMARY, Ui.TEXT_DIM}));
-        tabBar.setItemTextColor(new android.content.res.ColorStateList(st, new int[]{Ui.PRIMARY_DARK, Ui.TEXT_DIM}));
-        tabBar.setItemActiveIndicatorColor(android.content.res.ColorStateList.valueOf(Color.rgb(226, 244, 235)));
-        for (int i = 0; i < navNames.length; i++) {
-            int ti = java.util.Arrays.asList(tabNames).indexOf(navNames[i]);
-            tabBar.getMenu().add(0, i, i, tabLabels[ti]).setIcon(navIcons[ti]);
-        }
-        tabBar.setOnItemSelectedListener(new com.google.android.material.navigation.NavigationBarView.OnItemSelectedListener() {
-            @Override public boolean onNavigationItemSelected(android.view.MenuItem item) {
-                if (!navQuiet) { if ("settings".equals(navNames[item.getItemId()])) settingsSection = null; show(navNames[item.getItemId()]); }
-                return true;
-            }
-        });
-        root.addView(tabBar, new LinearLayout.LayoutParams(-1, -2));
+        tabBar.setElevation(Ui.dp(this, 10));
+        tabBar.setPadding(Ui.dp(this, 5), Ui.dp(this, 7), Ui.dp(this, 5), Ui.dp(this, 7));
+        root.addView(tabBar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 68)));
         setContentView(root);
         Ui.rtl(root);
+        renderNavigation("home");
         applySecure();
         if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("service_enabled", true)) startRelay();
         if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("screen_mode", false) && ScreenModeService.canOverlay(this)) ScreenModeService.start(this);
@@ -122,11 +108,7 @@ public class MainActivity extends Activity {
     private void show(String name) {
         screen = name;
         content.removeAllViews();
-        int selectedTab = java.util.Arrays.asList(navNames).indexOf(name);
-        if (selectedTab < 0) selectedTab = 0; // memory and log are opened from Home
-        navQuiet = true;
-        try { tabBar.getMenu().getItem(selectedTab).setChecked(true); } catch (Exception ignored) {}
-        navQuiet = false;
+        renderNavigation(name);
         screenRefresh = null;
         if (needsLock(name)) {
             CrashLog.opening(this, "lock-" + name);
@@ -158,6 +140,47 @@ public class MainActivity extends Activity {
             screenRefresh = null;
             content.removeAllViews();
             content.addView(errorView(name, t));
+        }
+    }
+
+    private void renderNavigation(String current) {
+        if (tabBar == null) return;
+        tabBar.removeAllViews();
+        String selected = "log".equals(current) ? "home" : current;
+        for (int i = 0; i < navNames.length; i++) {
+            final String destination = navNames[i];
+            final boolean active = destination.equals(selected);
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER);
+            item.setClickable(true);
+            item.setFocusable(true);
+            item.setSelected(active);
+            item.setContentDescription(tabLabels[i]);
+            item.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(Color.rgb(211, 235, 222)),
+                    Ui.rounded(active ? Ui.SOFT : Color.TRANSPARENT, 18, this),
+                    Ui.rounded(Color.WHITE, 18, this)));
+            int horizontal = Ui.dp(this, 2);
+            item.setPadding(horizontal, Ui.dp(this, 4), horizontal, Ui.dp(this, 3));
+            android.widget.ImageView icon = Ui.iconView(this, navIcons[i], active ? Ui.PRIMARY : Ui.TEXT_DIM, 21);
+            item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
+            TextView label = new TextView(this);
+            label.setText(tabLabels[i]);
+            label.setTextSize(9.5f);
+            label.setSingleLine(true);
+            label.setGravity(Gravity.CENTER);
+            label.setTextColor(active ? Ui.PRIMARY_DARK : Ui.TEXT_DIM);
+            label.setTypeface(active ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+            label.setPadding(0, Ui.dp(this, 3), 0, 0);
+            item.addView(label, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+            lp.setMargins(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
+            tabBar.addView(item, lp);
+            item.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                if ("settings".equals(destination)) settingsSection = null;
+                show(destination);
+            } });
         }
     }
 
@@ -432,10 +455,6 @@ public class MainActivity extends Activity {
             } });
             q.addView(fsBtn);
         }
-        TextView memBtn = Ui.button(this, "الذاكرة", false);
-        Ui.btnIcon(memBtn, R.drawable.ic_nav_memory);
-        memBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("mem"); } });
-        q.addView(memBtn);
         toggleBtn = Ui.button(this, "", false);
         toggleBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { toggleService(); } });
         q.addView(toggleBtn);
@@ -717,16 +736,10 @@ public class MainActivity extends Activity {
     private void buildMem() {
         memoryFilter = "";
         final LinearLayout root = page("الذاكرة", "شو بتذكر عنك. التعديل بيتم عن طريق واتساب", true);
-        final EditText search = new EditText(this);
-        search.setSingleLine(true);
-        search.setTextSize(14);
-        search.setHint("ابحث في ذاكرتك...");
-        search.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        search.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        search.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
-        search.setBackground(Ui.rounded(Color.WHITE, 14, this));
-        search.setMinHeight(Ui.dp(this, 48));
-        root.addView(search);
+        final EditText search = Ui.searchField(this, "ابحث في ذاكرتك...");
+        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, -2);
+        searchLp.bottomMargin = Ui.dp(this, 14);
+        root.addView(search, searchLp);
         final LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         root.addView(list);
@@ -1537,24 +1550,28 @@ public class MainActivity extends Activity {
 
     private void buildSettingsHub() {
         final LinearLayout root = page("الإعدادات", "اختر القسم اللي بدك تعدله", true);
-        final EditText search = new EditText(this);
-        search.setSingleLine(true);
-        search.setTextSize(14);
-        search.setHint("ابحث عن قسم... مثل الصوت أو الصلاة");
-        search.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        search.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        search.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
-        search.setBackground(Ui.rounded(Color.WHITE, 14, this));
-        search.setMinHeight(Ui.dp(this, 50));
+        final EditText search = Ui.searchField(this, "ابحث عن قسم... مثل الصوت أو الصلاة");
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, -2);
         searchLp.bottomMargin = Ui.dp(this, 14);
         root.addView(search, searchLp);
         for (final String[] r : SECTIONS) {
             LinearLayout row = Ui.card(this);
             row.setTag(r[1] + " " + r[2] + " " + r[3]);
-            row.addView(Ui.title(this, r[1], 17, Ui.PRIMARY_DARK));
+            LinearLayout heading = new LinearLayout(this);
+            heading.setOrientation(LinearLayout.HORIZONTAL);
+            heading.setGravity(Gravity.CENTER_VERTICAL);
+            TextView title = Ui.title(this, r[1], 17, Ui.PRIMARY_DARK);
+            heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView arrow = Ui.title(this, "‹", 27, Ui.PRIMARY);
+            arrow.setGravity(Gravity.CENTER);
+            heading.addView(arrow, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 30)));
+            row.addView(heading);
             row.addView(Ui.label(this, r[2]));
             row.setClickable(true);
+            row.setFocusable(true);
+            row.setForeground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(Color.rgb(220, 240, 229)), null,
+                    Ui.rounded(Color.WHITE, 20, this)));
             row.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
                 if ("phoenix".equals(r[0])) { startActivity(new Intent(MainActivity.this, PhoenixActivity.class)); return; }
                 settingsSection = r[0]; show("settings");
@@ -1743,3 +1760,4 @@ public class MainActivity extends Activity {
         }
     }
 }
+
