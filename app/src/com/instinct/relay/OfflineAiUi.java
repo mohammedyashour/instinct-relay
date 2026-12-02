@@ -50,6 +50,14 @@ public class OfflineAiUi {
         head.addView(of);
         head.addView(Ui.label(a, "بالأوفلاين فينكس بيسمع دايماً بدون إنترنت: كل جملة بتنفهم على الجوال، وإذا ما بدأت بـ «هاي فينكس» بتنرمي وما بتنحفظ ولا بتنبعت. هالسماع المستمر بيستهلك بطارية ومعالج (الجوال ممكن يسخن)، ودقة التقاط «هاي فينكس» غير مجرّبة. تقدر كمان تضغط زر فينكس بالإشعار ليسمعك فوراً. الأوفلاين بحاجة معالج 64 بت حديث وذاكرة كافية."));
         if (!OfflineAi.cpuOk()) head.addView(Ui.label(a, "تنبيه: هالمعالج ما بيدعم تشغيل نموذج المحادثة المحلي."));
+        final TextView ao = Ui.button(a, "تحويل تلقائي للأوفلاين لما ينقطع الإنترنت: " + (OfflineAi.prefs(a).getBoolean("ph_autooff", true) ? "شغال" : "مطفي"), false);
+        ao.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { OfflineAi.prefs(a).edit().putBoolean("ph_autooff", !OfflineAi.prefs(a).getBoolean("ph_autooff", true)).apply(); fill(a, box); } });
+        head.addView(ao);
+        head.addView(Ui.label(a, "لما يكون الأونلاين مختار وما في إنترنت، فينكس بيستخدم نماذج الأوفلاين تلقائياً (إذا كانت منزّلة)، ما بيروح للإنترنت أبداً. لما يرجع الإنترنت بيرجع للأونلاين."));
+        final TextView bi = Ui.button(a, "المقاطعة: فينكس بيسكت لما تبدأ تحكي: " + (OfflineAi.bargeInOn(a) ? "شغال" : "مطفي"), false);
+        bi.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { OfflineAi.prefs(a).edit().putBoolean("ph_bargein", !OfflineAi.bargeInOn(a)).apply(); fill(a, box); } });
+        head.addView(bi);
+        head.addView(Ui.label(a, "المقاطعة بتشتغل بالأوفلاين فقط. ممكن فينكس يسمع صوته هو ويقطع حاله، خصوصاً بسماعة الجهاز وصوت عالي: السماعة (الأذن) أو صوت واطي أحسن، وإذا صار هيك طفّي المقاطعة."));
         TextView chat = Ui.button(a, "فتح محادثة نصية بدون إنترنت", true);
         chat.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { a.startActivity(new android.content.Intent(a, OfflineChatActivity.class)); } });
         if (!part.equals("mode")) head.addView(chat);

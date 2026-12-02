@@ -36,7 +36,7 @@ JNIEXPORT void JNICALL Java_com_instinct_relay_Native_llmFree(JNIEnv *, jclass, 
 }
 
 // returns the answer as UTF-8 bytes, or null on failure
-JNIEXPORT jbyteArray JNICALL Java_com_instinct_relay_Native_llmChat(JNIEnv *env, jclass, jlong h, jobjectArray roles, jobjectArray contents, jint maxTokens, jfloat temp) {
+static jbyteArray chatImpl(JNIEnv *env, jlong h, jobjectArray roles, jobjectArray contents, jint maxTokens, jfloat temp, jobject cb) {
     Llm *l = (Llm *) h; if (!l) return nullptr;
     g_cancel = false;
     int n = env->GetArrayLength(roles);
@@ -78,13 +78,35 @@ JNIEXPORT jbyteArray JNICALL Java_com_instinct_relay_Native_llmChat(JNIEnv *env,
     llama_sampler_chain_add(s, llama_sampler_init_top_p(0.9f, 1));
     llama_sampler_chain_add(s, llama_sampler_init_temp(temp));
     llama_sampler_chain_add(s, llama_sampler_init_dist(1234));
-    std::string out;
+    std::string out, pend;
     for (int i = 0; i < maxTokens && !g_cancel; i++) {
         llama_token t = llama_sampler_sample(s, l->ctx, -1);
         if (llama_vocab_is_eog(l->vocab, t)) break;
         char piece[256];
         int pl = llama_token_to_piece(l->vocab, t, piece, sizeof(piece), 0, false);
-        if (pl > 0) out.append(piece, pl);
+        if (pl > 0) {
+            out.append(piece, pl);
+            if (cb) {
+                pend.append(piece, pl);
+                size_t n = pend.size(), cut = n;
+                for (size_t k = 1; k <= 3 && k <= n; k++) {
+                    unsigned char b = (unsigned char) pend[n - k];
+                    if ((b & 0xC0) == 0x80) continue;
+                    size_t need = b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 1;
+                    if (k < need) cut = n - k;
+                    break;
+                }
+                if (cut > 0) {
+                    jbyteArray pa = env->NewByteArray((jsize) cut);
+                    env->SetByteArrayRegion(pa, 0, (jsize) cut, (const jbyte *) pend.data());
+                    jclass cc = env->GetObjectClass(cb);
+                    jmethodID mid = env->GetMethodID(cc, "piece", "([B)V");
+                    env->CallVoidMethod(cb, mid, pa);
+                    env->DeleteLocalRef(pa); env->DeleteLocalRef(cc);
+                    pend.erase(0, cut);
+                }
+            }
+        }
         llama_batch b = llama_batch_get_one(&t, 1);
         if (llama_decode(l->ctx, b) != 0) break;
     }
@@ -92,6 +114,13 @@ JNIEXPORT jbyteArray JNICALL Java_com_instinct_relay_Native_llmChat(JNIEnv *env,
     jbyteArray r = env->NewByteArray((jsize) out.size());
     env->SetByteArrayRegion(r, 0, (jsize) out.size(), (const jbyte *) out.data());
     return r;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_com_instinct_relay_Native_llmChat(JNIEnv *env, jclass, jlong h, jobjectArray roles, jobjectArray contents, jint maxTokens, jfloat temp) {
+    return chatImpl(env, h, roles, contents, maxTokens, temp, nullptr);
+}
+JNIEXPORT jbyteArray JNICALL Java_com_instinct_relay_Native_llmChatStream(JNIEnv *env, jclass, jlong h, jobjectArray roles, jobjectArray contents, jint maxTokens, jfloat temp, jobject cb) {
+    return chatImpl(env, h, roles, contents, maxTokens, temp, cb);
 }
 
 }

@@ -61,6 +61,12 @@ public class OfflineAi {
 
     /** "online" (default, Gemini, only when he chose it) or "offline" (nothing leaves the phone). One explicit choice, never a silent fallback. */
     static boolean offlineMode(Context c) { return "offline".equals(prefs(c).getString("ph_mode", "online")); }
+    /** What Phoenix really uses for this turn: offline when he chose offline, or when online was chosen but there is no internet and the offline models are ready (his explicit choice, the "auto offline" switch). Never goes to the cloud from here. */
+    static boolean useOffline(Context c) {
+        if (offlineMode(c)) return true;
+        return prefs(c).getBoolean("ph_autooff", true) && !OfflineVoice.online(c) && ready(c);
+    }
+    static boolean bargeInOn(Context c) { return prefs(c).getBoolean("ph_bargein", true); }
     static void setMode(Context c, String m) { prefs(c).edit().putString("ph_mode", m).apply(); }
     static String chosenLlm(Context c) {
         String s = prefs(c).getString("off_llm", "llm05");
@@ -238,7 +244,81 @@ public class OfflineAi {
         }
     }
 
+    // ---------- barge-in ----------
+    /** Watches the mic while Phoenix talks. Calls onVoice once when he clearly starts speaking. Stop it with stop.set(true). */
+    static void watchVoice(final Context ctx, final java.util.concurrent.atomic.AtomicBoolean stop, final Runnable onVoice) {
+        new Thread(new Runnable() { @Override public void run() {
+            AudioRecord ar = null; android.media.audiofx.AcousticEchoCanceler aec = null; android.media.audiofx.NoiseSuppressor ns = null;
+            try {
+                int sr = 16000;
+                int min = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                ar = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, sr));
+                if (ar.getState() != AudioRecord.STATE_INITIALIZED) return;
+                try { if (android.media.audiofx.AcousticEchoCanceler.isAvailable()) { aec = android.media.audiofx.AcousticEchoCanceler.create(ar.getAudioSessionId()); if (aec != null) aec.setEnabled(true); } } catch (Throwable ignored) {}
+                try { if (android.media.audiofx.NoiseSuppressor.isAvailable()) { ns = android.media.audiofx.NoiseSuppressor.create(ar.getAudioSessionId()); if (ns != null) ns.setEnabled(true); } } catch (Throwable ignored) {}
+                ar.startRecording();
+                short[] buf = new short[sr / 10];
+                long t0 = System.currentTimeMillis(); int loud = 0;
+                while (!stop.get()) {
+                    int n = ar.read(buf, 0, buf.length);
+                    if (n <= 0) break;
+                    if (System.currentTimeMillis() - t0 < 800) continue; // ignore the first moment: its own voice starting
+                    double e = 0; for (int i = 0; i < n; i++) e += (double) buf[i] * buf[i];
+                    double rms = Math.sqrt(e / n);
+                    loud = rms > (aec != null ? 2500 : 4500) ? loud + 1 : 0; // without echo cancelling the bar is higher, so its own voice triggers less often
+                    if (loud >= 3) { onVoice.run(); break; }
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                try { if (aec != null) aec.release(); } catch (Throwable ignored) {}
+                try { if (ns != null) ns.release(); } catch (Throwable ignored) {}
+                try { if (ar != null) { ar.stop(); ar.release(); } } catch (Throwable ignored) {}
+            }
+        } }).start();
+    }
+
     // ---------- chat ----------
+    interface Sink { void sentence(String s); }
+
+    /** Like chat(), but hands every finished sentence to sink while the model is still writing. Returns the full text. */
+    static String chatStream(Context ctx, List<String[]> history, String userText, final Sink sink) throws Exception {
+        if (!llmReady(ctx)) throw new Exception("نموذج المحادثة غير جاهز (نزّله من الإعدادات)");
+        if (!llmLibOk()) throw new Exception("المعالج ما بيدعم النموذج المحلي");
+        synchronized (LOCK) {
+            String want = chosenLlm(ctx);
+            if (llm == 0 || !want.equals(llmId)) {
+                if (llm != 0) { Native.llmFree(llm); llm = 0; }
+                llm = Native.llmLoad(fileOf(ctx, byId(want)).getPath(), 2048, Runtime.getRuntime().availableProcessors() >= 6 ? 4 : 3);
+                if (llm == 0) throw new Exception("تعذر تحميل النموذج (ذاكرة الجهاز؟)");
+                llmId = want;
+            }
+            int n = history.size() + 2;
+            String[] roles = new String[n], cs = new String[n];
+            roles[0] = "system"; cs[0] = SYSTEM;
+            for (int i = 0; i < history.size(); i++) { roles[i + 1] = history.get(i)[0]; cs[i + 1] = history.get(i)[1]; }
+            roles[n - 1] = "user"; cs[n - 1] = userText;
+            final StringBuilder cur = new StringBuilder(); final StringBuilder all = new StringBuilder();
+            byte[] r = Native.llmChatStream(llm, roles, cs, 200, 0.6f, new Native.Cb() { @Override public void piece(byte[] b) {
+                try {
+                    String t = new String(b, "UTF-8").replaceAll("[*#`_>{}\\[\\]]+", "");
+                    cur.append(t); all.append(t);
+                    int cut = -1;
+                    for (int i = 0; i < cur.length(); i++) {
+                        char c = cur.charAt(i);
+                        boolean end = c == '.' || c == '!' || c == '?' || c == '؟' || c == '\n' || c == '؛';
+                        if (end && i >= 8) cut = i + 1;
+                    }
+                    if (cut < 0 && cur.length() > 160) { int sp = cur.lastIndexOf(" "); cut = sp > 40 ? sp : cur.length(); }
+                    if (cut > 0) { String s = cur.substring(0, cut).trim(); cur.delete(0, cut); if (s.length() > 1) sink.sentence(s); }
+                } catch (Throwable ignored) {}
+            } });
+            String rest = cur.toString().trim();
+            if (rest.length() > 1) sink.sentence(rest);
+            String t = all.toString().trim();
+            if (t.length() == 0 && r == null) throw new Exception("جواب فاضي");
+            return t;
+        }
+    }
     static final String SYSTEM = "أنت فينكس، مساعد صوتي بيحكي بالعربية البسيطة. جاوب بجملة أو جملتين قصيرتين، بدون قوائم ولا رموز. إذا ما بتعرف قول ما بعرف. ما بتقدر تنفذ أي شي على الجوال، بس بتجاوب.";
 
     /** Blocking. Text only. Throws with a short readable reason. */
