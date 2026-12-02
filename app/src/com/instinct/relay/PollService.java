@@ -841,7 +841,7 @@ public class PollService extends Service {
             if (secondTier == 0) { secondTier = (Integer) c[2]; secondLev = (Integer) c[3]; }
         }
         boolean weakDirect = settings(ctx).getBoolean("call_weak_direct", false); // default: only an exact name dials without a tap
-        boolean clear = weakDirect || (!ambiguous && topTier == 100); // direct dial only when confident; weaker matches ask via a tap-to-confirm notification
+        boolean clear = !ambiguous && (topTier == 100 || (weakDirect && topTier >= 30)); // ties and same-name contacts always ask // direct dial only when confident; weaker matches ask via a tap-to-confirm notification
         if (clear) {
             SharedPreferences p = settings(ctx);
             long now = System.currentTimeMillis();
