@@ -309,7 +309,7 @@ public class PollService extends Service {
         if ("alarm".equals(type)) {
             Store.log(ctx, type, "");
             if (muted(ctx)) { notifyMsg(ctx, 12, "منبه مكتوم", "وضع عدم الإزعاج شغال", true); return; }
-            executeAlarm(ctx);
+            executeAlarm(ctx, "إنستينكت يدور على جوالك");
         } else if ("say".equals(type)) {
             String t = cmd.optString("text", "");
             if (t.length() > 500) t = t.substring(0, 500);
@@ -373,8 +373,36 @@ public class PollService extends Service {
         }
     }
 
-    static void executeAlarm(Context ctx) {
+    static volatile boolean alarmActive = false;
+    static String alarmReason = "منبه من إنستينكت";
+    private static Context alarmCtx;
+
+    static void executeAlarm(Context ctx) { executeAlarm(ctx, "منبه من إنستينكت"); }
+
+    // full-screen alarm page over the lock screen (needs the full-screen intent permission on Android 14+)
+    static void showAlarmScreen(Context ctx) {
+        alarmCtx = ctx.getApplicationContext();
+        Intent ai = new Intent(ctx, AlarmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel c = new NotificationChannel("alarm", "Alarm screen", NotificationManager.IMPORTANCE_HIGH);
+                c.setSound(null, null);
+                nm.createNotificationChannel(c);
+            }
+            PendingIntent pi = PendingIntent.getActivity(ctx, 99, ai, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "alarm") : new Notification.Builder(ctx);
+            b.setContentTitle(alarmReason).setContentText("اضغط لفتح شاشة الإيقاف").setSmallIcon(android.R.drawable.stat_notify_chat)
+             .setCategory(Notification.CATEGORY_ALARM).setOngoing(true).setContentIntent(pi).setFullScreenIntent(pi, true);
+            nm.notify(99, b.build());
+        } catch (Exception ignored) {}
+        try { ctx.startActivity(ai); } catch (Exception ignored) {}
+    }
+
+    static void executeAlarm(Context ctx, String reason) {
         stopAll();
+        alarmActive = true;
+        alarmReason = reason;
         SharedPreferences s = settings(ctx);
         long durMs = s.getLong("alarm_ms", 60000L);
         int vol = s.getInt("alarm_vol", 0);
@@ -401,6 +429,7 @@ public class PollService extends Service {
             }
         } catch (Exception ignored) {}
         new Handler(Looper.getMainLooper()).postDelayed(new Runnable() { @Override public void run() { stopAll(); } }, durMs);
+        showAlarmScreen(ctx);
     }
 
     private static boolean ttsReady = false, ttsIniting = false;
@@ -716,6 +745,8 @@ public class PollService extends Service {
     }
 
     static void stopAll() {
+        alarmActive = false;
+        try { if (alarmCtx != null) ((NotificationManager) alarmCtx.getSystemService(NOTIFICATION_SERVICE)).cancel(99); } catch (Exception ignored) {}
         try { if (ringtone != null && ringtone.isPlaying()) ringtone.stop(); } catch (Exception ignored) {}
         try { if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) {}
         try { if (tts != null) tts.stop(); } catch (Exception ignored) {}

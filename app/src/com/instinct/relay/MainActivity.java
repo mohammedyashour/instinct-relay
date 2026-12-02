@@ -418,6 +418,14 @@ public class MainActivity extends Activity {
             callBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { requestPermissions(new String[]{"android.permission.CALL_PHONE", "android.permission.READ_CONTACTS"}, 7); } });
             q.addView(callBtn);
         }
+        if (Build.VERSION.SDK_INT >= 34 && !((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).canUseFullScreenIntent()) {
+            TextView fsBtn = Ui.button(this, "السماح بشاشة المنبه الكاملة", false);
+            Ui.btnIcon(fsBtn, R.drawable.ic_volume);
+            fsBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) {}
+            } });
+            q.addView(fsBtn);
+        }
         TextView memBtn = Ui.button(this, "الذاكرة", false);
         Ui.btnIcon(memBtn, R.drawable.ic_nav_memory);
         memBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("mem"); } });
@@ -1516,7 +1524,7 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.11");
+        ver.setText("الإصدار 2.12");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
