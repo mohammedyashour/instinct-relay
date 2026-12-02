@@ -777,13 +777,19 @@ public class MainActivity extends Activity {
         card.addView(top);
         LinearLayout dots = new LinearLayout(this);
         dots.setOrientation(LinearLayout.HORIZONTAL);
+        dots.setGravity(Gravity.CENTER_VERTICAL);
+        dots.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
         for (int d = 6; d >= 0; d--) {
             int ds = Streaks.state(all, key, Streaks.day(d));
             TextView dt = new TextView(this);
-            dt.setText(ds == 1 ? "\u25CF" : ds == 2 ? "\u25D0" : "\u25CB");
-            dt.setTextSize(20); dt.setGravity(Gravity.CENTER);
-            dt.setTextColor(ds > 0 ? Ui.ACCENT : Color.rgb(190, 200, 196));
-            dots.addView(dt, new LinearLayout.LayoutParams(0, -2, 1f));
+            dt.setText("");
+            dt.setGravity(Gravity.CENTER);
+            dt.setContentDescription(ds == 1 ? "مكتمل" : ds == 2 ? "يوم راحة" : "غير مكتمل");
+            int dotColor = ds == 1 ? Ui.ACCENT : ds == 2 ? Color.rgb(232, 166, 70) : Color.rgb(222, 231, 226);
+            dt.setBackground(Ui.rounded(dotColor, 8, this));
+            LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(0, Ui.dp(this, 9), 1f);
+            dotLp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
+            dots.addView(dt, dotLp);
         }
         card.addView(dots);
         TextView g = new TextView(this);
