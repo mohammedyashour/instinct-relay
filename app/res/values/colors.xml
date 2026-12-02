@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_splash_background">#07302A</color>
-    <color name="ic_launcher_background">#07302A</color>
-    <color name="brand_primary">#0E7A5F</color>
-    <color name="brand_primary_dark">#084E3D</color>
-    <color name="brand_accent">#12B981</color>
-    <color name="brand_background">#F4F8F5</color>
+    <color name="brand_splash_background">#073930</color>
+    <color name="ic_launcher_background">#073930</color>
+    <color name="brand_primary">#107056</color>
+    <color name="brand_primary_dark">#073930</color>
+    <color name="brand_accent">#73B284</color>
+    <color name="brand_background">#F6F8F5</color>
     <color name="brand_surface">#FFFFFF</color>
     <color name="brand_text">#14251F</color>
-    <color name="brand_text_secondary">#5B6F67</color>
-    <color name="brand_outline">#DFE9E3</color>
+    <color name="brand_text_secondary">#697A72</color>
+    <color name="brand_outline">#E5EBE6</color>
 </resources>
+
