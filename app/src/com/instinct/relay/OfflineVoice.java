@@ -9,6 +9,8 @@ import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 
 import com.k2fsa.sherpa.onnx.GeneratedAudio;
+import com.k2fsa.sherpa.onnx.GenerationConfig;
+import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig;
 import com.k2fsa.sherpa.onnx.OfflineTts;
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
 import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig;
@@ -50,8 +52,17 @@ public class OfflineVoice {
             "215910431bbe8236b77242b19d869a4eda6073e9cd424bec45b6d4a59a790d82", 21),
         new M("miro", "ميرو (صوت رجالي)", "نموذج Piper عالي الجودة. رخصة CC BY-NC-ND 4.0، للاستخدام الشخصي غير التجاري فقط. صوته هادئ.",
             "vits-piper-ar_JO-SA_miro_V2-high-int8", "ar_JO-SA_miro_V2-high.onnx", "vits", "vits-piper-ar_JO-SA_miro_V2-high-int8.tar.bz2",
-            "20f4db99d450986716ea9149a4df068158f69c91bde3859ab28d537ddfc57ce6", 22)
+            "20f4db99d450986716ea9149a4df068158f69c91bde3859ab28d537ddfc57ce6", 22),
+        new M("dii", "دي (صوت رجالي، جودة عالية)", "نموذج Piper عالي الجودة بصوت رجالي أردني. صغير وسريع. رخصة بيانات الصوت غير واضحة، للاستخدام الشخصي.",
+            "vits-piper-ar_JO-SA_dii-high-int8", "ar_JO-SA_dii-high.onnx", "vits", "vits-piper-ar_JO-SA_dii-high-int8.tar.bz2",
+            "02f6f990b31323b7f36c8c68c3a5dc7f7c9f3db555c632310693cf7d82b9540e", 22),
+        new M("supertonic3", "سوبرتونيك 3 (10 أصوات، عربي)", "نموذج Supertonic 3 بدقة int8، 31 لغة منها العربية، 10 أصوات تختار منها. رخصة MIT. الأكبر (129 ميغا) وأبطأ على الجوالات الضعيفة. صوته 44 كيلوهرتز.",
+            "sherpa-onnx-supertonic-3-tts-int8-2026-05-11", "vector_estimator.int8.onnx", "supertonic", "sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+            "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427", 129)
     };
+
+    static int supertonicVoice(Context c) { return prefs(c).getInt("off_st_sid", 0); }
+    static void setSupertonicVoice(Context c, int v) { prefs(c).edit().putInt("off_st_sid", ((v % 10) + 10) % 10).apply(); }
 
     static M byId(String id) { for (M m : MODELS) if (m.id.equals(id)) return m; return null; }
 
@@ -181,7 +192,17 @@ public class OfflineVoice {
             release();
             File d = dirOf(ctx, m);
             OfflineTtsModelConfig mc = new OfflineTtsModelConfig();
-            if ("kokoro".equals(m.kind)) {
+            if ("supertonic".equals(m.kind)) {
+                OfflineTtsSupertonicModelConfig st = new OfflineTtsSupertonicModelConfig();
+                st.setDurationPredictor(new File(d, "duration_predictor.int8.onnx").getPath());
+                st.setTextEncoder(new File(d, "text_encoder.int8.onnx").getPath());
+                st.setVectorEstimator(new File(d, "vector_estimator.int8.onnx").getPath());
+                st.setVocoder(new File(d, "vocoder.int8.onnx").getPath());
+                st.setTtsJson(new File(d, "tts.json").getPath());
+                st.setUnicodeIndexer(new File(d, "unicode_indexer.bin").getPath());
+                st.setVoiceStyle(new File(d, "voice.bin").getPath());
+                mc.setSupertonic(st);
+            } else if ("kokoro".equals(m.kind)) {
                 OfflineTtsKokoroModelConfig k = new OfflineTtsKokoroModelConfig();
                 k.setModel(new File(d, m.file).getPath()); k.setVoices(new File(d, "voices.bin").getPath());
                 k.setTokens(new File(d, "tokens.txt").getPath()); k.setDataDir(new File(d, "espeak-ng-data").getPath()); k.setLang("ar");
@@ -236,7 +257,14 @@ public class OfflineVoice {
                         try {
                             for (String s : sents) {
                                 if (Orus.halted) break;
-                                GeneratedAudio a = t.generate(s, 0, 1.0f);
+                                GeneratedAudio a;
+                                if ("supertonic".equals(m.kind)) {
+                                    GenerationConfig gc = new GenerationConfig();
+                                    gc.setSid(supertonicVoice(ctx)); gc.setNumSteps(8); gc.setSpeed(1.0f);
+                                    java.util.HashMap<String, String> ex = new java.util.HashMap<String, String>(); ex.put("lang", "ar");
+                                    gc.setExtra(ex);
+                                    a = t.generateWithConfig(s, gc);
+                                } else a = t.generate(s, 0, 1.0f);
                                 float[] f = clarity(ctx, m, a.getSamples(), rate);
                                 float peak = 0.001f; for (float x : f) { float ax = Math.abs(x); if (ax > peak) peak = ax; }
                                 float gain = Math.max(1f, Math.min(6f, 0.9f / peak));
@@ -290,6 +318,7 @@ public class OfflineVoice {
     static void setClarityLevel(Context c, int v) { prefs(c).edit().putInt("off_clarity", v).apply(); }
     static float[] clarity(Context c, M m, float[] x, int rate) {
         int lv = clarityLevel(c);
+        if ("supertonic".equals(m.kind)) return x; // already full-band, no boost
         if (lv <= 0 || x.length < 64) return x;
         double gainDb = ("kokoro".equals(m.kind) ? 5.0 : 9.0) + (lv >= 2 ? 3.0 : 0.0);
         double A = Math.pow(10, gainDb / 40), w0 = 2 * Math.PI * 2000.0 / rate, cw = Math.cos(w0), sw = Math.sin(w0);

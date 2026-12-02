@@ -22,7 +22,7 @@ public class OnboardingActivity extends Activity {
         {"Instinct Relay هو تطبيقك الشخصي. بيربط جوالك مع مساعدك Instinct، وبيجمع عاداتك ومواقيت الصلاة والتذكيرات وفنك بمكان واحد.",
          "التطبيق إلك لحالك: الإعدادات والعادات والمحادثات المحلية بتضل على جوالك."},
         {"التطبيق بيفحص كل فترة ملف أوامر على رابط Drive خاص، وبينفذ اللي بيوصله: منبه، نطق صوتي، تذكير، أو اتصال.",
-         "المكالمات بتتم عن طريق تطبيق الهاتف الرسمي بالنظام. التطبيق ما بيرسل رسائل SMS."},
+         "بتتصل مباشرة عبر تطبيق الاتصال تبع النظام. التطبيق ما بيرسل رسائل SMS."},
         {"نبض (هاي فينكس) مساعد صوتي: أونلاين عن طريق Gemini بمفتاحك إنت، أو أوفلاين بنماذج بتنزلها بنفسك من الإعدادات.",
          "وضع الأوفلاين ما بيرجع للإنترنت لحاله أبداً. الأوفلاين بيستهلك بطارية ومعالج، ودقة التقاط «هاي فينكس» لسا غير مجرّبة بكل الجوالات."},
         {"كل إذن بيتطلب لسبب، وبتقدر ترفض أي واحد:\n• المايك: بس لما تشغّل نبض.\n• الاتصال وجهات الاتصال: للبحث عن الاسم داخل جوالك، والأسماء ما بتطلع منه.\n• الظهور فوق التطبيقات: للفقاعة العائمة.\n• استثناء البطارية: عشان الخدمة ما تتوقف.\n• الإشعارات وشاشة المنبه.",
@@ -34,7 +34,7 @@ public class OnboardingActivity extends Activity {
     private FrameLayout holder;
     private LinearLayout dots;
     private TextView next, skip;
-    private float downX;
+    private float downX, downY;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -72,10 +72,11 @@ public class OnboardingActivity extends Activity {
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
-        if (e.getAction() == MotionEvent.ACTION_DOWN) downX = e.getX();
+        if (e.getAction() == MotionEvent.ACTION_DOWN) { downX = e.getX(); downY = e.getY(); }
         if (e.getAction() == MotionEvent.ACTION_UP) {
             float dx = e.getX() - downX;
-            if (Math.abs(dx) > Ui.dp(this, 90)) { go(dx < 0 ? -1 : 1); } // RTL: swipe right-to-left goes forward
+            float dy = e.getY() - downY;
+            if (Math.abs(dx) > Ui.dp(this, 90) && Math.abs(dx) > 2 * Math.abs(dy)) { go(dx < 0 ? -1 : 1); } // RTL: swipe right-to-left goes forward
         }
         return super.dispatchTouchEvent(e);
     }

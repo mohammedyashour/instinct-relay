@@ -70,6 +70,11 @@ public class OfflineVoiceUi {
                     OfflineVoice.speakWith(a, m.id, SAMPLE, null, null);
                 } });
                 c.addView(test);
+                if ("supertonic".equals(m.kind)) {
+                    TextView vv = Ui.button(a, "الصوت رقم " + (OfflineVoice.supertonicVoice(a) + 1) + " من 10 (اضغط للتبديل)", false);
+                    vv.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { OfflineVoice.setSupertonicVoice(a, OfflineVoice.supertonicVoice(a) + 1); fill(a, box); } });
+                    c.addView(vv);
+                }
                 TextView pick = Ui.button(a, m.id.equals(sel) ? "هذا هو الصوت المختار" : "اختيار هالصوت", false);
                 pick.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { OfflineVoice.select(a, m.id); fill(a, box); } });
                 c.addView(pick);
