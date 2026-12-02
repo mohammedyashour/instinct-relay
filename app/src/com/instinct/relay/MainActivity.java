@@ -1683,6 +1683,9 @@ public class MainActivity extends Activity {
         pr.addView(Ui.label(this, "الاتصال بالاسم: مباشرة فقط لما يتطابق الاسم تماماً، وغير هيك إشعار تأكيد (الأكثر أماناً). خيار 'دايماً مباشر' بيتصل بأقرب اسم حتى لو مش مضبوط (ممكن يتصل بالشخص الغلط). لو في اسمين متقاربين بيسأل دايماً."));
         addOptions(pr, new String[]{"تأكيد لو مش تام", "دايماً مباشر"}, s.getBoolean("call_weak_direct", false) ? 1 : 0,
                 new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("call_weak_direct", i == 1).apply(); } });
+        pr.addView(Ui.label(this, "اتصال برقم مش محفوظ بجهات الاتصال (أمر من إنستينكت): الافتراضي إشعار تأكيد. 'مباشر' بيتصل بأي رقم يوصل بالأمر."));
+        addOptions(pr, new String[]{"تأكيد", "مباشر"}, s.getBoolean("call_unknown_direct", false) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("call_unknown_direct", i == 1).apply(); } });
         pr.addView(Ui.label(this, "طريقة الحساب"));
         addOptions(pr, new String[]{"مصرية (الافتراضي)", "رابطة العالم", "كراتشي", "أم القرى"}, Prayer.method(this),
                 new OnPick() { @Override public void pick(int i) { s.edit().putInt("prayer_method", i).apply(); } });
@@ -1773,7 +1776,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.45");
+        ver.setText("الإصدار 2.46");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);

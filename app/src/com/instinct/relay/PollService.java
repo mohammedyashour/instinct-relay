@@ -867,12 +867,27 @@ public class PollService extends Service {
     }
 
     // relay command "call": {"type":"call","number":"+9705...","label":"..."}
+    // True when the number belongs to a saved contact (looked up on the phone only). Without the contacts permission nothing is known.
+    static boolean isKnownNumber(Context ctx, String num) {
+        if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+        android.database.Cursor cur = null;
+        try {
+            cur = ctx.getContentResolver().query(Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(num)), new String[]{"_id"}, null, null, null);
+            return cur != null && cur.moveToFirst();
+        } catch (Throwable t) { return false; } finally { try { if (cur != null) cur.close(); } catch (Throwable ignored) {} }
+    }
+
     static void placeCall(Context ctx, String number, String label) {
         String n = number.replaceAll("[\\s\\-()]", "");
         if (!n.matches("^\\+?[0-9]{3,20}$")) { cmdStatus(ctx, "اتصال: رقم غير صالح"); return; }
         SharedPreferences p = settings(ctx);
         long now = System.currentTimeMillis();
         if (now - p.getLong("last_call_ts", 0) < 60000L) { cmdStatus(ctx, "اتصال: تجاهلت أمر ثاني خلال دقيقة"); return; }
+        if (!p.getBoolean("call_unknown_direct", false) && !isKnownNumber(ctx, n)) {
+            cmdStatus(ctx, "اتصال: رقم مش بجهات الاتصال، أكّد من الإشعار");
+            actionNote(ctx, "اتصال برقم جديد؟ " + (label.length() > 0 ? label : n), "الرقم " + n + " مش محفوظ عندك. اضغط للاتصال (ما رح أتصل قبل ما تأكد)", new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n))));
+            return;
+        }
         Store.log(ctx, "call", n + " " + label);
         launchCall(ctx, n, label);
         p.edit().putLong("last_call_ts", now).apply();
