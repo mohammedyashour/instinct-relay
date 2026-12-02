@@ -21,6 +21,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.android.material.navigation.NavigationBarView;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -32,8 +35,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     static final String WA = "https://wa.me/YOUR_ASSISTANT_WHATSAPP_NUMBER";
     private FrameLayout content;
-    private LinearLayout tabBar;
-    private final TextView[] tabs = new TextView[6];
+    private BottomNavigationView tabBar;
     private final String[] tabNames = {"home", "chat", "mem", "habits", "rem", "settings"};
     private final String[] tabLabels = {"الرئيسية", "المحادثة", "الذاكرة", "العادات", "التذكيرات", "الإعدادات"};
     private String screen = "home";
@@ -53,32 +55,27 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Ui.BG);
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
-        tabBar = new LinearLayout(this);
-        tabBar.setOrientation(LinearLayout.HORIZONTAL);
-        tabBar.setBackgroundColor(Color.WHITE);
-        tabBar.setElevation(Ui.dp(this, 8));
-        int tp = Ui.dp(this, 6);
-        tabBar.setPadding(tp, tp, tp, tp);
+        tabBar = new BottomNavigationView(this);
+        tabBar.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        tabBar.setElevation(Ui.dp(this, 10));
+        tabBar.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_LABELED);
+        tabBar.setItemHorizontalTranslationEnabled(false);
+        tabBar.setItemIconSize(Ui.dp(this, 22));
+        tabBar.setItemActiveIndicatorEnabled(true);
+        tabBar.setItemActiveIndicatorColor(android.content.res.ColorStateList.valueOf(Color.rgb(222, 243, 233)));
+        int[] navIcons = {R.drawable.ic_nav_home, R.drawable.ic_nav_chat, R.drawable.ic_nav_memory,
+                R.drawable.ic_nav_habits, R.drawable.ic_nav_reminders, R.drawable.ic_nav_settings};
         for (int i = 0; i < 6; i++) {
-            final String name = tabNames[i];
-            TextView t = new TextView(this);
-            String[] glyphs = {"⌂", "◌", "▤", "✦", "◷", "⚙"};
-            t.setText(glyphs[i] + "\n" + tabLabels[i]);
-            t.setTextSize(9.5f);
-            t.setLineSpacing(Ui.dp(this, 2), 1f);
-            t.setGravity(Gravity.CENTER);
-            t.setMinHeight(Ui.dp(this, 54));
-            t.setIncludeFontPadding(false);
-            t.setFocusable(true);
-            t.setClickable(true);
-            t.setContentDescription(tabLabels[i]);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            lp.setMargins(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
-            t.setLayoutParams(lp);
-            t.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show(name); } });
-            tabs[i] = t;
-            tabBar.addView(t);
+            tabBar.getMenu().add(0, i + 1, i, tabLabels[i]).setIcon(navIcons[i]);
         }
+        tabBar.setOnItemSelectedListener(new NavigationBarView.OnItemSelectedListener() {
+            @Override public boolean onNavigationItemSelected(android.view.MenuItem item) {
+                int index = item.getItemId() - 1;
+                if (index < 0 || index >= tabNames.length) return false;
+                show(tabNames[index]);
+                return true;
+            }
+        });
         root.addView(tabBar, new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
         Ui.rtl(root);
@@ -106,13 +103,12 @@ public class MainActivity extends Activity {
     private void show(String name) {
         screen = name;
         content.removeAllViews();
-        for (int i = 0; i < 6; i++) {
-            boolean sel = tabNames[i].equals(name) || ("log".equals(name) && i == 0);
-            tabs[i].setTextColor(sel ? Ui.PRIMARY_DARK : Ui.TEXT_DIM);
-            tabs[i].setTypeface(sel ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
-            tabs[i].setBackground(sel ? Ui.rounded(Color.rgb(225, 244, 236), 14, this) : Ui.rounded(Color.TRANSPARENT, 14, this));
-            tabs[i].setAlpha(sel ? 1f : 0.88f);
+        int selectedTab = 0;
+        for (int i = 0; i < tabNames.length; i++) {
+            if (tabNames[i].equals(name)) { selectedTab = i; break; }
         }
+        android.view.MenuItem selectedItem = tabBar.getMenu().findItem(selectedTab + 1);
+        if (selectedItem != null) selectedItem.setChecked(true);
         screenRefresh = null;
         if (needsLock(name)) { buildLock(name); return; }
         if ("home".equals(name)) buildHome();
