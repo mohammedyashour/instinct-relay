@@ -113,7 +113,7 @@ public class AskActivity extends Activity {
         TextView note = new TextView(this);
         note.setTextSize(11.5f);
         note.setTextColor(Ui.TEXT_DIM);
-        note.setText("مع الشاشة: بتطلع نافذة النظام لتوافق على لقطة وحدة، وبعدها بيفتح واتساب بالصورة والسؤال وإنت بتضغط إرسال.");
+        note.setText("بدون الشاشة: الرد بيظهر هون وبمحادثة التطبيق. مع الشاشة: بتطلع نافذة النظام لتوافق على لقطة وحدة، وبعدها بيفتح واتساب بالصورة والسؤال وإنت بتضغط إرسال (الصورة لسا ما بتمر عبر المحادثة داخل التطبيق).");
         note.setPadding(0, Ui.dp(this, 8), 0, 0);
         card.addView(note);
         Ui.rtl(root);
@@ -148,6 +148,7 @@ public class AskActivity extends Activity {
         String q = input.getText().toString().trim();
         if (!withScreen) {
             if (q.isEmpty()) { Toast.makeText(this, "اكتب سؤالك أول", Toast.LENGTH_SHORT).show(); return; }
+            if (Uplink.configured(this)) { askInApp(q); return; }
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(MainActivity.WA + "?text=" + Uri.encode(q)))); } catch (Exception ignored) {}
             finish();
             return;
@@ -160,6 +161,38 @@ public class AskActivity extends Activity {
             if (a != null) { startActivityForResult(a, REQ_AUTH); return; }
         }
         startCapture();
+    }
+
+    // text-only question: goes through the relay, the reply is shown right here (and in the app chat, spoken if voice is on)
+    private final android.os.Handler hd = new android.os.Handler();
+    private long sentAt;
+    private TextView replyView;
+    private void askInApp(final String q) {
+        sentAt = System.currentTimeMillis();
+        Store.chat(this, false, q);
+        InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (im != null) im.hideSoftInputFromWindow(input.getWindowToken(), 0);
+        input.setEnabled(false);
+        replyView = new TextView(this);
+        replyView.setTextSize(16);
+        replyView.setTextColor(Ui.TEXT);
+        replyView.setLineSpacing(Ui.dp(this, 3), 1f);
+        replyView.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        replyView.setBackground(Ui.rounded(0xFFE6F5EE, 18, this));
+        replyView.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        replyView.setText("فنك عم يفكر... (ممكن ياخد من نص دقيقة لدقيقتين)");
+        card.addView(replyView, 2);
+        Uplink.send(this, q, "overlay", new Uplink.Done() { @Override public void result(final boolean ok) {
+            if (!ok) hd.post(new Runnable() { @Override public void run() { replyView.setText("⚠ ما انبعتت الرسالة، تأكد من الإنترنت."); } });
+        } });
+        hd.postDelayed(new Runnable() { int n = 0; @Override public void run() {
+            org.json.JSONArray a = Store.get(AskActivity.this, "chat");
+            for (int i = a.length() - 1; i >= 0; i--) {
+                org.json.JSONObject o = a.optJSONObject(i);
+                if (o != null && o.optBoolean("in") && o.optLong("t") > sentAt && !o.optString("text").startsWith("⚠")) { replyView.setText(o.optString("text")); return; }
+            }
+            if (++n < 90) hd.postDelayed(this, 2000L); else replyView.setText("لسا ما إجا رد. بيظهر بمحادثة التطبيق لما يوصل.");
+        } }, 2000L);
     }
 
     private void startCapture() {
@@ -221,6 +254,7 @@ public class AskActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        hd.removeCallbacksAndMessages(null);
         if (receiverOn) { try { unregisterReceiver(shotReceiver); } catch (Exception ignored) {} }
         super.onDestroy();
     }

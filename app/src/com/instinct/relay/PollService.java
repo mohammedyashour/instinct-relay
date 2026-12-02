@@ -52,7 +52,9 @@ public class PollService extends Service {
     private final Runnable pollLoop = new Runnable() {
         @Override public void run() {
             doPoll();
-            if (worker != null) worker.postDelayed(this, settings(PollService.this).getLong("poll_ms", 30000L));
+            SharedPreferences ss = settings(PollService.this);
+            long gap = System.currentTimeMillis() < ss.getLong("fast_until", 0) ? 5000L : ss.getLong("poll_ms", 30000L);
+            if (worker != null) worker.postDelayed(this, gap);
         }
     };
 
@@ -331,6 +333,9 @@ public class PollService extends Service {
             noAutoSpeak = cmd.optBoolean("speak");
             try { notifyMsg(ctx, 13, "إنستينكت", t, urg); } finally { noAutoSpeak = false; }
             if (cmd.optBoolean("speak") && !muted(ctx) && (urg || !focusActive(ctx))) executeSay(ctx, t);
+        } else if ("config".equals(type)) {
+            Uplink.saveConfig(ctx, cmd.optString("form_url"), cmd.optString("entry"));
+            Store.log(ctx, type, "chat channel configured");
         } else if ("remind".equals(type)) {
             String t = cmd.optString("text", "");
             if (t.length() > 300) t = t.substring(0, 300);

@@ -396,7 +396,19 @@ public class MainActivity extends Activity {
         send.setBackground(Ui.rounded(Ui.PRIMARY, 23, this));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
         sp.setMargins(Ui.dp(this, 8), 0, 0, 0);
-        bar.addView(send, sp);
+        TextView mic = new TextView(this);
+        mic.setText("🎤");
+        mic.setTextSize(20);
+        mic.setGravity(Gravity.CENTER);
+        mic.setMinHeight(Ui.dp(this, 46));
+        mic.setMinWidth(Ui.dp(this, 46));
+        mic.setBackground(Ui.rounded(Color.rgb(237, 246, 241), 23, this));
+        mic.setContentDescription("إملاء صوتي");
+        mic.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { voiceToChat(); } });
+        bar.addView(mic, sp);
+        LinearLayout.LayoutParams sp2 = new LinearLayout.LayoutParams(-2, -2);
+        sp2.setMargins(Ui.dp(this, 8), 0, 0, 0);
+        bar.addView(send, sp2);
         send.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { sendChat(); } });
         LinearLayout.LayoutParams composerLp = new LinearLayout.LayoutParams(-1, -2);
         composerLp.setMargins(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 10));
@@ -406,14 +418,36 @@ public class MainActivity extends Activity {
     }
 
     private void sendChat() {
-        String t = input.getText().toString().trim();
+        final String t = input.getText().toString().trim();
         if (t.length() == 0) return;
         Store.chat(this, false, t);
         input.setText("");
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WA + "?text=" + Uri.encode(t))));
-        } catch (Exception ignored) {}
+        if (Uplink.configured(this)) {
+            Uplink.send(this, t, "app", new Uplink.Done() { @Override public void result(final boolean ok) {
+                if (!ok) h.post(new Runnable() { @Override public void run() {
+                    Store.chat(MainActivity.this, true, "⚠ الرسالة ما وصلت، تأكد من الإنترنت وجرب تاني.");
+                } });
+            } });
+        } else {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WA + "?text=" + Uri.encode(t))));
+            } catch (Exception ignored) {}
+        }
         refreshChat();
+    }
+
+    private void voiceToChat() {
+        try {
+            Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar");
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "احكي رسالتك");
+            authBusy = true;
+            startActivityForResult(i, 90);
+        } catch (Exception e) {
+            authBusy = false;
+            android.widget.Toast.makeText(this, "الجهاز ما عنده إملاء صوتي. استعمل مايك لوحة المفاتيح.", android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     private void refreshChat() {
@@ -748,6 +782,13 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
         if ((req == 78 || req == 79) && res == RESULT_OK && data != null && data.getData() != null) {
             if (req == 78) doExport(data.getData()); else doImport(data.getData());
+        }
+        if (req == 90) {
+            authBusy = false;
+            if (res == RESULT_OK && data != null) {
+                java.util.ArrayList<String> r = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+                if (r != null && !r.isEmpty() && input != null) { input.setText(r.get(0)); input.setSelection(input.getText().length()); }
+            }
         }
         if (req == 77) { if (res == RESULT_OK) authDone(pendingTarget); else authBusy = false; }
     }
@@ -1209,7 +1250,7 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.1");
+        ver.setText("الإصدار 2.2");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
