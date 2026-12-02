@@ -1,48 +1,34 @@
-# UI redesign — feature/ui-redesign
+# Instinct Relay — Material UI redesign
 
-This branch applies a native Android Views redesign to Instinct Relay while preserving the existing Java-only architecture and local-first behavior.
+## Visual direction
 
-## Implemented
+A polished, light Material 3 interface with a calm botanical-green palette, warm white surfaces, soft tonal containers, clear Arabic RTL hierarchy and consistent rounded geometry. The Fanak identity remains the app's visual anchor.
 
-- Reworked the six-item bottom navigation with compact icon-like glyphs, two-line labels, selected-state contrast, keyboard focus and accessibility descriptions.
-- Refined page spacing, scrolling behavior, card surfaces, borders, corner radii, typography hierarchy, button sizing and option chips in the shared `Ui` helpers.
-- Updated the home screen greeting and quick-action labels without changing their underlying command handlers.
-- Improved Arabic RTL handling in the chat composer and message text; gave the composer a distinct surface.
-- Added a first-run welcome guide. The guide is shown once and its completion flag is stored locally in the existing settings preferences.
-- Added a settings search field that filters the existing settings groups by their headings.
-- Added a memory search field and a no-results state. Memory contents remain local and edit/delete actions still use the existing WhatsApp hand-off.
-- Added a reminder creation shortcut that opens the existing WhatsApp hand-off flow.
-- Improved shared empty-state presentation.
-- Added tappable outfit previews for all six Fanak levels, preserving the existing point thresholds and unlock rules.
-- Added a subtle native View scale animation when Fanak is tapped and accessibility descriptions for the mascot.
-- Reduced the foreground screen refresh cadence from two seconds to five seconds. Existing screen-specific refresh callbacks and data sources remain unchanged.
+## Shared components
 
-## Deliberately unchanged
+- Added Material Components for Android 1.12.0, AppCompat 1.7.0 and AndroidX Core 1.13.1.
+- Migrated the app theme to Material 3 light.
+- Rebuilt shared cards with MaterialShapeDrawable surfaces, tonal borders and elevation overlays.
+- Rebuilt primary actions as MaterialButton components with consistent sizing, typography, ripple and corner radius.
+- Reworked option selectors with Material shape surfaces and selected-state contrast.
+- Added MaterialToolbar page headers and a Material TextInputLayout chat composer.
+- Replaced the previous glyph strip with six compact Material icon navigation destinations. The six destinations are retained without imposing BottomNavigationView's five-item limit.
 
-- No server, login, cloud storage, AndroidX, Compose, or third-party UI library was added.
-- Polling, alarm, text-to-speech, reminders, prayer calculations, local storage, privacy lock, encrypted backup, points and streak logic were not intentionally changed.
-- The WhatsApp hand-off behavior remains the same.
+## Screens covered by shared design system
 
-## Manual QA checklist
+The shared components are used across Home, Chat, Memory, Habits, Reminders, Command Log, Privacy Lock and Settings. Existing screen-specific controls and data flows remain in place.
 
-The repository currently contains Java source and a manifest but no Gradle wrapper or Gradle project files. A full APK build and device/emulator verification cannot be run from this repository snapshot alone.
+## Build configuration
 
-Before release, build using the project's existing manual Android SDK procedure and verify:
+- Added Gradle project configuration and Android application module.
+- Source paths remain compatible with the existing repository layout (`app/src`, `app/res`, `app/AndroidManifest.xml`).
+- Material dependencies are declared in `app/build.gradle`.
+- Min SDK 26 and target SDK 34 are retained.
 
-1. API 26 device and a current Android release.
-2. Narrow 320dp–360dp screens and large system font scaling.
-3. RTL ordering, Arabic shaping and mixed Arabic/English text.
-4. Six bottom tabs remain readable and individually tappable.
-5. Settings search shows/hides the correct settings groups.
-6. Memory search handles Arabic and English queries, empty results and cleared queries.
-7. The first-run guide appears once and does not reappear after acceptance.
-8. Outfit previews reflect the current points level and do not alter points.
-9. Fanak tap animation and TalkBack content descriptions.
-10. Existing WhatsApp hand-off, alarms, reminders, service controls, privacy lock and encrypted backup.
+## Behavior intentionally preserved
 
-## Known limitations
+Polling, alarm playback, text-to-speech, WhatsApp hand-off, prayer calculations, reminders, local storage, privacy lock, encrypted backup, points, streaks and mascot progression were not intentionally changed.
 
-- The navigation uses Unicode glyphs rather than a bundled icon font to keep the app dependency-free.
-- The system default Android Arabic font remains in use; no font asset or third-party typography library was introduced.
-- Dark theme and real-device visual tuning remain future work.
-- Settings search currently filters by each section heading, not every individual option label.
+## Verification
+
+A full Android build and real-device visual QA have not been run in this environment. Before release, verify Gradle dependency resolution, API 26 and current Android devices, all six destinations, Arabic RTL layout, keyboard/composer behavior, dynamic screen refresh, alarms, reminders, relay service, privacy lock and encrypted backup.
