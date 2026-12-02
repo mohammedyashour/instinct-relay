@@ -23,8 +23,8 @@ public class OfflineChatActivity extends Activity {
     private boolean busy;
     private FrameLayout frame;
     private View chatV, modelsV, modeV;
-    private final TextView[] tabs = new TextView[4];
-    private View histV; private LinearLayout histList;
+    private final TextView[] tabs = new TextView[3];
+    private LinearLayout sugg; private View histV; private LinearLayout histList;
     private ChatStore.Conv cur = null;
 
     private static GradientDrawable bg(int color, int radiusDp, Activity a) {
@@ -37,27 +37,40 @@ public class OfflineChatActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
-        // header
+        // header: gradient card with rounded bottom, title row, subtitle and state chips
         LinearLayout head = new LinearLayout(this); head.setOrientation(LinearLayout.VERTICAL);
-        head.setBackgroundColor(Ui.PRIMARY_DARK);
-        head.setPadding(Ui.dp(this, 18), Ui.dp(this, 40), Ui.dp(this, 18), Ui.dp(this, 16));
-        TextView t = new TextView(this); t.setText("فينكس بدون إنترنت"); t.setTextSize(22); t.setTextColor(Color.WHITE); t.setTypeface(null, android.graphics.Typeface.BOLD);
-        head.addView(t);
-        sub = new TextView(this); sub.setTextSize(13); sub.setTextColor(Color.rgb(200, 226, 210)); sub.setPadding(0, Ui.dp(this, 4), 0, 0);
+        float rr = Ui.dp(this, 28);
+        GradientDrawable hg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Ui.PRIMARY_DARK, Ui.PRIMARY});
+        hg.setCornerRadii(new float[]{0, 0, 0, 0, rr, rr, rr, rr});
+        head.setBackground(hg);
+        head.setPadding(Ui.dp(this, 16), Ui.dp(this, 36), Ui.dp(this, 16), Ui.dp(this, 16));
+        LinearLayout top = new LinearLayout(this); top.setOrientation(LinearLayout.HORIZONTAL); top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        TextView hb = roundBtn("السجل", 13);
+        hb.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { select(1); } });
+        top.addView(hb, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 48)));
+        TextView t = new TextView(this); t.setText("المحادثة"); t.setTextSize(22); t.setTextColor(Color.WHITE); t.setTypeface(null, android.graphics.Typeface.BOLD);
+        t.setGravity(Gravity.CENTER);
+        top.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView nb = roundBtn("+", 24);
+        nb.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { newChat(); select(0); } });
+        top.addView(nb, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+        head.addView(top);
+        sub = new TextView(this); sub.setTextSize(12.5f); sub.setTextColor(Color.rgb(200, 226, 210)); sub.setPadding(0, Ui.dp(this, 2), 0, 0); sub.setGravity(Gravity.CENTER);
         head.addView(sub);
-        // tabs (pill style)
-        LinearLayout bar = new LinearLayout(this); bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setBackground(bg(Color.argb(40, 255, 255, 255), 24, this));
-        bar.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
-        String[] names = {"المحادثة", "السجل", "النماذج", "الوضع"};
-        for (int i = 0; i < 4; i++) {
-            final int idx = i;
-            TextView tv = new TextView(this); tv.setText(names[i]); tv.setTextSize(14); tv.setGravity(Gravity.CENTER);
-            tv.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        LinearLayout bar = new LinearLayout(this); bar.setOrientation(LinearLayout.HORIZONTAL); bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        for (int i = 0; i < 3; i++) {
+            final int idx = i == 0 ? 0 : i == 1 ? 2 : 3;
+            TextView tv = new TextView(this); tv.setTextSize(13); tv.setGravity(Gravity.CENTER); tv.setSingleLine(true);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tv.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
             tv.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { select(idx); } });
-            tabs[i] = tv; bar.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
+            tabs[i] = tv;
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(i == 1 ? 0 : -2, Ui.dp(this, 36), i == 1 ? 1f : 0f);
+            cp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
+            bar.addView(tv, cp);
         }
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2); blp.setMargins(0, Ui.dp(this, 14), 0, 0);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2); blp.setMargins(0, Ui.dp(this, 12), 0, 0);
         head.addView(bar, blp);
         root.addView(head);
         frame = new FrameLayout(this);
@@ -73,46 +86,82 @@ public class OfflineChatActivity extends Activity {
         select(getIntent().getIntExtra("tab", 0));
     }
 
+    private TextView roundBtn(String label, float sp) {
+        TextView v = new TextView(this); v.setText(label); v.setTextSize(sp); v.setTextColor(Color.WHITE); v.setGravity(Gravity.CENTER);
+        v.setTypeface(null, android.graphics.Typeface.BOLD);
+        v.setBackground(bg(Color.argb(40, 255, 255, 255), 24, this));
+        v.setClickable(true);
+        return v;
+    }
+
     private void select(int i) {
         frame.removeAllViews();
         if (i == 1) fillHist();
         frame.addView(i == 0 ? chatV : i == 1 ? histV : i == 2 ? modelsV : modeV, new FrameLayout.LayoutParams(-1, -1));
-        for (int k = 0; k < 4; k++) {
-            tabs[k].setBackground(k == i ? bg(Color.WHITE, 20, this) : null);
-            tabs[k].setTextColor(k == i ? Ui.PRIMARY_DARK : Color.WHITE);
-            tabs[k].setTypeface(null, k == i ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        int active = (i == 0 || i == 1) ? 0 : i == 2 ? 1 : 2;
+        String[] names = {"أوفلاين", "", "أونلاين"};
+        OfflineAi.M mm = OfflineAi.byId(OfflineAi.chosenLlm(this));
+        names[1] = (OfflineAi.llmReady(this) ? mm.label : "اختر نموذج");
+        for (int k = 0; k < 3; k++) {
+            tabs[k].setText((k == 0 ? "● " : "") + names[k]);
+            tabs[k].setBackground(k == active ? bg(Color.WHITE, 18, this) : bg(Color.argb(33, 255, 255, 255), 18, this));
+            tabs[k].setTextColor(k == active ? Color.rgb(10, 90, 68) : Color.WHITE);
+            tabs[k].setTypeface(null, k == active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         }
         updateSub();
     }
 
     private void updateSub() {
-        String m = OfflineAi.byId(OfflineAi.chosenLlm(this)).label;
-        sub.setText((OfflineAi.llmReady(this) ? "النموذج: " : "ما في نموذج منزّل: ") + m + "  •  كله على جوالك");
+        sub.setText(OfflineAi.llmReady(this) ? "وضع أوفلاين  •  كله على جوالك" : "ما في نموذج منزّل: نزّله من شريحة النموذج");
     }
 
     private View buildChat() {
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+        TextView pill = new TextView(this);
+        pill.setText("🛡  أوفلاين: ما في شي بيطلع من الجوال");
+        pill.setTextSize(12.5f); pill.setTextColor(Color.rgb(20, 84, 59)); pill.setGravity(Gravity.CENTER);
+        pill.setBackground(bg(Color.rgb(225, 242, 233), 18, this));
+        pill.setPadding(Ui.dp(this, 14), Ui.dp(this, 7), Ui.dp(this, 14), Ui.dp(this, 7));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-2, -2); plp.gravity = Gravity.CENTER_HORIZONTAL; plp.setMargins(0, Ui.dp(this, 12), 0, Ui.dp(this, 2));
+        box.addView(pill, plp);
         scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
         list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
         scroll.addView(list);
         box.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        sugg = new LinearLayout(this); sugg.setOrientation(LinearLayout.HORIZONTAL); sugg.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        sugg.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 6));
+        for (final String q : new String[]{"اشرحلي بسرعة", "لخّص لي فكرة", "اقترح علي شي"}) {
+            TextView c = new TextView(this); c.setText(q); c.setTextSize(13); c.setTextColor(Ui.PRIMARY_DARK); c.setGravity(Gravity.CENTER);
+            GradientDrawable cg = bg(Color.WHITE, 20, this); cg.setStroke(Ui.dp(this, 1), Color.rgb(197, 214, 203)); c.setBackground(cg);
+            c.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+            c.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { input.setText(q); go(); } });
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, Ui.dp(this, 40)); cp.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+            sugg.addView(c, cp);
+        }
+        box.addView(sugg);
         LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         row.setBackgroundColor(Color.WHITE);
         row.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 10));
         input = new EditText(this);
-        input.setHint("اكتب سؤالك"); input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        input.setMaxLines(4); input.setBackground(bg(Ui.SOFT, 22, this));
-        input.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+        input.setHint("اكتب رسالتك..."); input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setMaxLines(4); input.setTextSize(15); input.setBackground(bg(Color.rgb(238, 243, 239), 26, this));
+        input.setMinHeight(Ui.dp(this, 52));
+        input.setPadding(Ui.dp(this, 18), Ui.dp(this, 10), Ui.dp(this, 18), Ui.dp(this, 10));
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence x, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence x, int a, int b, int c) { if (sugg != null && x.length() > 0) sugg.setVisibility(View.GONE); }
+            @Override public void afterTextChanged(android.text.Editable x) {}
+        });
         row.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
-        send = new TextView(this); send.setText("إرسال"); send.setTextColor(Color.WHITE); send.setTextSize(15); send.setGravity(Gravity.CENTER);
-        send.setBackground(bg(Ui.PRIMARY, 22, this));
-        send.setPadding(Ui.dp(this, 20), Ui.dp(this, 11), Ui.dp(this, 20), Ui.dp(this, 11));
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2); slp.setMargins(Ui.dp(this, 8), 0, 0, 0);
+        send = new TextView(this); send.setText("➤"); send.setTextColor(Color.WHITE); send.setTextSize(20); send.setGravity(Gravity.CENTER);
+        GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Ui.PRIMARY_DARK, Ui.PRIMARY}); sg.setCornerRadius(Ui.dp(this, 26));
+        send.setBackground(sg);
+        send.setContentDescription("إرسال");
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)); slp.setMargins(Ui.dp(this, 8), 0, 0, 0);
         row.addView(send, slp);
-        TextView clr = new TextView(this); clr.setText("جديدة"); clr.setTextColor(Ui.TEXT_DIM); clr.setTextSize(13); clr.setPadding(Ui.dp(this, 10), 0, 0, 0);
-        clr.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { newChat(); } });
-        row.addView(clr);
         box.addView(row);
         Ui.rtl(box);
         send.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { go(); } });
@@ -124,31 +173,43 @@ public class OfflineChatActivity extends Activity {
         bubble(OfflineAi.llmReady(this) ? "أهلاً، أنا فينكس بدون إنترنت. اسألني أي شي بسيط. جوابي نص فقط وممكن أغلط." : "ما في نموذج محادثة منزّل. افتح تبويب «النماذج» ونزّل واحد.", false);
     }
 
-    private void bubble(String t, boolean me) {
+    private void bubble(String t, boolean me) { bubble(t, me, null); }
+
+    private void bubble(String t, boolean me, String meta) {
         TextView v = new TextView(this);
-        v.setText(t); v.setTextSize(16); v.setTextColor(me ? Color.WHITE : Ui.TEXT); v.setLineSpacing(0, 1.15f);
-        GradientDrawable gd = new GradientDrawable(); gd.setColor(me ? Ui.PRIMARY : Color.WHITE); gd.setCornerRadius(Ui.dp(this, 20)); if (!me) gd.setStroke(1, Ui.BORDER);
+        v.setText(t); v.setTextSize(14.5f); v.setTextColor(me ? Color.WHITE : Ui.TEXT); v.setLineSpacing(0, 1.2f);
+        GradientDrawable gd = new GradientDrawable(); gd.setColor(me ? Ui.PRIMARY : Color.WHITE);
+        float r = Ui.dp(this, 20), q = Ui.dp(this, 6);
+        // RTL layout: corner order is TL, TR, BR, BL in screen terms; the sender's bottom corner on its own side is the small one
+        gd.setCornerRadii(me ? new float[]{r, r, q, q, r, r, r, r} : new float[]{r, r, r, r, r, r, q, q});
+        if (!me) gd.setStroke(1, Ui.BORDER);
         v.setBackground(gd);
         v.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
-        v.setTextIsSelectable(true); v.setMaxWidth(Ui.dp(this, 300));
+        v.setTextIsSelectable(true); v.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.84f));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMargins(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
+        lp.setMargins(0, Ui.dp(this, 5), 0, Ui.dp(this, 2));
         lp.gravity = me ? Gravity.START : Gravity.END;
         list.addView(v, lp);
+        if (meta != null) {
+            TextView m = new TextView(this); m.setText(meta); m.setTextSize(11.5f); m.setTextColor(Ui.TEXT_DIM);
+            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2); mp.gravity = Gravity.END; mp.setMargins(Ui.dp(this, 6), 0, Ui.dp(this, 6), Ui.dp(this, 6));
+            list.addView(m, mp);
+        }
         scroll.post(new Runnable() { @Override public void run() { scroll.fullScroll(View.FOCUS_DOWN); } });
     }
 
     private void go() {
         final String q = input.getText().toString().trim();
         if (q.length() == 0 || busy) return;
-        busy = true; input.setText(""); bubble(q, true);
-        final TextView wait = new TextView(this); wait.setText("عم يفكر..."); wait.setTextColor(Ui.TEXT_DIM); wait.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0); list.addView(wait);
+        busy = true; input.setText(""); bubble(q, true); final long t0 = System.currentTimeMillis(); send.setAlpha(0.5f);
+        final TextView wait = new TextView(this); wait.setText("عم يفكر... (على الجوال)"); wait.setTextColor(Ui.TEXT_DIM); wait.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0); list.addView(wait);
         new Thread(new Runnable() { @Override public void run() {
             String a;
             try { a = OfflineAi.chat(OfflineChatActivity.this, new ArrayList<String[]>(hist), q); hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", a}); while (hist.size() > 10) hist.remove(0); store(q, a); }
             catch (Throwable t) { a = "ما اشتغل: " + String.valueOf(t.getMessage()); }
             final String ans = a;
-            runOnUiThread(new Runnable() { @Override public void run() { list.removeView(wait); bubble(ans, false); busy = false; } });
+            final String meta = "على الجوال · " + String.format(java.util.Locale.US, "%.1f", (System.currentTimeMillis() - t0) / 1000.0) + " ث";
+            runOnUiThread(new Runnable() { @Override public void run() { list.removeView(wait); bubble(ans, false, meta); busy = false; send.setAlpha(1f); } });
         } }).start();
     }
 
@@ -180,29 +241,73 @@ public class OfflineChatActivity extends Activity {
 
     private void fillHist() {
         histList.removeAllViews();
-        LinearLayout note = Ui.card(this);
-        note.addView(Ui.label(this, "المحادثات بتنحفظ على جوالك بس، بمساحة التطبيق الخاصة. ما بتنرفع ولا بتتزامن ولا بتنبعت لأي مكان، والنسخ الاحتياطي لأندرويد مطفي للتطبيق. بتنمسح لما تمسحها أو تحذف التطبيق."));
-        histList.addView(note);
-        TextView nw = Ui.button(this, "محادثة جديدة", true);
-        nw.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { newChat(); select(0); } });
-        histList.addView(nw);
         java.util.ArrayList<ChatStore.Conv> all = ChatStore.list(this);
-        if (all.isEmpty()) histList.addView(Ui.label(this, "ما في محادثات محفوظة بعد."));
+        TextView ttl = Ui.title(this, "المحادثات المحفوظة", 20, Ui.TEXT);
+        histList.addView(ttl);
+        TextView st = Ui.label(this, all.size() + " محادثات · محفوظة على جوالك فقط (ما بتنرفع ولا بتتزامن)");
+        st.setTextSize(12.5f);
+        histList.addView(st);
+        TextView nw = new TextView(this); nw.setText("+  محادثة جديدة"); nw.setTextSize(15); nw.setTextColor(Ui.PRIMARY_DARK); nw.setGravity(Gravity.CENTER);
+        GradientDrawable dg = bg(Color.TRANSPARENT, 18, this); dg.setStroke(Ui.dp(this, 1), Ui.PRIMARY, Ui.dp(this, 6), Ui.dp(this, 4)); nw.setBackground(dg);
+        nw.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { newChat(); select(0); } });
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 56)); nlp.setMargins(0, Ui.dp(this, 12), 0, Ui.dp(this, 8));
+        histList.addView(nw, nlp);
+        if (all.isEmpty()) {
+            Mascot fox = new Mascot(this); fox.set(3, 1); fox.setClickable(false);
+            LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(Ui.dp(this, 110), Ui.dp(this, 110)); fp.gravity = Gravity.CENTER_HORIZONTAL; fp.topMargin = Ui.dp(this, 24);
+            histList.addView(fox, fp);
+            TextView em = Ui.label(this, "ما في محادثات محفوظة لسا"); em.setGravity(Gravity.CENTER);
+            histList.addView(em);
+        }
+        long now = System.currentTimeMillis(); String lastDay = null;
+        java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH);
+        LinearLayout card = null;
         for (final ChatStore.Conv v : all) {
-            LinearLayout c = Ui.card(this);
-            c.addView(Ui.title(this, v.title.length() == 0 ? "محادثة" : v.title, 16, Ui.PRIMARY_DARK));
-            c.addView(Ui.label(this, new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ENGLISH).format(new java.util.Date(v.ts)) + "  •  " + (v.msgs.size() / 2) + " رسائل"));
-            TextView op = Ui.button(this, "فتح", true);
-            op.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { open(v); } });
-            c.addView(op);
-            TextView del = Ui.button(this, "حذف", false);
-            del.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { ChatStore.delete(OfflineChatActivity.this, v.id); if (cur != null && cur.id.equals(v.id)) cur = null; fillHist(); } });
-            c.addView(del);
-            histList.addView(c);
+            String day = df.format(new java.util.Date(v.ts));
+            String label = day.equals(df.format(new java.util.Date(now))) ? "اليوم" : day.equals(df.format(new java.util.Date(now - 86400000L))) ? "أمس" : day;
+            if (!day.equals(lastDay)) {
+                lastDay = day;
+                TextView g = Ui.title(this, label, 13, Ui.PRIMARY); g.setPadding(Ui.dp(this, 6), Ui.dp(this, 14), 0, Ui.dp(this, 8)); histList.addView(g);
+                card = Ui.card(this); card.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4)); histList.addView(card);
+            }
+            LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            row.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10)); row.setMinimumHeight(Ui.dp(this, 72));
+            FrameLayout tile = new FrameLayout(this); tile.setBackground(bg(Color.rgb(225, 242, 233), 14, this));
+            tile.addView(Ui.iconView(this, R.drawable.ic_nav_chat, Ui.PRIMARY, 22), new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
+            row.addView(tile, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+            LinearLayout tx = new LinearLayout(this); tx.setOrientation(LinearLayout.VERTICAL); tx.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            TextView t1 = Ui.title(this, v.title.length() == 0 ? "محادثة" : v.title, 15, Ui.TEXT); t1.setSingleLine(true); t1.setEllipsize(android.text.TextUtils.TruncateAt.END); t1.setGravity(Gravity.RIGHT);
+            String prev = v.msgs.isEmpty() ? "" : v.msgs.get(v.msgs.size() - 1)[1].replace('\n', ' ');
+            TextView t2 = new TextView(this); t2.setText(prev); t2.setTextSize(12); t2.setTextColor(Ui.TEXT_DIM); t2.setSingleLine(true); t2.setEllipsize(android.text.TextUtils.TruncateAt.END); t2.setGravity(Gravity.RIGHT);
+            TextView bd = new TextView(this); bd.setText("أوفلاين"); bd.setTextSize(11); bd.setTextColor(Color.rgb(20, 84, 59)); bd.setBackground(bg(Color.rgb(225, 242, 233), 10, this));
+            bd.setPadding(Ui.dp(this, 8), Ui.dp(this, 2), Ui.dp(this, 8), Ui.dp(this, 2));
+            LinearLayout meta = new LinearLayout(this); meta.setOrientation(LinearLayout.HORIZONTAL); meta.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); meta.setGravity(Gravity.CENTER_VERTICAL);
+            meta.addView(bd);
+            TextView cnt = new TextView(this); cnt.setText("  " + (v.msgs.size() / 2) + " رسائل"); cnt.setTextSize(11); cnt.setTextColor(Ui.TEXT_DIM); meta.addView(cnt);
+            tx.addView(t1); tx.addView(t2); tx.addView(meta);
+            LinearLayout.LayoutParams txp = new LinearLayout.LayoutParams(0, -2, 1f); txp.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 6), 0);
+            row.addView(tx, txp);
+            TextView del = new TextView(this); del.setText("حذف"); del.setTextSize(12.5f); del.setTextColor(Ui.DANGER); del.setGravity(Gravity.CENTER); del.setMinWidth(Ui.dp(this, 48)); del.setMinHeight(Ui.dp(this, 48));
+            del.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) {
+                new android.app.AlertDialog.Builder(OfflineChatActivity.this).setTitle("حذف المحادثة؟").setMessage("بتنحذف من جوالك نهائياً.")
+                    .setPositiveButton("حذف", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                        ChatStore.delete(OfflineChatActivity.this, v.id); if (cur != null && cur.id.equals(v.id)) cur = null; fillHist(); } })
+                    .setNegativeButton("إلغاء", null).show();
+            } });
+            row.addView(del, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 48)));
+            row.setClickable(true);
+            row.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { open(v); } });
+            card.addView(row);
         }
         if (!all.isEmpty()) {
             TextView da = Ui.button(this, "حذف كل المحادثات", false);
-            da.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { ChatStore.deleteAll(OfflineChatActivity.this); cur = null; fillHist(); } });
+            da.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) {
+                new android.app.AlertDialog.Builder(OfflineChatActivity.this).setTitle("حذف كل المحادثات؟").setMessage("بتنحذف كلها من جوالك نهائياً.")
+                    .setPositiveButton("حذف الكل", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                        ChatStore.deleteAll(OfflineChatActivity.this); cur = null; fillHist(); } })
+                    .setNegativeButton("إلغاء", null).show();
+            } });
             histList.addView(da);
         }
         Ui.rtl(histList);

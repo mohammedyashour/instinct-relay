@@ -260,7 +260,7 @@ public class OfflineVoice {
                                 GeneratedAudio a;
                                 if ("supertonic".equals(m.kind)) {
                                     GenerationConfig gc = new GenerationConfig();
-                                    gc.setSid(supertonicVoice(ctx)); gc.setNumSteps(8); gc.setSpeed(1.0f);
+                                    gc.setSid(supertonicVoice(ctx)); gc.setNumSteps(5); gc.setSpeed(1.0f);
                                     java.util.HashMap<String, String> ex = new java.util.HashMap<String, String>(); ex.put("lang", "ar");
                                     gc.setExtra(ex);
                                     a = t.generateWithConfig(s, gc);
