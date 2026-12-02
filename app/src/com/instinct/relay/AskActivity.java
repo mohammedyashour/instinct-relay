@@ -51,12 +51,15 @@ public class AskActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         setTheme(R.style.AskTheme);
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0x66000000);
         root.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { finish(); } });
         card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.rounded(0xFFFFFFFF, 28, this));
+        card.setBackground(Ui.rounded(0xFFFFFFFF, 26, this));
+        card.setElevation(Ui.dp(this, 16));
+        card.setClipToPadding(false);
         int p = Ui.dp(this, 18);
         card.setPadding(p, p, p, p);
         card.setClickable(true);
@@ -84,6 +87,7 @@ public class AskActivity extends Activity {
         input.setMinLines(2);
         input.setGravity(Gravity.TOP | Gravity.START);
         input.setBackground(Ui.rounded(Ui.BG, 18, this));
+        input.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         input.setPadding(p, Ui.dp(this, 12), p, Ui.dp(this, 12));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
         ilp.setMargins(0, Ui.dp(this, 10), 0, Ui.dp(this, 8));
@@ -261,3 +265,4 @@ public class AskActivity extends Activity {
         super.onDestroy();
     }
 }
+
