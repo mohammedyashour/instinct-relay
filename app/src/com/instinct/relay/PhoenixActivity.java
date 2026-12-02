@@ -16,6 +16,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.shape.MaterialShapeDrawable;
+import com.google.android.material.shape.ShapeAppearanceModel;
 
 // Settings and controls for "Hey Phoenix". Keys are typed here on the phone and kept only in this app's private settings.
 public class PhoenixActivity extends Activity {
@@ -41,11 +44,20 @@ public class PhoenixActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         int p = Ui.dp(this, 16);
-        root.setPadding(p, Ui.dp(this, 36), p, Ui.dp(this, 28));
+        root.setPadding(p, Ui.dp(this, 12), p, Ui.dp(this, 28));
         sv.addView(root);
         Ui.rtl(root);
 
-        root.addView(Ui.title(this, "فينكس: المساعد الصوتي", 24, Ui.PRIMARY_DARK));
+        MaterialToolbar toolbar = new MaterialToolbar(this);
+        toolbar.setTitle("المساعد الصوتي");
+        toolbar.setTitleTextColor(Ui.TEXT);
+        toolbar.setTitleTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
+        toolbar.setBackgroundColor(Color.TRANSPARENT);
+        toolbar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        toolbar.setNavigationIcon(R.drawable.ic_arrow_back);
+        toolbar.setNavigationContentDescription("رجوع");
+        toolbar.setNavigationOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { finish(); } });
+        root.addView(toolbar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 56)));
         root.addView(Ui.label(this, "قول «هاي فينكس» وبعدها سؤالك، وبجاوبك بصوتي."));
 
         statusLine = Ui.value(this, "");
@@ -130,7 +142,11 @@ public class PhoenixActivity extends Activity {
         e.setTextSize(15);
         e.setTextColor(Ui.TEXT);
         e.setInputType(secret ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD) : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI));
-        e.setBackground(Ui.rounded(Color.rgb(237, 246, 241), 14, this));
+        MaterialShapeDrawable fieldBg = new MaterialShapeDrawable(
+                ShapeAppearanceModel.builder().setAllCornerSizes(Ui.dp(this, 14)).build());
+        fieldBg.setFillColor(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        fieldBg.setStroke(Ui.dp(this, 1), Ui.BORDER);
+        e.setBackground(fieldBg);
         e.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
         e.setTextDirection(View.TEXT_DIRECTION_LTR);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -187,3 +203,4 @@ public class PhoenixActivity extends Activity {
         if (!getIntent().getBooleanExtra("auto", false) && PhoenixService.wanted(this) && !PhoenixService.running) startPhoenix(false); // visible, so Android allows the microphone service
     }
 }
+
