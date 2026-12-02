@@ -82,7 +82,7 @@ public class Streaks {
         StringBuilder b = new StringBuilder("عادات اليوم:");
         for (int i = 0; i < KEYS.length; i++) {
             int s = state(all, KEYS[i], day(0));
-            b.append("\n").append(s == 1 ? "\u2705 " : s == 2 ? "\uD83D\uDECC " : "\u2B1C ").append(NAMES[i]).append(" (سلسلة ").append(streak(all, KEYS[i])).append(")");
+            b.append("\n").append(s == 1 ? "[تم] " : s == 2 ? "[راحة] " : "[ناقص] ").append(NAMES[i]).append(" (سلسلة ").append(streak(all, KEYS[i])).append(")");
         }
         return b.toString();
     }

@@ -75,12 +75,12 @@ public class MainActivity extends Activity {
             final int index = i;
             MaterialButton item = new MaterialButton(this);
             item.setText(tabLabels[i]);
-            item.setTextSize(9);
+            item.setTextSize(10.5f);
             item.setAllCaps(false);
             item.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             item.setIconResource(navIcons[i]);
             item.setIconGravity(MaterialButton.ICON_GRAVITY_TOP);
-            item.setIconSize(Ui.dp(this, 19));
+            item.setIconSize(Ui.dp(this, 22));
             item.setIconPadding(Ui.dp(this, 2));
             item.setIconTint(android.content.res.ColorStateList.valueOf(Ui.TEXT_DIM));
             item.setCornerRadius(Ui.dp(this, 13));
@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
             item.setInsetBottom(0);
             item.setMinWidth(0);
             item.setMinimumWidth(0);
-            item.setMinHeight(Ui.dp(this, 54));
+            item.setMinHeight(Ui.dp(this, 58));
             item.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 4));
             item.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.TRANSPARENT));
             item.setTextColor(Ui.TEXT_DIM);
@@ -98,7 +98,7 @@ public class MainActivity extends Activity {
                 @Override public void onClick(View v) { show(tabNames[index]); }
             });
             tabs[i] = item;
-            tabBar.addView(item, new LinearLayout.LayoutParams(0, Ui.dp(this, 58), 1f));
+            tabBar.addView(item, new LinearLayout.LayoutParams(0, Ui.dp(this, 62), 1f));
         }
         root.addView(tabBar, new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
@@ -114,7 +114,7 @@ public class MainActivity extends Activity {
                 @Override public void run() {
                     if (isFinishing()) return;
                     new android.app.AlertDialog.Builder(MainActivity.this)
-                        .setTitle("أهلاً في Instinct Relay 🌿")
+                        .setTitle("أهلاً في Instinct Relay")
                         .setMessage("من هون بتقدر تتابع اتصال المساعد وتتحكم بأوامر جوالك.\n\nتابع عاداتك مع فنك، راجع ذاكرتك وتذكيراتك، وخلي التطبيق قريب منك.\n\nبياناتك الشخصية بتضل محفوظة على جهازك.")
                         .setPositiveButton("يلا نبدأ", new android.content.DialogInterface.OnClickListener() {
                             @Override public void onClick(android.content.DialogInterface d, int w) {
@@ -234,7 +234,7 @@ public class MainActivity extends Activity {
         MaterialToolbar toolbar = new MaterialToolbar(this);
         toolbar.setTitle(title);
         toolbar.setTitleTextColor(Ui.TEXT);
-        toolbar.setTitleTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_TitleLarge);
+        toolbar.setTitleTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
         toolbar.setBackgroundColor(Color.TRANSPARENT);
         toolbar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 52)));
@@ -258,7 +258,7 @@ public class MainActivity extends Activity {
 
     private TextView note(String text) {
         TextView t = new TextView(this);
-        t.setText("🌿\n" + text);
+        t.setText(text);
         t.setTextSize(14);
         t.setLineSpacing(Ui.dp(this, 4), 1f);
         t.setTextColor(Ui.TEXT_DIM);
@@ -306,7 +306,7 @@ public class MainActivity extends Activity {
         c.addView(Ui.title(this, "وضع الشاشة (زي جيميناي)", 17, Ui.PRIMARY_DARK));
         c.addView(Ui.label(this, "فقاعة فنك بتطفو فوق أي تطبيق. بتضغطها وبتسأل بالكتابة أو بالصوت."));
         boolean on = screenModeOn();
-        TextView st0 = Ui.value(this, on ? "الحالة: شغال ✓" : "الحالة: مطفي");
+        TextView st0 = Ui.value(this, on ? "الحالة: شغال" : "الحالة: مطفي");
         st0.setTextColor(on ? Ui.PRIMARY : Ui.TEXT_DIM);
         c.addView(st0);
         if (!on) {
@@ -328,7 +328,7 @@ public class MainActivity extends Activity {
     }
 
     private void buildHome() {
-        LinearLayout root = page("أهلاً فيك 👋", "مساعدك الشخصي دايماً قريب منك", true);
+        LinearLayout root = page("أهلاً فيك", "مساعدك الشخصي دايماً قريب منك", true);
 
         LinearLayout hm = new LinearLayout(this);
         hm.setOrientation(LinearLayout.VERTICAL);
@@ -377,13 +377,16 @@ public class MainActivity extends Activity {
 
         LinearLayout q = Ui.card(this);
         q.addView(Ui.title(this, "إجراءات سريعة", 17, Ui.PRIMARY_DARK));
-        TextView find = Ui.button(this, "📍  دوّر على جوالي (منبه عالي)", true);
+        TextView find = Ui.button(this, "دوّر على جوالي (منبه عالي)", true);
+        Ui.btnIcon(find, R.drawable.ic_pin);
         find.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeAlarm(MainActivity.this); } });
         q.addView(find);
-        TextView stop = Ui.button(this, "🔇  إيقاف الصوت", false);
+        TextView stop = Ui.button(this, "إيقاف الصوت", false);
+        Ui.btnIcon(stop, R.drawable.ic_stop);
         stop.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.stopAll(); } });
         q.addView(stop);
-        TextView say = Ui.button(this, "🔊  تجربة الصوت", false);
+        TextView say = Ui.button(this, "تجربة الصوت", false);
+        Ui.btnIcon(say, R.drawable.ic_volume);
         say.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeSay(MainActivity.this, "أهلا يا معلم، التطبيق شغال تمام"); } });
         q.addView(say);
         toggleBtn = Ui.button(this, "", false);
@@ -417,7 +420,7 @@ public class MainActivity extends Activity {
     private TextView batteryButton() {
         boolean ok = false;
         try { ok = ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName()); } catch (Exception ignored) {}
-        TextView b = Ui.button(this, ok ? "استثناء البطارية: مفعّل ✓" : "استثناء من توفير البطارية (مهم)", false);
+        TextView b = Ui.button(this, ok ? "استثناء البطارية: مفعّل" : "استثناء من توفير البطارية (مهم)", false);
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 try {
@@ -477,7 +480,7 @@ public class MainActivity extends Activity {
         MaterialToolbar chatToolbar = new MaterialToolbar(this);
         chatToolbar.setTitle("المحادثة");
         chatToolbar.setTitleTextColor(Ui.TEXT);
-        chatToolbar.setTitleTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_TitleLarge);
+        chatToolbar.setTitleTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
         chatToolbar.setBackgroundColor(Color.TRANSPARENT);
         chatToolbar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         head.addView(chatToolbar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 52)));
@@ -525,16 +528,17 @@ public class MainActivity extends Activity {
         send.setBackground(Ui.rounded(Ui.PRIMARY, 23, this));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
         sp.setMargins(Ui.dp(this, 8), 0, 0, 0);
-        TextView mic = new TextView(this);
-        mic.setText("🎤");
-        mic.setTextSize(20);
-        mic.setGravity(Gravity.CENTER);
-        mic.setMinHeight(Ui.dp(this, 46));
-        mic.setMinWidth(Ui.dp(this, 46));
+        android.widget.ImageView mic = new android.widget.ImageView(this);
+        mic.setImageResource(R.drawable.ic_mic);
+        mic.setColorFilter(Ui.PRIMARY_DARK);
+        mic.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        mic.setPadding(Ui.dp(this, 11), Ui.dp(this, 11), Ui.dp(this, 11), Ui.dp(this, 11));
+        mic.setMinimumHeight(Ui.dp(this, 46));
+        mic.setMinimumWidth(Ui.dp(this, 46));
         mic.setBackground(Ui.rounded(Color.rgb(237, 246, 241), 23, this));
         mic.setContentDescription("إملاء صوتي");
         mic.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { voiceToChat(); } });
-        bar.addView(mic, sp);
+        bar.addView(mic, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
         LinearLayout.LayoutParams sp2 = new LinearLayout.LayoutParams(-2, -2);
         sp2.setMargins(Ui.dp(this, 8), 0, 0, 0);
         bar.addView(send, sp2);
@@ -587,7 +591,7 @@ public class MainActivity extends Activity {
         if (Uplink.configured(this)) {
             Uplink.send(this, t, "app", new Uplink.Done() { @Override public void result(final boolean ok) {
                 if (!ok) h.post(new Runnable() { @Override public void run() {
-                    Store.chat(MainActivity.this, true, "⚠ الرسالة ما وصلت، تأكد من الإنترنت وجرب تاني.");
+                    Store.chat(MainActivity.this, true, "تنبيه: الرسالة ما وصلت، تأكد من الإنترنت وجرب تاني.");
                 } });
             } });
         } else {
@@ -888,9 +892,7 @@ public class MainActivity extends Activity {
         box.setGravity(Gravity.CENTER);
         int pad = Ui.dp(this, 28);
         box.setPadding(pad, pad, pad, pad);
-        TextView ic = new TextView(this);
-        ic.setText("\uD83D\uDD12"); ic.setTextSize(54); ic.setGravity(Gravity.CENTER);
-        box.addView(ic);
+        box.addView(Ui.iconView(this, R.drawable.ic_lock, Ui.PRIMARY, 56));
         box.addView(Ui.title(this, "مقفول", 24, Ui.TEXT));
         TextView d = new TextView(this);
         d.setText("افتح ببصمتك أو رمز الجهاز");
@@ -990,7 +992,8 @@ public class MainActivity extends Activity {
     // ---------------- Habits ----------------
     private TextView flame(int n, boolean on) {
         TextView t = new TextView(this);
-        t.setText("\uD83D\uDD25 " + n);
+        t.setText(" " + n);
+        Ui.iconStart(t, R.drawable.ic_flame, on ? Color.rgb(230, 110, 20) : Ui.TEXT_DIM, 22);
         t.setTextSize(22); t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         t.setTextColor(on ? Color.rgb(230, 110, 20) : Ui.TEXT_DIM);
         t.setAlpha(on ? 1f : 0.55f);
@@ -1067,7 +1070,7 @@ public class MainActivity extends Activity {
         g.setTextSize(13.5f); g.setTextColor(Ui.TEXT_DIM);
         g.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
         card.addView(g);
-        TextView b = Ui.button(this, st == 1 ? "تم اليوم \u2713  (تراجع)" : "تمام اليوم", st != 1);
+        TextView b = Ui.button(this, st == 1 ? "تم اليوم (تراجع)" : "تمام اليوم", st != 1);
         b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             int cur = Streaks.state(Streaks.load(MainActivity.this), key, today);
             Streaks.set(MainActivity.this, key, today, cur == 1 ? 0 : 1);
@@ -1120,7 +1123,7 @@ public class MainActivity extends Activity {
         name.setGravity(Gravity.CENTER); name.setPadding(0, Ui.dp(this, 8), 0, 0);
         card.addView(name);
         int next = lv < Mascot.TH.length ? Mascot.TH[lv] : -1;
-        TextView pt = Ui.label(this, "\u2B50 " + pts + " نقطة" + (next > 0 ? "   (بعد " + (next - pts) + " بتفتح: " + Mascot.UNLOCK[lv] + ")" : "   (وصلت لأعلى مستوى)"));
+        TextView pt = Ui.label(this, pts + " نقطة" + (next > 0 ? "   (بعد " + (next - pts) + " بتفتح: " + Mascot.UNLOCK[lv] + ")" : "   (وصلت لأعلى مستوى)"));
         pt.setGravity(Gravity.CENTER);
         card.addView(pt);
         if (next > 0) {
@@ -1153,7 +1156,7 @@ public class MainActivity extends Activity {
             previewFox.set(Mascot.HAPPY, outfitLevel);
             item.addView(previewFox, new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
             TextView unlock = new TextView(this);
-            unlock.setText(i < lv ? "✓" : "🔒");
+            unlock.setText(i < lv ? "مفتوح" : "مقفل");
             unlock.setTextSize(11);
             unlock.setGravity(Gravity.CENTER);
             item.addView(unlock);
@@ -1164,7 +1167,7 @@ public class MainActivity extends Activity {
         }
         c.addView(preview);
         for (int i = 0; i < Mascot.TH.length; i++) {
-            TextView t = Ui.label(this, (i < lv ? "\u2705  " : "\uD83D\uDD12  ") + "المستوى " + (i + 1) + ": " + Mascot.UNLOCK[i] + "  (" + Mascot.TH[i] + " نقطة)");
+            TextView t = Ui.label(this, (i < lv ? "مفتوح - " : "مقفل - ") + "المستوى " + (i + 1) + ": " + Mascot.UNLOCK[i] + "  (" + Mascot.TH[i] + " نقطة)");
             c.addView(t);
         }
         TextView r = new TextView(this);
@@ -1407,7 +1410,7 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.4");
+        ver.setText("الإصدار 2.5");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);

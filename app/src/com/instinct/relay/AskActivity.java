@@ -100,9 +100,10 @@ public class AskActivity extends Activity {
         row.addView(screenChip);
         View sp = new View(this);
         row.addView(sp, new LinearLayout.LayoutParams(0, 1, 1f));
-        TextView mic = Ui.button(this, "🎤", false);
+        TextView mic = Ui.button(this, "صوت", false);
+        Ui.btnIcon(mic, R.drawable.ic_mic);
         mic.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { voice(); } });
-        row.addView(mic, new LinearLayout.LayoutParams(Ui.dp(this, 64), -2));
+        row.addView(mic, new LinearLayout.LayoutParams(Ui.dp(this, 96), -2));
         TextView send = Ui.button(this, "إرسال", true);
         send.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { onSend(); } });
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(this, 110), -2);
@@ -127,8 +128,9 @@ public class AskActivity extends Activity {
     }
 
     private void paintChip() {
-        screenChip.setText(withScreen ? "📱 مع الشاشة ✓" : "📱 بدون الشاشة");
+        screenChip.setText(withScreen ? "مع الشاشة" : "بدون الشاشة");
         screenChip.setTextColor(withScreen ? 0xFFFFFFFF : Ui.PRIMARY_DARK);
+        Ui.iconStart(screenChip, withScreen ? R.drawable.ic_check : R.drawable.ic_phone, withScreen ? 0xFFFFFFFF : Ui.PRIMARY_DARK, 16);
         screenChip.setBackground(Ui.rounded(withScreen ? Ui.PRIMARY : 0xFFEDF6F1, 20, this));
     }
 
@@ -183,13 +185,13 @@ public class AskActivity extends Activity {
         replyView.setText("فنك عم يفكر... (ممكن ياخد من نص دقيقة لدقيقتين)");
         card.addView(replyView, 2);
         Uplink.send(this, q, "overlay", new Uplink.Done() { @Override public void result(final boolean ok) {
-            if (!ok) hd.post(new Runnable() { @Override public void run() { replyView.setText("⚠ ما انبعتت الرسالة، تأكد من الإنترنت."); } });
+            if (!ok) hd.post(new Runnable() { @Override public void run() { replyView.setText("تنبيه: ما انبعتت الرسالة، تأكد من الإنترنت."); } });
         } });
         hd.postDelayed(new Runnable() { int n = 0; @Override public void run() {
             org.json.JSONArray a = Store.get(AskActivity.this, "chat");
             for (int i = a.length() - 1; i >= 0; i--) {
                 org.json.JSONObject o = a.optJSONObject(i);
-                if (o != null && o.optBoolean("in") && o.optLong("t") > sentAt && !o.optString("text").startsWith("⚠")) { replyView.setText(o.optString("text")); return; }
+                if (o != null && o.optBoolean("in") && o.optLong("t") > sentAt && !o.optString("text").startsWith("تنبيه:")) { replyView.setText(o.optString("text")); return; }
             }
             if (++n < 90) hd.postDelayed(this, 2000L); else replyView.setText("لسا ما إجا رد. بيظهر بمحادثة التطبيق لما يوصل.");
         } }, 2000L);

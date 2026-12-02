@@ -28,6 +28,39 @@ public class Ui {
     public static final int DANGER = Color.rgb(181, 55, 49);
     public static final int BORDER = Color.rgb(223, 233, 227);
 
+    /** vector icon drawable tinted to a color, sized in dp */
+    public static android.graphics.drawable.Drawable icon(Context c, int res, int color, int sizeDp) {
+        android.graphics.drawable.Drawable d = c.getResources().getDrawable(res, c.getTheme()).mutate();
+        d.setTint(color);
+        d.setBounds(0, 0, dp(c, sizeDp), dp(c, sizeDp));
+        return d;
+    }
+
+    /** icon at the start of a text view (works for buttons, chips and labels) */
+    public static void iconStart(TextView t, int res, int color, int sizeDp) {
+        t.setCompoundDrawablesRelative(icon(t.getContext(), res, color, sizeDp), null, null, null);
+        t.setCompoundDrawablePadding(dp(t.getContext(), 8));
+    }
+
+    /** MaterialButton icon (start of text) */
+    public static void btnIcon(TextView b, int res) {
+        if (b instanceof MaterialButton) {
+            MaterialButton m = (MaterialButton) b;
+            m.setIconResource(res);
+            m.setIconSize(dp(b.getContext(), 20));
+            m.setIconPadding(dp(b.getContext(), 8));
+            m.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+            m.setIconTint(b.getTextColors());
+        }
+    }
+
+    public static android.widget.ImageView iconView(Context c, int res, int color, int sizeDp) {
+        android.widget.ImageView v = new android.widget.ImageView(c);
+        v.setImageDrawable(icon(c, res, color, sizeDp));
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp)));
+        return v;
+    }
+
     public static int dp(Context c, int v) {
         return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f);
     }
@@ -61,12 +94,12 @@ public class Ui {
     public static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(surface(c, CARD, 22, BORDER));
-        int p = dp(c, 18);
+        l.setBackground(surface(c, CARD, 24, BORDER));
+        int p = dp(c, 20);
         l.setPadding(p, p, p, p);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, dp(c, 14));
+        lp.setMargins(0, 0, 0, dp(c, 16));
         l.setLayoutParams(lp);
         l.setElevation(dp(c, 1));
         l.setClipToPadding(false);
@@ -115,11 +148,11 @@ public class Ui {
         b.setAllCaps(false);
         b.setGravity(Gravity.CENTER);
         b.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-        b.setCornerRadius(dp(c, 16));
+        b.setCornerRadius(dp(c, 18));
         b.setInsetTop(0);
         b.setInsetBottom(0);
-        b.setMinHeight(dp(c, 50));
-        b.setMinimumHeight(dp(c, 48));
+        b.setMinHeight(dp(c, 54));
+        b.setMinimumHeight(dp(c, 52));
         b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
         b.setBackgroundTintList(ColorStateList.valueOf(primary ? PRIMARY : Color.rgb(237, 246, 241)));
         b.setTextColor(primary ? Color.WHITE : PRIMARY_DARK);
