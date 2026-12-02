@@ -1,6 +1,6 @@
 # Instinct Relay (Android)
 
-Personal Arabic (RTL) Android app, version 1.8. A background service polls a command file; the assistant can trigger a loud alarm, spoken voice, reminders and chat messages on the phone. Also: prayer times, habit streaks, mascot "Fanak" with levels and points, work focus mode, privacy lock, encrypted backup, and a read-only memory view.
+Personal Arabic (RTL) Android app, version 1.9. A background service polls a command file; the assistant can trigger a loud alarm, spoken voice, reminders and chat messages on the phone. Also: prayer times, habit streaks, mascot "Fanak" with levels and points, work focus mode, privacy lock, encrypted backup, and a read-only memory view.
 
 Plain Android Views in Java. No AndroidX, no third-party libraries. Min SDK 26, target 34. No emulator tests so far.
 
