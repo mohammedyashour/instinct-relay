@@ -11,6 +11,7 @@ import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.os.Bundle;
+import android.view.View;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
@@ -651,11 +652,16 @@ public class PollService extends Service {
 
     private static String noArticle(String t) { return t.length() > 1 && t.charAt(0) == 'l' ? t.substring(1) : t; }
 
-    static boolean skelMatch(String[] qt, String contactName) {
-        String[] ct = normAr(contactName).split(" ");
+    private static boolean hasArticle(String raw) { String t = normAr(raw); return t.length() > 3 && (t.startsWith("ال") || t.startsWith("al") || t.startsWith("el") || t.startsWith("ul")); }
+
+    /** 0 = no match, 30 = sound-alike with the same article pattern (ال / al / el), 20 = sound-alike but article differs. */
+    static int skelTier(String[] qt, String contactName) {
+        String[] raw = normAr(contactName).replaceAll("(^| )(al|el|ul|ال) ", "$1$2").split(" "); // "El Ezz" -> "Elezz"
         java.util.ArrayList<String> cs = new java.util.ArrayList<String>();
-        for (String t : ct) { String k = skel(t); if (k.length() > 0) cs.add(k); }
+        java.util.ArrayList<Boolean> ca = new java.util.ArrayList<Boolean>();
+        for (String t : raw) { String k = skel(t); if (k.length() > 0) { cs.add(k); ca.add(hasArticle(t)); } }
         boolean[] used = new boolean[cs.size()];
+        boolean mismatch = false;
         for (String q : qt) {
             String qs = skel(q);
             if (qs.length() == 0) continue;
@@ -664,11 +670,11 @@ public class PollService extends Service {
                 if (used[i]) continue;
                 String c = cs.get(i), qn = noArticle(qs), cn = noArticle(c);
                 boolean ok = qs.length() == 1 ? c.equals(qs) : (c.startsWith(qs) || cn.startsWith(qn) || qs.startsWith(cn) && cn.length() >= 2 && cn.length() >= qn.length() - 1);
-                if (ok) { used[i] = true; hit = true; }
+                if (ok) { used[i] = true; hit = true; if (hasArticle(q) != ca.get(i)) mismatch = true; }
             }
-            if (!hit) return false;
+            if (!hit) return 0;
         }
-        return true;
+        return mismatch ? 20 : 30;
     }
 
     static int lev(String a, String b) {
@@ -713,7 +719,7 @@ public class PollService extends Service {
                     boolean starts = true;
                     for (String t : toks) if (!nd.contains(" " + t)) { starts = false; break; }
                     if (starts) score = 60;                           // every word starts a word of the name
-                    else if (skelMatch(toks, dn)) score = 30;         // other script or spelling
+                    else score = skelTier(toks, dn);                  // 30 sound-alike, 20 sound-alike with different article
                 }
                 if (score == 0) continue;
                 if (!seen.add(nn + "|" + key)) continue;
@@ -733,31 +739,31 @@ public class PollService extends Service {
         });
         Store.log(ctx, "call", "name lookup");
         boolean granted = Build.VERSION.SDK_INT < 23 || ctx.checkSelfPermission("android.permission.CALL_PHONE") == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        int exact = 0;
-        for (Object[] c : cands) if ((Integer) c[2] == 100) exact++;
-        if (exact == 1) {
-            Object[] c = cands.get(0);
+        Object[] top = cands.get(0);
+        int topTier = (Integer) top[2];
+        String topName = normAr((String) top[0]);
+        boolean ambiguous = false; // another contact, or another number of the same contact, is as good
+        int secondTier = 0, secondLev = 0;
+        for (int i = 1; i < cands.size(); i++) {
+            Object[] c = cands.get(i);
+            if (normAr((String) c[0]).equals(topName) && (Integer) c[2] == topTier) { ambiguous = true; break; } // same name, other number
+            if (secondTier == 0) { secondTier = (Integer) c[2]; secondLev = (Integer) c[3]; }
+        }
+        boolean clear = !ambiguous && topTier >= 30 && (secondTier == 0 || topTier > secondTier
+            || (topTier >= 60 && secondLev - (Integer) top[3] >= 3));
+        if (clear) {
             SharedPreferences p = settings(ctx);
             long now = System.currentTimeMillis();
             if (now - p.getLong("last_call_ts", 0) < 60000L) { cmdStatus(ctx, "اتصال: تجاهلت أمر ثاني خلال دقيقة"); return; }
             p.edit().putLong("last_call_ts", now).apply();
-            Uri uri = Uri.parse("tel:" + Uri.encode((String) c[1]));
-            if (granted) {
-                try {
-                    ctx.startActivity(new Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    cmdStatus(ctx, "اتصال بالاسم: لقيت تطابق تام وطلبته");
-                    return;
-                } catch (Exception ignored) {}
-            }
-            cmdStatus(ctx, "اتصال بالاسم: لقيت تطابق تام، اضغط الإشعار للاتصال");
-            actionNote(ctx, "اضغط للاتصال بـ " + c[0], "تطابق تام", new Intent(Intent.ACTION_DIAL, uri));
+            launchCall(ctx, (String) top[1], (String) top[0]);
             return;
         }
-        cmdStatus(ctx, cands.size() == 1 ? "اتصال بالاسم: لقيت تطابق تقريبي واحد، أكّد من الإشعار قبل الاتصال" : "اتصال بالاسم: " + cands.size() + " نتائج، اختر من الإشعارات (الأقرب أولاً)");
+        cmdStatus(ctx, cands.size() == 1 ? "اتصال بالاسم: لقيت تطابق ضعيف واحد، أكّد من الإشعار قبل الاتصال" : "اتصال بالاسم: النتائج متقاربة، اختر من الإشعارات (الأقرب أولاً)");
         int n = Math.min(5, cands.size());
         for (int i = n - 1; i >= 0; i--) { // post the best last so it shows on top
             Object[] c = cands.get(i);
-            String why = (Integer) c[2] == 100 ? "تطابق تام" : (Integer) c[2] == 60 ? "تطابق قريب" : "تشابه بالنطق";
+            String why = (Integer) c[2] == 100 ? "تطابق تام" : (Integer) c[2] == 60 ? "تطابق قريب" : (Integer) c[2] == 30 ? "تشابه بالنطق" : "تشابه ضعيف";
             actionNote(ctx, (cands.size() == 1 ? "هل تقصد " : "اتصل بـ ") + c[0] + (cands.size() == 1 ? "؟" : ""), why + ". اضغط للاتصال (ما رح أتصل قبل ما تأكد)", new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode((String) c[1]))));
         }
     }
@@ -771,17 +777,52 @@ public class PollService extends Service {
         if (now - p.getLong("last_call_ts", 0) < 60000L) { cmdStatus(ctx, "اتصال: تجاهلت أمر ثاني خلال دقيقة"); return; }
         p.edit().putLong("last_call_ts", now).apply();
         Store.log(ctx, "call", n + " " + label);
-        boolean granted = Build.VERSION.SDK_INT < 23 || ctx.checkSelfPermission("android.permission.CALL_PHONE") == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        Uri uri = Uri.parse("tel:" + Uri.encode(n));
-        if (granted) {
-            try {
-                ctx.startActivity(new Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                cmdStatus(ctx, "اتصال: طلبت الرقم " + n);
-                return;
-            } catch (Exception ignored) {}
-        }
-        cmdStatus(ctx, granted ? "اتصال: Android منع الفتح من الخلفية، أرسلت إشعار للضغط" : "اتصال: ما في إذن الاتصال، أرسلت إشعار للضغط");
-        actionNote(ctx, "اضغط للاتصال" + (label.length() > 0 ? " بـ " + label : ""), n, new Intent(Intent.ACTION_DIAL, uri));
+        launchCall(ctx, n, label);
+    }
+
+    // Starts a call without a tap. Routes (all legitimate): overlay permission (a 1 px window lets the app start screens from
+    // the background), a full-screen-intent notification that opens a trampoline activity (works when the screen is off or locked),
+    // and the app's foreground service. If Android still blocks it we say so plainly and post a tap-to-call notification.
+    static void launchCall(final Context ctx0, final String number, final String label) {
+        final Context ctx = ctx0.getApplicationContext();
+        final SharedPreferences p = settings(ctx);
+        p.edit().putLong("call_try_ts", System.currentTimeMillis()).apply();
+        final Intent ci = new Intent(ctx, CallActivity.class).setData(Uri.parse("tel:" + Uri.encode(number)))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+        // route 1: full-screen intent (covers locked or dark screen)
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("alarm", "Alarm screen", NotificationManager.IMPORTANCE_HIGH));
+            PendingIntent pi = PendingIntent.getActivity(ctx, 97, ci, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "alarm") : new Notification.Builder(ctx);
+            b.setContentTitle("جاري الاتصال").setContentText("إنستينكت بيتصل").setSmallIcon(android.R.drawable.stat_notify_chat)
+             .setCategory(Notification.CATEGORY_CALL).setContentIntent(pi).setFullScreenIntent(pi, true).setAutoCancel(true);
+            nm.notify(97, b.build());
+        } catch (Exception ignored) {}
+        // route 2: direct start, with a 1 px overlay window when the overlay permission is granted
+        final android.view.WindowManager wm = (android.view.WindowManager) ctx.getSystemService(WINDOW_SERVICE);
+        final View[] hold = new View[1];
+        try {
+            if (ScreenModeService.canOverlay(ctx)) {
+                View v = new View(ctx);
+                android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(1, 1,
+                    Build.VERSION.SDK_INT >= 26 ? android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : android.view.WindowManager.LayoutParams.TYPE_PHONE,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+                wm.addView(v, lp);
+                hold[0] = v;
+            }
+        } catch (Exception ignored) {}
+        final Handler mh = new Handler(Looper.getMainLooper());
+        mh.postDelayed(new Runnable() { @Override public void run() { try { ctx.startActivity(ci); } catch (Exception ignored) {} } }, hold[0] != null ? 200 : 0);
+        mh.postDelayed(new Runnable() { @Override public void run() { try { if (hold[0] != null) wm.removeView(hold[0]); } catch (Exception ignored) {} } }, 3000);
+        // verify: the trampoline records an acknowledgement when it really opened
+        mh.postDelayed(new Runnable() { @Override public void run() {
+            if (p.getLong("call_ack_ts", 0) >= p.getLong("call_try_ts", 0)) { cmdStatus(ctx, "اتصال: تم فتح الاتصال"); return; }
+            boolean ov = ScreenModeService.canOverlay(ctx);
+            cmdStatus(ctx, "اتصال: أندرويد منع بدء الاتصال من الخلفية، اضغط الإشعار" + (ov ? "" : " (فعّل ظهور فوق التطبيقات وشاشة المنبه الكاملة لتفادي هذا)"));
+            actionNote(ctx, "اضغط للاتصال" + (label.length() > 0 ? " بـ " + label : ""), "أندرويد منع الاتصال التلقائي", ci);
+        } }, 4500);
     }
 
     // relay command "send_contacts": one-shot, only on an explicit command (valid for 10 minutes). Sends names and numbers
