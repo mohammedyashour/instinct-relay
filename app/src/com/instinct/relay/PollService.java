@@ -349,6 +349,10 @@ public class PollService extends Service {
             if (muted(ctx)) speechStatus(ctx, "ما نطق: وضع عدم الإزعاج");
             else if (!urg && focusActive(ctx)) speechStatus(ctx, "ما نطق: وضع التركيز");
             else playAudio(ctx, cmd);
+        } else if ("set_alarm".equals(type)) {
+            setPhoneAlarm(ctx, cmd.optString("time", ""), cmd.optString("label", ""));
+        } else if ("call".equals(type)) {
+            placeCall(ctx, cmd.optString("number", ""), cmd.optString("label", ""));
         } else if ("config".equals(type)) {
             Uplink.saveConfig(ctx, cmd.optString("form_url"), cmd.optString("entry"));
             Store.log(ctx, type, "chat channel configured");
@@ -492,6 +496,77 @@ public class PollService extends Service {
         } catch (Exception e) {
             speechStatus(ctx, "فشل: " + e);
         }
+    }
+
+    static void cmdStatus(Context ctx, String st) {
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US);
+            ctx.getApplicationContext().getSharedPreferences("settings", MODE_PRIVATE).edit()
+                .putString("cmd_status", f.format(new java.util.Date()) + "  " + st).apply();
+        } catch (Exception ignored) {}
+    }
+
+    // Tap-to-act notification used when Android blocks starting the screen from the background
+    private static void actionNote(Context ctx, String title, String text, Intent action) {
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("msg", "Instinct Messages", NotificationManager.IMPORTANCE_HIGH));
+            action.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent pi = PendingIntent.getActivity(ctx, (int) (System.currentTimeMillis() % 100000), action, PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "msg") : new Notification.Builder(ctx);
+            b.setContentTitle(title).setContentText(text).setSmallIcon(android.R.drawable.stat_notify_chat).setContentIntent(pi).setAutoCancel(true);
+            nm.notify((int) (System.currentTimeMillis() % 100000) + 10, b.build());
+        } catch (Exception ignored) {}
+    }
+
+    // relay command "set_alarm": {"type":"set_alarm","time":"HH:MM","label":"..."}
+    static void setPhoneAlarm(Context ctx, String time, String label) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*(\\d{1,2}):(\\d{2})\\s*$").matcher(time);
+        if (!m.matches()) { cmdStatus(ctx, "منبه: وقت غير صالح"); return; }
+        int h = Integer.parseInt(m.group(1)), mi = Integer.parseInt(m.group(2));
+        if (h > 23 || mi > 59) { cmdStatus(ctx, "منبه: وقت غير صالح"); return; }
+        if (label.length() > 60) label = label.substring(0, 60);
+        Store.log(ctx, "set_alarm", time + " " + label);
+        String hhmm = String.format(Locale.US, "%02d:%02d", h, mi);
+        Intent i = new Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
+            .putExtra(android.provider.AlarmClock.EXTRA_HOUR, h)
+            .putExtra(android.provider.AlarmClock.EXTRA_MINUTES, mi)
+            .putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label)
+            .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            ctx.startActivity(i);
+            cmdStatus(ctx, "طلب ضبط منبه " + hhmm + " أُرسل لتطبيق الساعة (تأكد من ظهوره في الساعة)");
+        } catch (Exception e) {
+            cmdStatus(ctx, "تعذر ضبط المنبه مباشرة، أرسلت إشعار للضغط");
+            Intent ui = new Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
+                .putExtra(android.provider.AlarmClock.EXTRA_HOUR, h)
+                .putExtra(android.provider.AlarmClock.EXTRA_MINUTES, mi)
+                .putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label);
+            actionNote(ctx, "اضغط لضبط المنبه " + hhmm, label, ui);
+        }
+    }
+
+    // relay command "call": {"type":"call","number":"+9705...","label":"..."}
+    static void placeCall(Context ctx, String number, String label) {
+        String n = number.replaceAll("[\\s\\-()]", "");
+        if (!n.matches("^\\+?[0-9]{3,20}$")) { cmdStatus(ctx, "اتصال: رقم غير صالح"); return; }
+        SharedPreferences p = settings(ctx);
+        long now = System.currentTimeMillis();
+        if (now - p.getLong("last_call_ts", 0) < 60000L) { cmdStatus(ctx, "اتصال: تجاهلت أمر ثاني خلال دقيقة"); return; }
+        p.edit().putLong("last_call_ts", now).apply();
+        Store.log(ctx, "call", n + " " + label);
+        boolean granted = Build.VERSION.SDK_INT < 23 || ctx.checkSelfPermission("android.permission.CALL_PHONE") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        Uri uri = Uri.parse("tel:" + Uri.encode(n));
+        if (granted) {
+            try {
+                ctx.startActivity(new Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                cmdStatus(ctx, "اتصال: طلبت الرقم " + n);
+                return;
+            } catch (Exception ignored) {}
+        }
+        cmdStatus(ctx, granted ? "اتصال: Android منع الفتح من الخلفية، أرسلت إشعار للضغط" : "اتصال: ما في إذن الاتصال، أرسلت إشعار للضغط");
+        actionNote(ctx, "اضغط للاتصال" + (label.length() > 0 ? " بـ " + label : ""), n, new Intent(Intent.ACTION_DIAL, uri));
     }
 
     static void resetTts() {
