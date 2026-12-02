@@ -358,7 +358,6 @@ public class MainActivity extends Activity {
         input.setMaxLines(4);
         input.setMinHeight(Ui.dp(this, 46));
         input.setIncludeFontPadding(false);
-        input.setBackground(Ui.rounded(Color.WHITE, 23, this));
         input.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
         TextInputLayout composerField = new TextInputLayout(this);
         composerField.setHint("اكتب رسالتك...");
