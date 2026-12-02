@@ -338,6 +338,17 @@ public class PollService extends Service {
                 else if (!urg && focusActive(ctx)) speechStatus(ctx, "ما نطق: وضع التركيز");
                 else executeSay(ctx, t);
             } else speechStatus(ctx, "وصلت رسالة بدون أمر نطق");
+        } else if ("audio".equals(type)) {
+            String t = cmd.optString("text", "");
+            if (t.length() > 1000) t = t.substring(0, 1000);
+            Store.chat(ctx, true, t.length() > 0 ? t : "(مقطع صوتي)");
+            Store.log(ctx, type, t);
+            boolean urg = cmd.optBoolean("urgent");
+            noAutoSpeak = true;
+            try { notifyMsg(ctx, 13, "إنستينكت", t.length() > 0 ? t : "مقطع صوتي", urg); } finally { noAutoSpeak = false; }
+            if (muted(ctx)) speechStatus(ctx, "ما نطق: وضع عدم الإزعاج");
+            else if (!urg && focusActive(ctx)) speechStatus(ctx, "ما نطق: وضع التركيز");
+            else playAudio(ctx, cmd);
         } else if ("config".equals(type)) {
             Uplink.saveConfig(ctx, cmd.optString("form_url"), cmd.optString("entry"));
             Store.log(ctx, type, "chat channel configured");
@@ -409,7 +420,8 @@ public class PollService extends Service {
         }
         speechStatus(ctx, "بدء محرك الصوت");
         try {
-            tts = new TextToSpeech(ctx, new TextToSpeech.OnInitListener() {
+            String eng = settings(ctx).getString("tts_engine", "");
+            TextToSpeech.OnInitListener initL = new TextToSpeech.OnInitListener() {
                 @Override public void onInit(int status) {
                     java.util.ArrayList<String> pending;
                     synchronized (ttsQueue) {
@@ -434,7 +446,8 @@ public class PollService extends Service {
                     } catch (Exception ignored) {}
                     for (String t : pending) speak(ctx, t);
                 }
-            });
+            };
+            tts = eng.length() > 0 ? new TextToSpeech(ctx, initL, eng) : new TextToSpeech(ctx, initL);
         } catch (Exception e) {
             synchronized (ttsQueue) { ttsIniting = false; ttsQueue.clear(); }
             tts = null;
@@ -454,6 +467,15 @@ public class PollService extends Service {
                 tts.setLanguage(Locale.getDefault());
             }
             tts.setSpeechRate(rate);
+            tts.setPitch(s.getFloat("tts_pitch", 1.0f));
+            String vn = s.getString("tts_voice", "");
+            if (vn.length() > 0) {
+                try {
+                    for (android.speech.tts.Voice v : tts.getVoices()) {
+                        if (vn.equals(v.getName())) { tts.setVoice(v); note = ""; break; }
+                    }
+                } catch (Exception ignored) {}
+            }
             try {
                 tts.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -472,9 +494,80 @@ public class PollService extends Service {
         }
     }
 
+    static void resetTts() {
+        synchronized (ttsQueue) {
+            try { if (tts != null) tts.shutdown(); } catch (Exception ignored) {}
+            tts = null; ttsReady = false; ttsIniting = false; ttsQueue.clear();
+        }
+    }
+
+    private static android.media.MediaPlayer player;
+
+    // type "audio": play a ready-made clip (url = https link, or b64 = inline base64), fall back to system speech with "text"
+    static void playAudio(final Context ctx0, final JSONObject cmd) {
+        final Context ctx = ctx0.getApplicationContext();
+        final String text = cmd.optString("text", "");
+        final String url = cmd.optString("url", "");
+        final String b64 = cmd.optString("b64", "");
+        final String ext = cmd.optString("ext", "mp3").replaceAll("[^a-z0-9]", "");
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                byte[] data;
+                if (b64.length() > 0) {
+                    if (b64.length() > 400000) throw new Exception("clip too big");
+                    data = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                } else if (url.startsWith("https://")) {
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setInstanceFollowRedirects(true);
+                    c.setConnectTimeout(15000); c.setReadTimeout(20000);
+                    InputStream in = c.getInputStream();
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192]; int n;
+                    while ((n = in.read(buf)) != -1) {
+                        bos.write(buf, 0, n);
+                        if (bos.size() > 3 * 1024 * 1024) throw new Exception("clip too big");
+                    }
+                    in.close(); c.disconnect();
+                    data = bos.toByteArray();
+                } else throw new Exception("no audio source");
+                if (data.length < 200) throw new Exception("empty clip");
+                final java.io.File f = new java.io.File(ctx.getCacheDir(), "clip." + (ext.length() > 0 ? ext : "mp3"));
+                java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+                fo.write(data); fo.close();
+                new Handler(Looper.getMainLooper()).post(new Runnable() { @Override public void run() {
+                    try {
+                        stopAll();
+                        player = new android.media.MediaPlayer();
+                        player.setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+                        player.setDataSource(f.getAbsolutePath());
+                        player.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
+                            @Override public void onCompletion(android.media.MediaPlayer mp) { speechStatus(ctx, "تم تشغيل المقطع الصوتي"); try { mp.release(); } catch (Exception ignored) {} }
+                        });
+                        player.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
+                            @Override public boolean onError(android.media.MediaPlayer mp, int w, int e) {
+                                speechStatus(ctx, "فشل تشغيل المقطع، استخدمت صوت النظام"); executeSay(ctx, text); return true; }
+                        });
+                        player.prepare();
+                        player.start();
+                        speechStatus(ctx, "يشغل مقطع صوتي (" + (data.length / 1024) + " KB)");
+                    } catch (Exception e) {
+                        speechStatus(ctx, "فشل المقطع (" + e + ")، استخدمت صوت النظام");
+                        executeSay(ctx, text);
+                    }
+                } });
+            } catch (Exception e) {
+                speechStatus(ctx, "فشل تحميل المقطع (" + e + ")، استخدمت صوت النظام");
+                executeSay(ctx, text);
+            }
+        } }).start();
+    }
+
     static void stopAll() {
         try { if (ringtone != null && ringtone.isPlaying()) ringtone.stop(); } catch (Exception ignored) {}
         try { if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) {}
         try { if (tts != null) tts.stop(); } catch (Exception ignored) {}
+        try { if (player != null) { player.release(); player = null; } } catch (Exception ignored) {}
     }
 }

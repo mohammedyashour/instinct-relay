@@ -8,6 +8,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.widget.Toast;
 import android.os.Handler;
 import android.text.InputType;
 import android.text.Editable;
@@ -1254,6 +1256,57 @@ public class MainActivity extends Activity {
         } });
     }
 
+    private TextToSpeech pickTts;
+
+    private void pickEngine() {
+        try {
+            final SharedPreferences s = getSharedPreferences("settings", MODE_PRIVATE);
+            final java.util.List<TextToSpeech.EngineInfo> engs = new TextToSpeech(this, null).getEngines();
+            String[] names = new String[engs.size() + 1];
+            final String[] pk = new String[engs.size() + 1];
+            names[0] = "الافتراضي"; pk[0] = "";
+            for (int i = 0; i < engs.size(); i++) { names[i + 1] = engs.get(i).label; pk[i + 1] = engs.get(i).name; }
+            new android.app.AlertDialog.Builder(this).setTitle("محرك الصوت").setItems(names, new android.content.DialogInterface.OnClickListener() {
+                @Override public void onClick(android.content.DialogInterface d, int w) {
+                    s.edit().putString("tts_engine", pk[w]).putString("tts_voice", "").apply();
+                    PollService.resetTts();
+                    Toast.makeText(MainActivity.this, "تم اختيار المحرك", Toast.LENGTH_SHORT).show();
+                }
+            }).show();
+        } catch (Exception e) { Toast.makeText(this, "ما قدرت أعرض المحركات", Toast.LENGTH_SHORT).show(); }
+    }
+
+    private void pickVoice() {
+        final SharedPreferences s = getSharedPreferences("settings", MODE_PRIVATE);
+        try { if (pickTts != null) pickTts.shutdown(); } catch (Exception ignored) {}
+        String eng = s.getString("tts_engine", "");
+        TextToSpeech.OnInitListener l = new TextToSpeech.OnInitListener() {
+            @Override public void onInit(int status) {
+                if (status != TextToSpeech.SUCCESS) { Toast.makeText(MainActivity.this, "محرك الصوت ما اشتغل", Toast.LENGTH_LONG).show(); return; }
+                try {
+                    final java.util.ArrayList<android.speech.tts.Voice> list = new java.util.ArrayList<android.speech.tts.Voice>();
+                    for (android.speech.tts.Voice v : pickTts.getVoices()) {
+                        if ("ar".equals(v.getLocale().getLanguage())) list.add(v);
+                    }
+                    if (list.isEmpty()) { Toast.makeText(MainActivity.this, "ما في أصوات عربية. نزّل صوت عربي من إعدادات Text-to-speech", Toast.LENGTH_LONG).show(); return; }
+                    String[] names = new String[list.size() + 1];
+                    names[0] = "تلقائي";
+                    for (int i = 0; i < list.size(); i++) {
+                        android.speech.tts.Voice v = list.get(i);
+                        names[i + 1] = v.getName() + " (" + v.getLocale() + (v.isNetworkConnectionRequired() ? ", إنترنت" : "") + ")";
+                    }
+                    new android.app.AlertDialog.Builder(MainActivity.this).setTitle("اختر الصوت").setItems(names, new android.content.DialogInterface.OnClickListener() {
+                        @Override public void onClick(android.content.DialogInterface d, int w) {
+                            s.edit().putString("tts_voice", w == 0 ? "" : list.get(w - 1).getName()).apply();
+                            Toast.makeText(MainActivity.this, "تم، جرب زر تجربة الصوت", Toast.LENGTH_SHORT).show();
+                        }
+                    }).show();
+                } catch (Exception e) { Toast.makeText(MainActivity.this, "ما قدرت أعرض الأصوات", Toast.LENGTH_SHORT).show(); }
+            }
+        };
+        pickTts = eng.length() > 0 ? new TextToSpeech(this, l, eng) : new TextToSpeech(this, l);
+    }
+
     private void buildSettings() {
         final SharedPreferences s = getSharedPreferences("settings", MODE_PRIVATE);
         LinearLayout root = page("الإعدادات", "خصص إنستينكت بالطريقة اللي بتريحك", true);
@@ -1325,6 +1378,20 @@ public class MainActivity extends Activity {
         float rv = s.getFloat("tts_rate", 0.95f);
         addOptions(voice, new String[]{"بطيء", "عادي", "سريع"}, rv < 0.85f ? 0 : rv < 1.05f ? 1 : 2,
                 new OnPick() { @Override public void pick(int i) { s.edit().putFloat("tts_rate", i == 0 ? 0.75f : i == 1 ? 0.95f : 1.2f).apply(); } });
+        voice.addView(Ui.label(this, "نبرة الصوت"));
+        float tpv = s.getFloat("tts_pitch", 1.0f);
+        addOptions(voice, new String[]{"أغلظ", "عادي", "أرفع"}, tpv < 0.95f ? 0 : tpv < 1.1f ? 1 : 2,
+                new OnPick() { @Override public void pick(int i) { s.edit().putFloat("tts_pitch", i == 0 ? 0.85f : i == 1 ? 1.0f : 1.2f).apply(); } });
+        TextView engBtn = Ui.button(this, "اختيار محرك الصوت", false);
+        engBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { pickEngine(); } });
+        voice.addView(engBtn);
+        TextView voiceBtn = Ui.button(this, "اختيار الصوت", false);
+        voiceBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { pickVoice(); } });
+        voice.addView(voiceBtn);
+        TextView testBtn = Ui.button(this, "تجربة الصوت", true);
+        Ui.btnIcon(testBtn, R.drawable.ic_volume);
+        testBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeSay(MainActivity.this, "أهلا يا معلم، هاد صوتي الجديد. كيف سمعتني؟"); } });
+        voice.addView(testBtn);
         root.addView(voice);
 
         LinearLayout pr = Ui.card(this);
@@ -1418,7 +1485,7 @@ public class MainActivity extends Activity {
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.6");
+        ver.setText("الإصدار 2.7");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
