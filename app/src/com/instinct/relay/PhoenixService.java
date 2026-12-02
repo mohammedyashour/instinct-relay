@@ -167,6 +167,32 @@ public class PhoenixService extends Service {
 
     private void beep() { try { new ToneGenerator(AudioManager.STREAM_MUSIC, 80).startTone(ToneGenerator.TONE_PROP_BEEP, 150); } catch (Exception ignored) {} }
 
+    // Google's recognizer plays start/stop sounds on the media/notification/system streams. We mute those streams for a moment around each start and stop,
+    // and only unmute what we muted ourselves. This cannot be guaranteed on every phone (some play the sound from the Google app on another route).
+    private final boolean[] mutedByUs = new boolean[3];
+    private final int[] QS = {AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM};
+    private final Runnable unquiet = new Runnable() { @Override public void run() { unquietNow(); } };
+    private void quiet(long ms) {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            for (int k = 0; k < QS.length; k++) {
+                if (mutedByUs[k]) continue;
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= 23 && am.isStreamMute(QS[k])) continue;
+                    am.adjustStreamVolume(QS[k], AudioManager.ADJUST_MUTE, 0); mutedByUs[k] = true;
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+        h.removeCallbacks(unquiet); h.postDelayed(unquiet, ms);
+    }
+    private void unquietNow() {
+        h.removeCallbacks(unquiet);
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            for (int k = 0; k < QS.length; k++) if (mutedByUs[k]) { try { am.adjustStreamVolume(QS[k], AudioManager.ADJUST_UNMUTE, 0); } catch (Throwable ignored) {} mutedByUs[k] = false; }
+        } catch (Throwable ignored) {}
+    }
+
     private void killRec() {
         if (rec != null) { try { rec.setRecognitionListener(null); rec.cancel(); rec.destroy(); } catch (Exception ignored) {} rec = null; }
     }
@@ -181,7 +207,7 @@ public class PhoenixService extends Service {
                 @Override public void onBeginningOfSpeech() {}
                 @Override public void onRmsChanged(float v) { PhoenixScreen.level = Math.max(0f, Math.min(1f, (v + 2f) / 12f)); }
                 @Override public void onBufferReceived(byte[] b) {}
-                @Override public void onEndOfSpeech() {}
+                @Override public void onEndOfSpeech() { quiet(1100); }
                 @Override public void onPartialResults(Bundle p) {
                     ArrayList<String> l = p.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if (l == null || l.isEmpty()) return;
@@ -189,11 +215,11 @@ public class PhoenixService extends Service {
                     for (String a : l) if (WAKE.matcher(PollService.normAr(a)).find()) { PhoenixScreen.set("listening", "", ""); PhoenixScreen.open(PhoenixService.this); return; }
                 }
                 @Override public void onEvent(int t, Bundle p) {}
-                @Override public void onResults(Bundle r) { errStreak = 0; onText(r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)); }
+                @Override public void onResults(Bundle r) { quiet(1100); errStreak = 0; onText(r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)); }
                 @Override public void onError(int e) {
-                    errStreak++;
+                    quiet(1100); errStreak++;
                     if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { status("ما في إذن المايك. افتح صفحة فينكس واسمح"); stopSelf(); return; }
-                    if (cmdMode && (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) { cmdMode = false; status("ما سمعتك، قول «هاي فينكس» تاني"); PhoenixScreen.set("idle", null, "ما سمعتك، جرب تاني"); }
+                    if (cmdMode && (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) { cmdMode = false; status("انتهت المحادثة، قول «هاي فينكس»"); PhoenixScreen.set("idle", null, null); }
                     long d = e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 1500 : (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) ? 250 : 1200;
                     if (errStreak > 20) { d = 6000; status("الاستماع متقطع (خطأ " + e + "). تأكد من الإنترنت وخدمة Google"); }
                     h.postDelayed(relisten, d);
@@ -204,6 +230,7 @@ public class PhoenixService extends Service {
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, getSharedPreferences("settings", MODE_PRIVATE).getString("ph_lang", "ar"));
             i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4);
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+            quiet(1100);
             rec.startListening(i);
         } catch (Throwable t) {
             status("تعذر تشغيل التعرف على الصوت: " + t.getClass().getSimpleName());
@@ -211,8 +238,16 @@ public class PhoenixService extends Service {
         }
     }
 
+    private static boolean isBye(String heard) {
+        String t = " " + PollService.normAr(heard) + " ";
+        String[] w = {"شكرا", "يسلمو", "خلص", "خلصنا", "باي", "مع السلامه", "بس هيك", "كفايه", "بلاش", "اسكت", "وقف", "bye", "thanks", "stop"};
+        for (String x : w) if (t.contains(" " + x + " ")) return true;
+        return false;
+    }
+
     private void onText(ArrayList<String> alts) {
         if (alts == null || alts.isEmpty()) { h.postDelayed(relisten, 250); return; }
+        if (cmdMode && PhoenixActions.pending == null && isBye(alts.get(0))) { cmdMode = false; PhoenixScreen.set("idle", null, null); h.postDelayed(relisten, 300); return; }
         if (cmdMode) { cmdMode = false; if (PhoenixActions.pending != null) confirmReply(alts.get(0)); else handle(alts.get(0)); return; }
         for (String a : alts) {
             Matcher m = WAKE.matcher(PollService.normAr(a));
@@ -267,15 +302,36 @@ public class PhoenixService extends Service {
     }
 
     private void deliver(final android.content.Context ctx, final String say, final String q) {
+        h.post(new Runnable() { @Override public void run() { unquietNow(); } });
         PhoenixScreen.set("speaking", q, say);
         final Runnable done = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() {
             busy = false;
-            if (PhoenixActions.pending != null) { cmdMode = true; PhoenixScreen.set("listening", null, null); } // waiting for أرسل / إلغاء
-            else PhoenixScreen.set("idle", null, null);
+            cmdMode = true; PhoenixScreen.set("listening", null, null); // stay in conversation: listen again right after speaking (also covers the SMS yes/no)
             h.postDelayed(relisten, 400);
         } }); } };
-        if (Orus.enabled(ctx)) Orus.speak(ctx, say.length() > 1500 ? say.substring(0, 1500) : say, done, new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(say, done); } }); } });
-        else h.post(new Runnable() { @Override public void run() { sysSpeak(say, done); } });
+        speakChunks(ctx, chunk(say), 0, done);
+    }
+
+    private static ArrayList<String> chunk(String t) {
+        ArrayList<String> out = new ArrayList<String>();
+        String r = t.trim();
+        while (r.length() > 900) {
+            int cut = -1;
+            for (int i = 900; i > 300; i--) { char c = r.charAt(i); if (c == '.' || c == '؟' || c == '?' || c == '!' || c == '\n' || c == '،') { cut = i + 1; break; } }
+            if (cut < 0) cut = 900;
+            out.add(r.substring(0, cut).trim()); r = r.substring(cut).trim();
+        }
+        if (r.length() > 0) out.add(r);
+        return out;
+    }
+
+    // speaks every part in order (the whole answer, not a cut-off), then runs done
+    private void speakChunks(final android.content.Context ctx, final ArrayList<String> parts, final int i, final Runnable done) {
+        if (i >= parts.size()) { done.run(); return; }
+        final String part = parts.get(i);
+        final Runnable next = new Runnable() { @Override public void run() { speakChunks(ctx, parts, i + 1, done); } };
+        if (Orus.enabled(ctx)) Orus.speak(ctx, part, next, new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(part, next); } }); } });
+        else h.post(new Runnable() { @Override public void run() { sysSpeak(part, next); } });
     }
 
     private void sysSpeak(final String text, final Runnable done) {
@@ -301,11 +357,25 @@ public class PhoenixService extends Service {
         });
     }
 
+    // app swiped away: some phones stop the service with it. Ask the system to start it again in a moment (only if auto-start is on and he did not stop it)
+    @Override public void onTaskRemoved(Intent rootIntent) {
+        try {
+            if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_auto", true)) {
+                Intent i = new Intent(this, PhoenixService.class);
+                android.app.PendingIntent pi = Build.VERSION.SDK_INT >= 26
+                    ? android.app.PendingIntent.getForegroundService(this, 77, i, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE)
+                    : android.app.PendingIntent.getService(this, 77, i, android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+                ((android.app.AlarmManager) getSystemService(ALARM_SERVICE)).setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1500, pi);
+            }
+        } catch (Throwable ignored) {}
+        super.onTaskRemoved(rootIntent);
+    }
+
     @Override public void onDestroy() {
         running = false;
         h.removeCallbacksAndMessages(null);
         killRec();
         try { if (sysTts != null) sysTts.shutdown(); } catch (Exception ignored) {}
-        super.onDestroy();
+        unquietNow(); super.onDestroy();
     }
 }

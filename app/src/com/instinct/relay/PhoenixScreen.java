@@ -164,13 +164,14 @@ public class PhoenixScreen extends Activity {
         if (stateTv == null) return;
         String lab = "listening".equals(state) ? "بسمعك..." : "thinking".equals(state) ? "عم فكّر..." : "speaking".equals(state) ? "عم جاوبك" : "جاهز";
         stateTv.setText(lab);
-        userTv.setText(user);
-        ansTv.setText(answer);
+        boolean showTxt = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_text", false);
+        userTv.setText(showTxt ? user : "");
+        ansTv.setText(showTxt ? answer : "");
         orb.setState(state);
         boolean pend = PhoenixActions.pending != null;
         confirmRow.setVisibility(pend ? View.VISIBLE : View.GONE);
         h.removeCallbacks(autoClose);
-        if (!pend && "idle".equals(state) && answer.length() > 0) h.postDelayed(autoClose, 7000);
+        if (!pend && "idle".equals(state)) h.postDelayed(autoClose, 5000);
     }
 
     @Override protected void onDestroy() {

@@ -65,7 +65,7 @@ public class PhoenixActivity extends Activity {
         TextView sms = Ui.button(this, "السماح بإرسال الرسائل (SMS) بأمر صوتي", false);
         sms.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { requestPermissions(new String[]{"android.permission.READ_CONTACTS", "android.permission.CALL_PHONE"}, 9); } });
         ctl.addView(sms);
-        ctl.addView(Ui.label(this, "بأوامر الصوت بقدر: أتصل بحدا (عبر تطبيق الهاتف الرسمي)، أحط منبه، أفتح تطبيق، أجهّز رسالة واتساب، أو أبعت SMS. الـ SMS ما بنبعت إلا بعد ما تقول «أرسل» أو تضغط إرسال."));
+        ctl.addView(Ui.label(this, "بأوامر الصوت بقدر: أتصل بحدا (عبر تطبيق الهاتف الرسمي)، أحط منبه، أفتح تطبيق، أجهّز رسالة واتساب، أو أبعت SMS. للـ SMS بقرألك الرسالة وبسألك، وبعد ما تقول «أرسل» بفتحلك الرسالة جاهزة وإنت بتضغط إرسال."));
         TextView auto = Ui.button(this, "التشغيل التلقائي: " + (s.getBoolean("ph_auto", true) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);
         auto.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             boolean n = !s.getBoolean("ph_auto", true); s.edit().putBoolean("ph_auto", n).apply();
@@ -73,6 +73,12 @@ public class PhoenixActivity extends Activity {
             if (n && hasMic()) startPhoenix(false);
         } });
         ctl.addView(auto);
+        TextView txt = Ui.button(this, "إظهار النص على الشاشة: " + (s.getBoolean("ph_text", false) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);
+        txt.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            boolean n = !s.getBoolean("ph_text", false); s.edit().putBoolean("ph_text", n).apply();
+            ((TextView) v).setText("إظهار النص على الشاشة: " + (n ? "شغال" : "مطفي") + " (اضغط للتبديل)");
+        } });
+        ctl.addView(txt);
         ctl.addView(Ui.label(this, "شغال: فينكس بيبدأ لحاله لما تفتح التطبيق، وبعد تشغيل الجهاز، وإذا أندرويد أوقفه. أندرويد 14 بيمنع المايك بالخلفية، فلو رفض بتجيك إشعار بضغطة وحدة."));
         TextView batt = Ui.button(this, "إعفاء من توفير البطارية (مهم عشان ما ينقتل)", false);
         batt.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { askBattery(); } });
