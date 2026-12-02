@@ -37,6 +37,7 @@ public class PhoenixService extends Service {
     private final Handler h = new Handler(Looper.getMainLooper());
     private SpeechRecognizer rec;
     private boolean cmdMode, busy;
+    private volatile boolean wakeRec;
     private int errStreak;
     private long lastTurn;
     private final ArrayList<String[]> hist = new ArrayList<String[]>();
@@ -79,13 +80,13 @@ public class PhoenixService extends Service {
                 return START_NOT_STICKY;
             }
             running = true;
-            if (!SpeechRecognizer.isRecognitionAvailable(this)) { status("الجهاز ما عنده خدمة تعرف على الصوت (Google)"); stopSelf(); return START_NOT_STICKY; }
+            if (!OfflineAi.offlineMode(this) && !SpeechRecognizer.isRecognitionAvailable(this)) { status("الجهاز ما عنده خدمة تعرف على الصوت (Google)"); stopSelf(); return START_NOT_STICKY; }
             try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(100); } catch (Exception ignored) {}
             status("أسمعك، قول «هاي فينكس»");
             if (ACT_ASK.equals(act)) { cmdMode = true; beep(); PhoenixScreen.set("listening", "", ""); PhoenixScreen.open(this); }
             h.postDelayed(relisten, 400);
-        } else if (ACT_ASK.equals(act) && !busy) {
-            cmdMode = true; beep();
+        } else if (ACT_ASK.equals(act) && (!busy || wakeRec)) {
+            cmdMode = true; beep(); if (wakeRec) OfflineAi.stopRecording();
             PhoenixScreen.set("listening", "", ""); PhoenixScreen.open(this);
             h.removeCallbacks(relisten);
             killRec();
@@ -200,7 +201,7 @@ public class PhoenixService extends Service {
     private void listen() {
         if (!running || busy) return;
         killRec();
-        if (cmdMode && OfflineAi.offlineMode(this)) { offlineTurn(); return; }
+        if (OfflineAi.offlineMode(this)) { offlineTurn(!cmdMode); return; }
         try {
             rec = SpeechRecognizer.createSpeechRecognizer(this);
             rec.setRecognitionListener(new RecognitionListener() {
@@ -239,25 +240,42 @@ public class PhoenixService extends Service {
         }
     }
 
-    // Offline conversation turn: record, recognise on the phone, answer with the local model. No internet is used.
-    private void offlineTurn() {
-        busy = true;
+    // Offline listening, no internet. wake=true: always listening, each speech segment is recognised on the phone and only used if it
+    // starts with "هاي فينكس" (everything else is thrown away, nothing is stored or sent). wake=false: one turn of the conversation.
+    private void offlineTurn(final boolean wake) {
+        busy = true; wakeRec = wake;
         final android.content.Context ctx = getApplicationContext();
-        PhoenixScreen.set("listening", "", "");
+        if (!wake) PhoenixScreen.set("listening", "", "");
         new Thread(new Runnable() { @Override public void run() {
             String heard = ""; String err = null;
             try {
-                if (!OfflineAi.ready(ctx)) err = "الوضع أوفلاين بس النماذج مو جاهزة. نزّلها من إعدادات الصوت بدون إنترنت.";
+                if (!OfflineAi.ready(ctx)) err = "الوضع أوفلاين بس النماذج مو جاهزة. نزّلها من صفحة فينكس بدون إنترنت.";
                 else {
                     float[] pcm = OfflineAi.record(ctx, null);
-                    if (pcm != null) { PhoenixScreen.set("thinking", "", ""); heard = OfflineAi.transcribe(ctx, pcm); }
+                    if (pcm != null) { if (!wake) PhoenixScreen.set("thinking", "", ""); heard = OfflineAi.transcribe(ctx, pcm); }
                 }
             } catch (Throwable t) { err = "تعذر فهم الكلام بدون إنترنت."; status("خطأ الأوفلاين: " + String.valueOf(t.getMessage())); }
             final String hh = heard, ee = err;
             h.post(new Runnable() { @Override public void run() {
-                busy = false;
-                if (ee != null) { cmdMode = false; deliver(ctx, ee, ""); return; }
-                if (hh.length() == 0) { cmdMode = false; status("انتهت المحادثة، اضغط فينكس لتحكي"); PhoenixScreen.set("idle", null, null); h.postDelayed(relisten, 300); return; }
+                busy = false; wakeRec = false;
+                if (!running) return;
+                if (wake && cmdMode) { h.postDelayed(relisten, 50); return; } // he tapped Phoenix while it was waiting: go straight to the conversation
+                if (ee != null) {
+                    if (wake) { status(ee); h.postDelayed(relisten, 15000); return; }
+                    cmdMode = false; deliver(ctx, ee, ""); return;
+                }
+                if (wake) {
+                    String n = PollService.normAr(hh);
+                    Matcher m = WAKE.matcher(n);
+                    if (!m.find()) { h.postDelayed(relisten, 50); return; } // not for Phoenix: dropped
+                    String rest = n.substring(Math.min(n.length(), m.end())).trim();
+                    PhoenixScreen.open(PhoenixService.this);
+                    if (rest.length() > 2) { handle(rest); return; }
+                    cmdMode = true; beep(); status("تفضل، أنا أسمعك"); PhoenixScreen.set("listening", "", "");
+                    h.postDelayed(relisten, 250);
+                    return;
+                }
+                if (hh.length() == 0) { cmdMode = false; status("انتهت المحادثة، قول «هاي فينكس»"); PhoenixScreen.set("idle", null, null); h.postDelayed(relisten, 300); return; }
                 cmdMode = false;
                 if (PhoenixActions.pending != null) confirmReply(hh);
                 else if (isBye(hh)) { PhoenixScreen.set("idle", null, null); h.postDelayed(relisten, 300); }

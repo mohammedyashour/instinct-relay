@@ -48,7 +48,7 @@ public class OfflineAiUi {
             if (!OfflineAi.ready(a)) Toast.makeText(a, "نزّل نموذج الكلام ونموذج المحادثة تحت أول", Toast.LENGTH_LONG).show();
             OfflineAi.setMode(a, "offline"); fill(a, box); } });
         head.addView(of);
-        head.addView(Ui.label(a, "بالأوفلاين: اضغط زر فينكس بالإشعار أو التايل ليبدأ يسمعك (كلمة «هاي فينكس» بتعتمد على خدمة Google بالنظام وما بتنحسب أوفلاين). الأوفلاين بحاجة معالج 64 بت حديث وذاكرة كافية، وما جربته على جهازك."));
+        head.addView(Ui.label(a, "بالأوفلاين فينكس بيسمع دايماً بدون إنترنت: كل جملة بتنفهم على الجوال، وإذا ما بدأت بـ «هاي فينكس» بتنرمي وما بتنحفظ ولا بتنبعت. هالسماع المستمر بيستهلك بطارية ومعالج (الجوال ممكن يسخن)، ودقة التقاط «هاي فينكس» غير مجرّبة. تقدر كمان تضغط زر فينكس بالإشعار ليسمعك فوراً. الأوفلاين بحاجة معالج 64 بت حديث وذاكرة كافية."));
         if (!OfflineAi.cpuOk()) head.addView(Ui.label(a, "تنبيه: هالمعالج ما بيدعم تشغيل نموذج المحادثة المحلي."));
         TextView chat = Ui.button(a, "فتح محادثة نصية بدون إنترنت", true);
         chat.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { a.startActivity(new android.content.Intent(a, OfflineChatActivity.class)); } });
