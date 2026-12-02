@@ -654,6 +654,14 @@ public class PollService extends Service {
 
     private static boolean hasArticle(String raw) { String t = normAr(raw); return t.length() > 3 && (t.startsWith("ال") || t.startsWith("al") || t.startsWith("el") || t.startsWith("ul")); }
 
+    private static boolean isGeneric(String t) {
+        String k = skel(t);
+        return k.length() > 0 && (k.equals(skel("ابو")) || k.equals(skel("abo")) || k.equals(skel("abu")) || k.equals(skel("ابا")) || k.equals(skel("ابي"))
+            || k.equals(skel("ام")) || k.equals(skel("um")) || k.equals(skel("umm")) || k.equals(skel("om")) || k.equals(skel("ابن")) || k.equals(skel("bin")) || k.equals(skel("ibn"))
+            || k.equals(skel("عبد")) || k.equals(skel("abd")) || k.equals(skel("abed")) || k.equals(skel("abdel")) || k.equals(skel("abdul")) || k.equals(skel("abdal"))
+            || k.equals(skel("ست")) || k.equals(skel("sitt")) || k.equals(skel("الحاج")) || k.equals(skel("hajj")) || k.equals(skel("haj")) || k.equals(skel("dr")) || k.equals(skel("د")));
+    }
+
     /** 0 = no match, 30 = sound-alike with the same article pattern (ال / al / el), 20 = sound-alike but article differs. */
     static int skelTier(String[] qt, String contactName) {
         String[] raw = normAr(contactName).replaceAll("(^| )(al|el|ul|ال) ", "$1$2").split(" "); // "El Ezz" -> "Elezz"
@@ -662,9 +670,12 @@ public class PollService extends Service {
         for (String t : raw) { String k = skel(t); if (k.length() > 0) { cs.add(k); ca.add(hasArticle(t)); } }
         boolean[] used = new boolean[cs.size()];
         boolean mismatch = false;
+        boolean anyDistinct = false;
+        for (String q : qt) if (skel(q).length() > 0 && !isGeneric(q)) anyDistinct = true;
         for (String q : qt) {
             String qs = skel(q);
             if (qs.length() == 0) continue;
+            boolean generic = anyDistinct && isGeneric(q); // "ابو/abo/abu" alone never makes a match; the distinctive word must
             boolean hit = false;
             for (int i = 0; i < cs.size() && !hit; i++) {
                 if (used[i]) continue;
@@ -672,7 +683,7 @@ public class PollService extends Service {
                 boolean ok = qs.length() == 1 ? c.equals(qs) : (c.startsWith(qs) || cn.startsWith(qn) || qs.startsWith(cn) && cn.length() >= 2 && cn.length() >= qn.length() - 1);
                 if (ok) { used[i] = true; hit = true; if (hasArticle(q) != ca.get(i)) mismatch = true; }
             }
-            if (!hit) return 0;
+            if (!hit) { if (generic) { mismatch = true; continue; } return 0; }
         }
         return mismatch ? 20 : 30;
     }
@@ -711,6 +722,8 @@ public class PollService extends Service {
                 if (dn == null || num == null) continue;
                 String key = num.replaceAll("[^0-9+]", "");
                 if (key.length() < 3) continue;
+                String digits = key.replaceAll("[^0-9]", "");
+                String nkey = digits.length() > 9 ? digits.substring(digits.length() - 9) : digits; // same number written +972/00972/05..
                 String nn = normAr(dn);
                 String nd = " " + nn + " ";
                 int score = 0;
@@ -722,7 +735,7 @@ public class PollService extends Service {
                     else score = skelTier(toks, dn);                  // 30 sound-alike, 20 sound-alike with different article
                 }
                 if (score == 0) continue;
-                if (!seen.add(nn + "|" + key)) continue;
+                if (!seen.add(nn + "|" + nkey)) continue;
                 cands.add(new Object[]{dn, key, Integer.valueOf(score), Integer.valueOf(lev(nn, q))});
             }
         } catch (Exception e) {
@@ -760,6 +773,12 @@ public class PollService extends Service {
             return;
         }
         cmdStatus(ctx, cands.size() == 1 ? "اتصال بالاسم: لقيت تطابق ضعيف واحد، أكّد من الإشعار قبل الاتصال" : "اتصال بالاسم: النتائج متقاربة، اختر من الإشعارات (الأقرب أولاً)");
+        java.util.ArrayList<Object[]> shown = new java.util.ArrayList<Object[]>();
+        for (Object[] c : cands) if ((Integer) c[2] == topTier) shown.add(c); // only the tied top-tier candidates, never weaker ones
+        java.util.HashSet<String> seenNum = new java.util.HashSet<String>();
+        java.util.ArrayList<Object[]> uniq = new java.util.ArrayList<Object[]>();
+        for (Object[] c : shown) { String d = ((String) c[1]).replaceAll("[^0-9]", ""); if (seenNum.add(d.length() > 9 ? d.substring(d.length() - 9) : d)) uniq.add(c); }
+        cands.clear(); cands.addAll(uniq);
         int n = Math.min(5, cands.size());
         for (int i = n - 1; i >= 0; i--) { // post the best last so it shows on top
             Object[] c = cands.get(i);
