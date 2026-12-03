@@ -160,7 +160,7 @@ public class AccountActivity extends Activity {
                     toast("تم النسخ. رح تنمسح الحافظة تلقائياً بعد دقيقة");
                     final ClipboardManager fcm = cm;
                     new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                        try { if (android.os.Build.VERSION.SDK_INT >= 28) fcm.clearPrimaryClip(); else fcm.setPrimaryClip(ClipData.newPlainText("", "")); } catch (Throwable ignored) {}
+                        try { ClipData cur = fcm.getPrimaryClip(); if (cur == null || cur.getItemCount() == 0 || cur.getItemAt(0).getText() == null || !blob.contentEquals(cur.getItemAt(0).getText())) return; if (android.os.Build.VERSION.SDK_INT >= 28) fcm.clearPrimaryClip(); else fcm.setPrimaryClip(ClipData.newPlainText("", "")); } catch (Throwable ignored) {}
                     }, 60000);
                 })
                 .setNeutralButton("مشاركة", null).setNegativeButton("تم", null).create();

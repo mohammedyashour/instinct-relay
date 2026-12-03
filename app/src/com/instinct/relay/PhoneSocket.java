@@ -73,8 +73,10 @@ final class PhoneSocket {
     }
 
     /** Fetch what is waiting. Serialized with the periodic poll so counters and `after` never race. */
+    private static long lastPoke;
     private static void poke() {
         if (h == null) return;
+        synchronized (LOCK) { long n = System.currentTimeMillis(); if (n - lastPoke < 5000L) return; lastPoke = n; } // battery guard: at most one nudge-poll per 5 s (the 5-min poll is the backstop)
         h.post(() -> { try { synchronized (Mailbox.class) { Mailbox.pollOnce(app, 0); } } catch (Throwable ignored) {} });
     }
 }

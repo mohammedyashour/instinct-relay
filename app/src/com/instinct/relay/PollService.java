@@ -268,7 +268,7 @@ public class PollService extends Service {
         PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "instinct:poll");
         wl.acquire(20000L);
         if (Account.isPublic()) { // linked public build: per-phone mailbox instead of the shared Drive file
-            PhoneSocket.start(this);
+            try { PhoneSocket.start(this); } catch (Throwable ignored) {}
             try { synchronized (Mailbox.class) { Mailbox.pollOnce(this, 0); } } finally { try { wl.release(); } catch (Throwable ignored) {} }
             return;
         }
