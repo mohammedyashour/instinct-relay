@@ -3,6 +3,16 @@ import { PhoneAccount } from "./account.js";
 import { RateLimiter, CodeIndex } from "./limit.js";
 import { json, E404, E429, authPhone, E401, E400, readText, PHONE_ID } from "./util.js";
 export { PairSession, PhoneAccount, RateLimiter, CodeIndex };
+// IPv6 -> first 4 groups (/64), with "::" expanded first (2001:db8::1 -> 2001:0db8:0000:0000).
+export function v6prefix(ip) {
+  try {
+    ip = ip.split("%")[0].toLowerCase();
+    const [h, t] = ip.includes("::") ? ip.split("::") : [ip, null];
+    const hg = h ? h.split(":") : [], tg = t ? t.split(":") : [];
+    const g = t === null ? hg : [...hg, ...Array(Math.max(0, 8 - hg.length - tg.length)).fill("0"), ...tg];
+    return g.slice(0, 4).map((x) => x.padStart(4, "0")).join(":") + "::/64";
+  } catch { return ip; }
+}
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => ALPHA[x % 32]).join("");
 
@@ -19,13 +29,36 @@ const cors = (req, env, res) => {
   if (o && allow.includes(o)) { h.set("access-control-allow-origin", o); h.set("vary", "origin"); h.set("access-control-allow-headers", "authorization,content-type,x-wait-secret"); h.set("access-control-allow-methods", "GET,POST,DELETE,OPTIONS"); }
   return res.status === 101 ? res : new Response(res.body, { status: res.status, headers: h, webSocket: res.webSocket });
 };
+let cspCache = null;
+async function pageResponse(env, req) {
+  const a = await env.ASSETS.fetch(new Request(new URL("/pairing.html", req.url), { method: "GET" }));
+  if (!a.ok) return E404();
+  const html = await a.text();
+  if (!cspCache) { // hashes of exactly the inline script/style blocks in the deployed page (no unsafe-inline for scripts)
+    const hs = async (re) => { const o = []; for (const m of html.matchAll(re)) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(m[1])); o.push(`'sha256-${btoa(String.fromCharCode(...new Uint8Array(d)))}'`); } return o.join(" "); };
+    const sc = await hs(/<script(?![^>]*\ssrc)[^>]*>([\s\S]*?)<\/script>/g), st = await hs(/<style[^>]*>([\s\S]*?)<\/style>/g);
+    cspCache = ["default-src 'none'", `script-src ${sc}`, `style-src ${st}`, "style-src-attr 'unsafe-inline'", "img-src data:", "connect-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join("; ");
+  }
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": cspCache, "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-store", "x-frame-options": "DENY" } });
+}
 const handle = {
   async fetch(req, env) {
     const url = new URL(req.url);
     let ip = req.headers.get("cf-connecting-ip") || "local";
-    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":") + "::/64"; // IPv6: rate-limit per /64 (approx; compressed forms normalised by Cloudflare)
+    if (ip.includes(":")) ip = v6prefix(ip);
     const p = url.pathname.split("/").filter(Boolean);
+    if (req.headers.has("x-phone-id")) return E400(); // internal header: never trusted from clients
     try {
+      if (req.method === "GET" && (p.length === 0 || (p.length === 1 && p[0] === "pairing.html"))) return pageResponse(env, req);
+      // Unlisted APK download: /dl/<random token>/instinct-relay.apk (token is the access control; noindex)
+      if ((req.method === "GET" || req.method === "HEAD") && p[0] === "dl" && p.length === 3 && /^[A-Za-z0-9_-]{16,32}$/.test(p[1]) && p[2] === "instinct-relay.apk") {
+        const a = await env.ASSETS.fetch(req);
+        if (!a.ok && a.status !== 206) return E404();
+        const h = new Headers(a.headers);
+        h.set("content-type", "application/vnd.android.package-archive"); h.set("content-disposition", 'attachment; filename="instinct-relay.apk"');
+        h.set("x-robots-tag", "noindex, nofollow"); h.set("cache-control", "private, no-store"); h.set("x-content-type-options", "nosniff");
+        return new Response(a.body, { status: a.status, headers: h });
+      }
       if (req.method === "GET" && p[0] === "health") return json({ ok: true });
 
       if (req.method === "POST" && p[0] === "pair" && p[1] === "new" && p.length === 2) {
@@ -52,14 +85,16 @@ const handle = {
         return env.PAIR.get(env.PAIR.idFromName(p[1])).fetch(new Request(`https://p/${p[2]}?sid=${p[1]}`, { method: req.method, body: req.method === "POST" ? body : undefined, headers: req.headers }));
       }
       // Phone-signed account routes: /devices, /devices/{id}, /devices/{id}/sections, /relay/phone
-      if (p[0] === "devices" || (p[0] === "relay" && p[1] === "phone")) {
-        if (await limited(env, "acct:" + ip, 120, 60)) return E429();
+      if (p[0] === "devices" || p[0] === "account" || (p[0] === "box" && p[1] === "me") || (p[0] === "relay" && p[1] === "phone")) {
+        if (p[0] === "account" && p[1] === "assistant-token" && req.method === "POST" && (await limited(env, "tok:" + ip, 10, 3600))) return E429();
+        if (await limited(env, "acct:" + ip, 300, 60)) return E429();
         const isWs = req.headers.get("upgrade") === "websocket";
-        const body = isWs || req.method === "GET" || req.method === "DELETE" ? "" : await readText(req, 2048);
+        const body = isWs || req.method === "GET" || req.method === "DELETE" ? "" : await readText(req, p[0] === "box" ? 1100000 : 2048);
         const who = await authPhone(req, body, url);
         if (!who) return E401();
         const stub = env.ACCOUNT.get(env.ACCOUNT.idFromName(who.phoneId));
         const h = new Headers(req.headers); h.set("x-phone-id", who.phoneId);
+        if (isWs) return stub.fetch(new Request(req, { headers: h })); // keep the upgrade request intact so close frames propagate
         return stub.fetch(new Request(req.url, { method: req.method, headers: h, body: body || undefined }));
       }
       // Site (browser, Bearer device token): list linked devices, sign out itself. Revoking OTHER devices is phone-only.
@@ -70,6 +105,11 @@ const handle = {
         const pid = url.searchParams.get("phone");
         if (!pid || !PHONE_ID.test(pid)) return E401();
         return env.ACCOUNT.get(env.ACCOUNT.idFromName(pid)).fetch(req);
+      }
+      // Assistant side of the mailbox (Bearer assistant token, scoped to this phone only)
+      if (p[0] === "box" && PHONE_ID.test(p[1] || "") && ["cmd", "reply", "mem"].includes(p[2])) {
+        if (await limited(env, "box:" + ip, 300, 60)) return E429();
+        return env.ACCOUNT.get(env.ACCOUNT.idFromName(p[1])).fetch(req);
       }
       // Site relay: /relay/site/{phoneId} with Authorization: Bearer <device token>  or Sec-WebSocket-Protocol bearer.<token> for browsers
       if (p[0] === "relay" && p[1] === "site" && PHONE_ID.test(p[2] || "") && p.length === 3) {

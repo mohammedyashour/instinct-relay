@@ -20,3 +20,9 @@ See CONTRACT-v1-FROZEN.md (v1 + "v1.1 CHANGES" + v1.2). Summary: ECDSA P-256 pho
 
 ## v1.1
 See CONTRACT-v1-FROZEN.md section 'v1.1 CHANGES'. QA fixes implemented: wait secret hash, 6-digit verify code, WS token via subprotocol, approve race serialised, ts validation, body caps, phone-id format, exp check both ways, revoke-all, Host in signature, CORS allowlist. Short manual code via CodeIndex DO.
+
+## Mailbox (M2)
+See MAILBOX-CONTRACT-M2.md. Tests: node test/mailbox.mjs (30 checks, ~80 s).
+
+## FCM push (v1.3)
+Optional closed-app nudges: phone registers its FCM token via signed `PUT /box/me/push`; on each cmd frame the server sends a data-only high-priority FCM message (see MAILBOX-CONTRACT-M2.md v1.3). Requires the `FCM_SA_JSON` Worker secret (Google service account JSON, set via `wrangler secret put` - never committed). Without the secret, push is skipped and the WebSocket nudge path is unchanged. Tests for the push endpoints: see the FCM block in test output; mailbox suite covers the rest.

@@ -85,6 +85,9 @@ r = await signed("GET", "/devices"); ok((await r.json()).devices.length === 0, "
 const e1 = await (await f("/pair/AAAAAAAAAAAAAAAAAAAAAA/wait", { headers: WS })).text();
 const e2 = await (await f(`/pair/${s1.sid}/wait`, { headers: WS })).text();
 ok(e1 === e2, "unknown vs consumed session: identical error body");
+// page + CSP
+r = await f("/"); const csp = r.headers.get("content-security-policy") || ""; const html = await r.text();
+ok(r.status === 200 && html.includes("<html") && csp.includes("default-src 'none'") && /script-src 'sha256-/.test(csp) && !/script-src[^;]*unsafe/.test(csp) && csp.includes("connect-src 'self'") && r.headers.get("referrer-policy") === "no-referrer", "page served same-origin with strict CSP (hash-only scripts)");
 // extra: security fixes
 r = await f("/pair/new", { method: "POST", body: "x".repeat(5000) }); ok(r.status === 400, "oversized body rejected up front");
 { const x = await (await f("/pair/new", { method: "POST", body: JSON.stringify({ browser_pub: bpub, wait_hash: wh }) })).json();

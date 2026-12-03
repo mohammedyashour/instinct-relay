@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { Box } from "./box.js";
 import { json, E404, E401, E400, rand, sha256, ctEq, readJson, b64u, PHONE_ID } from "./util.js";
 
 const TOKEN_TTL = 30 * 24 * 3600 * 1000;
@@ -10,10 +11,13 @@ const DEFAULT_SECTIONS = ["relay"]; // health/memory OFF until the phone opts in
 // One DO per phone (id = hash of its ECDSA P-256 key). Holds linked devices and relays ciphertext.
 // The server sees only: device id, section tag, size. Payload is opaque ciphertext.
 export class PhoneAccount extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.box = new Box(this); }
+  async alarm() { await this.box.gc(); }
   async fetch(req) {
     const u = new URL(req.url); const p = u.pathname.split("/").filter(Boolean);
     if (p[0] === "internal" && p[1] === "add") return this.add(req);
     if (p[0] === "devices") return this.devices(req, p);
+    if (p[0] === "account" || p[0] === "box") return this.box.handle(req, p, u, req.headers.has("x-phone-id"));
     if (p[0] === "site") return this.siteDevices(req, p, u);
     if (p[0] === "relay") return this.relay(req, p, u);
     return E404();
@@ -85,6 +89,9 @@ export class PhoneAccount extends DurableObject {
     if (req.headers.get("upgrade") !== "websocket") return E404();
     const pair = new WebSocketPair(); const [client, server] = Object.values(pair);
     if (p[1] === "phone") {
+      // A mailbox must exist (a linked device or an issued assistant token): unknown / wiped phones cannot open sockets.
+      const has = (await this.ctx.storage.get("atok")) || (await this.list()).some((d) => !d.revoked && d.exp > Date.now());
+      if (!has) return E404();
       this.ctx.acceptWebSocket(server, ["phone"]);
     } else {
       const d = await this.siteAuth(req, u); if (!d) return E401();
