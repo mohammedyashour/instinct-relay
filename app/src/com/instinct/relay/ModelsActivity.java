@@ -84,7 +84,7 @@ public class ModelsActivity extends Activity {
         Ui.rtl(root);
         setContentView(sv);
         refresh();
-        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 5); // so the download notification can show
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !getSharedPreferences("settings", MODE_PRIVATE).getBoolean("notif_asked", false) && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) { getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("notif_asked", true).apply(); requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 5); } // so the download notification can show
     }
     @Override protected void onResume() { super.onResume(); h.postDelayed(tick, 1000); refresh(); }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(tick); }
@@ -190,6 +190,8 @@ public class ModelsActivity extends Activity {
             bar(c, st.progress, t);
         } else if (paused) {
             bar(c, (int) Math.min(99, part.length() * 100 / (mb * 1000000L)), "متوقف · " + (part.length() / 1000000) + " MB منزّلة، بتقدر تكمل من وين وقف");
+            String last = ModelDl.lastNotes.get(key);
+            if (last != null && last.length() > 0) c.addView(Ui.label(this, last));
         } else if (!inst) {
             String last = ModelDl.lastNotes.get(key);
             if (last != null && last.length() > 0) c.addView(Ui.label(this, last));

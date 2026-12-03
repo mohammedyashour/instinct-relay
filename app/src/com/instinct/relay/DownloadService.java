@@ -14,7 +14,6 @@ import android.os.IBinder;
 public class DownloadService extends Service {
     static final int ID = 7311;
     static volatile DownloadService inst;
-    @Override public void onCreate() { super.onCreate(); inst = this; }
     @Override public void onDestroy() { if (inst == this) inst = null; super.onDestroy(); }
     @Override public IBinder onBind(Intent i) { return null; }
     @Override public int onStartCommand(Intent i, int f, int s) {
@@ -23,6 +22,7 @@ public class DownloadService extends Service {
         Notification n = build(this);
         try {
             if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC); else startForeground(ID, n);
+            inst = this; // only after startForeground succeeded, so stopSelf can never come first
         } catch (Throwable t) { android.util.Log.w("relay", "dl service fg failed: " + t); stopSelf(); return START_NOT_STICKY; }
         if (ModelDl.activeCount() == 0) stopSelf();
         return START_NOT_STICKY;

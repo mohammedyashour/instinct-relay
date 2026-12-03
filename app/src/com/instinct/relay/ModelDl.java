@@ -37,14 +37,14 @@ final class ModelDl {
         if (code >= 500 || code == 429 || code == 408) throw new Transient("السيرفر مشغول (HTTP " + code + ")، جرّب بعدين");
         throw new java.io.IOException("HTTP " + code);
     }
-    private static String sha256(File f, S st) throws Exception {
-        MessageDigest md = MessageDigest.getInstance("SHA-256");
+    /** Feeds the whole file into md (one pass) and returns the hex of a copy, so md can keep going if more bytes follow. */
+    private static String hashInto(File f, MessageDigest md, S st) throws Exception {
         InputStream pi = new java.io.BufferedInputStream(new FileInputStream(f), 1 << 16);
         byte[] hb = new byte[1 << 16]; int hn;
         while ((hn = pi.read(hb)) > 0) { md.update(hb, 0, hn); if (st.stop) { pi.close(); throw new java.io.IOException("STOP"); } }
         pi.close();
         StringBuilder hex = new StringBuilder();
-        for (byte b : md.digest()) hex.append(String.format("%02x", b));
+        for (byte b : ((MessageDigest) md.clone()).digest()) hex.append(String.format("%02x", b));
         return hex.toString();
     }
 
@@ -70,7 +70,7 @@ final class ModelDl {
                 if (resume) {
                     // a fully downloaded file (e.g. unpacking failed last time) is checked first and not downloaded again
                     st.note = "عم يفحص الجزء المنزّل قبل ما يكمل...";
-                    if (sha256(part, st).equals(sha)) verified = true;
+                    if (hashInto(part, md, st).equals(sha)) verified = true;
                 }
                 if (!verified) {
                     long off = 0;
@@ -78,16 +78,10 @@ final class ModelDl {
                     c.setConnectTimeout(20000); c.setReadTimeout(40000); c.setInstanceFollowRedirects(true);
                     if (resume) { off = part.length(); c.setRequestProperty("Range", "bytes=" + off + "-"); }
                     int code = c.getResponseCode();
-                    if (resume && code == 416) { c.disconnect(); part.delete(); resume = false; off = 0; c = (HttpURLConnection) new URL(url).openConnection(); c.setConnectTimeout(20000); c.setReadTimeout(40000); c.setInstanceFollowRedirects(true); code = c.getResponseCode(); }
-                    if (resume && code == 200) { resume = false; off = 0; part.delete(); }
+                    if (resume && code == 416) { c.disconnect(); part.delete(); resume = false; off = 0; md = MessageDigest.getInstance("SHA-256"); c = (HttpURLConnection) new URL(url).openConnection(); c.setConnectTimeout(20000); c.setReadTimeout(40000); c.setInstanceFollowRedirects(true); code = c.getResponseCode(); }
+                    if (resume && code == 200) { resume = false; off = 0; part.delete(); md = MessageDigest.getInstance("SHA-256"); }
                     else if (resume) checkCode(code, code == 206);
                     else checkCode(code, code == 200);
-                    if (resume) {
-                        InputStream pi = new java.io.BufferedInputStream(new FileInputStream(part), 1 << 16);
-                        byte[] hb = new byte[1 << 16]; int hn;
-                        while ((hn = pi.read(hb)) > 0) { md.update(hb, 0, hn); if (st.stop) { pi.close(); throw new java.io.IOException("STOP"); } }
-                        pi.close();
-                    }
                     long len = c.getContentLengthLong();
                     st.total = len > 0 ? off + len : mb * 1000000L; st.got = off; st.note = "";
                     InputStream in = c.getInputStream();
