@@ -4,6 +4,7 @@
         <item name="colorPrimary">@color/brand_primary</item>
         <item name="colorOnPrimary">@android:color/white</item>
         <item name="colorSecondary">@color/brand_accent</item>
+        <item name="colorOnSecondary">@color/brand_primary_dark</item>
         <item name="colorSurface">@color/brand_surface</item>
         <item name="colorOnSurface">@color/brand_text</item>
         <item name="colorOutline">@color/brand_outline</item>

@@ -105,8 +105,8 @@ public class MainActivity extends Activity {
         tabBar.setOrientation(LinearLayout.HORIZONTAL);
         tabBar.setGravity(Gravity.CENTER);
         tabBar.setBackgroundColor(Color.WHITE);
-        tabBar.setElevation(Ui.dp(this, 10));
-        tabBar.setPadding(Ui.dp(this, 5), Ui.dp(this, 7), Ui.dp(this, 5), Ui.dp(this, 7));
+        tabBar.setElevation(Ui.dp(this, 8));
+        tabBar.setPadding(Ui.dp(this, 7), Ui.dp(this, 8), Ui.dp(this, 7), Ui.dp(this, 8));
         root.addView(tabBar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 68)));
         setContentView(root);
         Ui.rtl(root);
@@ -191,16 +191,16 @@ public class MainActivity extends Activity {
             item.setSelected(active);
             item.setContentDescription(tabLabels[i]);
             item.setBackground(new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(Color.rgb(211, 235, 222)),
-                    Ui.rounded(active ? Ui.SOFT : Color.TRANSPARENT, 18, this),
-                    Ui.rounded(Color.WHITE, 18, this)));
-            int horizontal = Ui.dp(this, 2);
-            item.setPadding(horizontal, Ui.dp(this, 4), horizontal, Ui.dp(this, 3));
-            android.widget.ImageView icon = Ui.iconView(this, navIcons[i], active ? Ui.PRIMARY : Ui.TEXT_DIM, 21);
-            item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
+                    android.content.res.ColorStateList.valueOf(Color.rgb(205, 229, 213)),
+                    Ui.rounded(active ? Ui.SOFT : Color.TRANSPARENT, 16, this),
+                    Ui.rounded(Color.WHITE, 16, this)));
+            int horizontal = Ui.dp(this, 3);
+            item.setPadding(horizontal, Ui.dp(this, 5), horizontal, Ui.dp(this, 4));
+            android.widget.ImageView icon = Ui.iconView(this, navIcons[i], active ? Ui.PRIMARY : Ui.TEXT_DIM, 22);
+            item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 23), Ui.dp(this, 23)));
             TextView label = new TextView(this);
             label.setText(tabLabels[i]);
-            label.setTextSize(9.5f);
+            label.setTextSize(10f);
             label.setSingleLine(true);
             label.setGravity(Gravity.CENTER);
             label.setTextColor(active ? Ui.PRIMARY_DARK : Ui.TEXT_DIM);
@@ -269,28 +269,28 @@ public class MainActivity extends Activity {
     private LinearLayout page(String title, String sub, boolean scroll) {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = Ui.dp(this, 18);
-        root.setPadding(pad, Ui.dp(this, 12), pad, Ui.dp(this, 28));
+        int pad = Ui.dp(this, 20);
+        root.setPadding(pad, Ui.dp(this, 16), pad, Ui.dp(this, 30));
         root.setClipToPadding(false);
         root.setFocusableInTouchMode(true);
         TextView brand = new TextView(this);
-        brand.setText("INSTINCT  /  RELAY");
-        brand.setTextSize(10);
-        brand.setLetterSpacing(0.14f);
+        brand.setText("I N S T I N C T   •   R E L A Y");
+        brand.setTextSize(9);
+        brand.setLetterSpacing(0.08f);
         brand.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         brand.setTextColor(Ui.PRIMARY);
         LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(-1, -2);
-        brandLp.bottomMargin = Ui.dp(this, 5);
+        brandLp.bottomMargin = Ui.dp(this, 8);
         root.addView(brand, brandLp);
-        TextView heading = Ui.title(this, title, 28, Ui.TEXT);
-        heading.setLineSpacing(0, 1f);
+        TextView heading = Ui.title(this, title, 27, Ui.TEXT);
+        heading.setLineSpacing(Ui.dp(this, 1), 1f);
         root.addView(heading);
         TextView s = new TextView(this);
         s.setText(sub);
         s.setTextSize(14);
         s.setTextColor(Ui.TEXT_DIM);
-        s.setLineSpacing(Ui.dp(this, 3), 1f);
-        s.setPadding(0, Ui.dp(this, 3), 0, Ui.dp(this, 19));
+        s.setLineSpacing(Ui.dp(this, 4), 1f);
+        s.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 22));
         root.addView(s);
         if (scroll) {
             androidx.core.widget.NestedScrollView sv = new androidx.core.widget.NestedScrollView(this);
