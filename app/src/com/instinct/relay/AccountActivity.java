@@ -47,8 +47,8 @@ public class AccountActivity extends Activity {
         root.setPadding(p, p * 2, p, p);
         sv.addView(root);
         setContentView(sv);
-        root.addView(Ui.title(this, "ربط المساعد", 22, Ui.TEXT));
-        root.addView(Ui.label(this, "بتربط جوالك بمساعدك Instinct. الحساب هو جوالك نفسه، بدون كلمة سر وبدون روابط. الأوامر والردود بتنتقل مشفّرة، والخادم ما بيشوف محتواها."));
+        root.addView(Ui.title(this, "تسجيل الدخول والربط", 22, Ui.TEXT));
+        root.addView(Ui.label(this, "سجّل دخولك بحساب Google أو بالبريد وكلمة السر، واربط جوالك بمساعدك Instinct. الأوامر والردود بتنتقل مشفّرة، والخادم ما بيشوف محتواها."));
         status = Ui.label(this, "");
         root.addView(status);
         if (!PairApi.enabled() || Account.baked()) {
