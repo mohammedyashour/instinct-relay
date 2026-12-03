@@ -162,7 +162,7 @@ public class OfflineChatActivity extends Activity {
         clip.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             try {
                 android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT); it.addCategory(android.content.Intent.CATEGORY_OPENABLE);
-                it.setType("*/*"); it.putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/json", "application/xml"});
+                it.setType("*/*"); it.putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/json", "application/xml", "audio/*"});
                 startActivityForResult(it, REQ_ATTACH);
             } catch (Throwable t) { android.widget.Toast.makeText(OfflineChatActivity.this, "ما قدرت أفتح منتقي الملفات", android.widget.Toast.LENGTH_LONG).show(); }
         } });
@@ -188,6 +188,30 @@ public class OfflineChatActivity extends Activity {
         new Thread(new Runnable() { @Override public void run() { readAttachment(u); } }).start(); // never read a file on the UI thread
     }
 
+    // Audio file -> text with the offline speech model. Nothing is uploaded. Long clips are cut at AudioFile.MAX_SECONDS and read in 20 s pieces.
+    private void readAudio(android.net.Uri u, final String nm) {
+        try {
+            if (!OfflineAi.asrReady(this)) { toastUi("نزّل نموذج فهم الكلام أول (إعدادات الذكاء الأوفلاين)"); return; }
+            toastUi("عم أحوّل الصوت لنص على الجوال... ممكن ياخد وقت");
+            float[] pcm = AudioFile.decode16k(this, u);
+            if (pcm == null || pcm.length < 1600) { toastUi("ما لقيت صوت بالملف"); return; }
+            StringBuilder sb = new StringBuilder(); int piece = 16000 * 20;
+            for (int off = 0; off < pcm.length; off += piece) {
+                float[] part = java.util.Arrays.copyOfRange(pcm, off, Math.min(pcm.length, off + piece));
+                String t = OfflineAi.transcribe(this, part);
+                if (t.length() > 0) { if (sb.length() > 0) sb.append(' '); sb.append(t); }
+            }
+            final String text = sb.toString().trim();
+            if (text.length() == 0) { toastUi("ما قدرت أفهم كلام بالملف"); return; }
+            final boolean cut = text.length() > ATTACH_CHARS; final boolean longClip = pcm.length >= 16000 * AudioFile.MAX_SECONDS - 16000;
+            final String ft = cut ? text.substring(0, ATTACH_CHARS) : text;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                attachName = nm + " (نص من الصوت)"; attachText = ft;
+                input.setHint("مرفق صوتي: \u2068" + nm + "\u2069 - اكتب سؤالك (الدقة باللهجة غير مضمونة)");
+                android.widget.Toast.makeText(OfflineChatActivity.this, (longClip ? "قرأت أول " + AudioFile.MAX_SECONDS + " ثانية بس. " : "") + (cut ? "النص طويل، الموديل بيقرأ أول " + ATTACH_CHARS + " حرف. " : "") + "تم التحويل", android.widget.Toast.LENGTH_LONG).show(); } });
+        } catch (Throwable t) { toastUi("تعذر تحويل الصوت: " + String.valueOf(t.getMessage())); }
+    }
+
     private void toastUi(final String m) { runOnUiThread(new Runnable() { @Override public void run() { android.widget.Toast.makeText(OfflineChatActivity.this, m, android.widget.Toast.LENGTH_LONG).show(); } }); }
 
     private static double badRatio(String t) {
@@ -203,6 +227,8 @@ public class OfflineChatActivity extends Activity {
             if (nm == null || nm.length() == 0) nm = "ملف";
             String lower = nm.toLowerCase(java.util.Locale.ENGLISH);
             String mime = getContentResolver().getType(u);
+            String mime0 = getContentResolver().getType(u);
+            if ((mime0 != null && mime0.startsWith("audio/")) || lower.matches(".*\\.(mp3|m4a|aac|wav|ogg|opus|amr|flac)$")) { readAudio(u, nm); return; }
             boolean okType = (mime != null && (mime.startsWith("text/") || mime.contains("json") || mime.contains("xml"))) || lower.matches(".*\\.(txt|md|csv|json|xml|log)$");
             if (!okType) { toastUi("بس ملفات نص (txt, md, csv, json, xml)"); return; }
             java.io.InputStream in = getContentResolver().openInputStream(u);
