@@ -334,8 +334,24 @@ public class PhoenixService extends Service {
                 } catch (Throwable e) {
                     String why = String.valueOf(e.getMessage()).replaceAll("key=[^&\\s]+", "");
                     status("تعذر سؤال الذكاء الاصطناعي: " + why);
-                    ans = aiFailSay(ctx, why);
-                    PhoenixScreen.setError(aiFailErr(ctx, why));
+                    if (OfflineAi.llmReady(ctx)) {
+                        // automatic fallback to the offline model (user directive): text only, never an action
+                        try {
+                            String off = OfflineAi.chat(ctx, new ArrayList<String[]>(hist), q);
+                            ans = "حوّلتك ع الأوفلاين " + shortWhy(ctx, why) + ". " + off;
+                            hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", off});
+                            while (hist.size() > 12) hist.remove(0);
+                            status("جاوبت (أوفلاين)");
+                        } catch (Throwable e2) {
+                            String why2 = String.valueOf(e2.getMessage());
+                            status("تعذر الرد أوفلاين بعد فشل السحابة: " + why2);
+                            ans = aiFailSay(ctx, why) + " وجربت الأوفلاين وما مشي: " + why2;
+                            PhoenixScreen.setError(aiFailErr(ctx, why) + "\nوالأوفلاين: " + why2);
+                        }
+                    } else {
+                        ans = aiFailSay(ctx, why) + " لو نزّلت موديل محادثة من صفحة الموديلات بحوّلك ع الأوفلاين تلقائياً وقت أي فشل.";
+                        PhoenixScreen.setError(aiFailErr(ctx, why));
+                    }
                 }
                 deliver(ctx, ans, q);
             }
@@ -445,6 +461,16 @@ public class PhoenixService extends Service {
         else r = why;
         if (r.length() > 180) r = r.substring(0, 180);
         return "تعذر سؤال الذكاء الاصطناعي\nالسبب: " + r + "\n(المس هنا للإخفاء)";
+    }
+
+    /** Short spoken reason for the automatic offline switch. */
+    private String shortWhy(final android.content.Context ctx, String why) {
+        if (Phoenix.key(ctx).length() < 10) return "لأن ما في مفتاح";
+        if (why.contains("401") || why.contains("403")) return "لأن المفتاح مرفوض";
+        if (why.contains("404")) return "لأن اسم النموذج غلط";
+        if (why.contains("429")) return "لأن حصة المزود خلصت";
+        if (why.contains("HTTP")) return "لأن المزود رفض الطلب";
+        return "لأن ما في اتصال";
     }
 
     private void deliver(final android.content.Context ctx, final String say, final String q) {
