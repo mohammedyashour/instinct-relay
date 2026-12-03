@@ -2,7 +2,7 @@ name = "instinct-pairing"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
 # No secrets here. Nothing to configure: tokens are random per device, phones are
-# identified by their own Ed25519 public key. Deploy later with `wrangler deploy`.
+# identified by their own ECDSA P-256 public key. Deploy later with `wrangler deploy`.
 
 [[durable_objects.bindings]]
 name = "PAIR"

@@ -25,7 +25,7 @@ export class PairSession extends DurableObject {
   async create(req, sid, origin) {
     let b; try { b = await readJson(req, 512); } catch { return E400(); }
     // Browser public key (any opaque b64url, e.g. 65-byte P-256 or 32-byte X25519) is bound to the session.
-    if (typeof b.browser_pub !== "string" || !/^[A-Za-z0-9_-]{32,128}$/.test(b.browser_pub)) return E400();
+    if (typeof b.browser_pub !== "string" || !/^[A-Za-z0-9_-]{87}$/.test(b.browser_pub)) return E400(); // raw 65-byte P-256 point
     if (typeof b.wait_hash !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(b.wait_hash)) return E400(); // b64u SHA-256 of a 16+ byte random secret
     const requested = b.sections === undefined ? ["relay"] : cleanSections(b.sections);
     if (!requested) return E400();
@@ -65,6 +65,7 @@ export class PairSession extends DurableObject {
     if (!sections) return E400();
     if ([phone_pub, wrapped_key, device_name, ts, sig].some((x) => typeof x !== "string" && typeof x !== "number")) return E400();
     if (String(device_name).length > 64 || String(wrapped_key).length > 2048) return E400();
+    if (typeof phone_pub !== "string" || !/^[A-Za-z0-9_-]{87}$/.test(phone_pub)) return E400();
     if (!isTs(ts) || Math.abs(Date.now() - Number(ts)) > 60000) return E401();
     // Signature covers the session id, the browser key it is bound to, the wrapped key and the name.
     const msg = `approve\n${s.sid}\n${s.browser_pub}\n${wrapped_key}\n${device_name}\n${sections.join(",")}\n${ts}`;

@@ -16,13 +16,14 @@ const SID = /^[A-Za-z0-9_-]{22}$/;
 const cors = (req, env, res) => {
   const o = req.headers.get("origin"); const allow = (env.ALLOWED_ORIGIN || "").split(",").filter(Boolean);
   const h = new Headers(res.headers);
-  if (o && allow.includes(o)) { h.set("access-control-allow-origin", o); h.set("vary", "origin"); h.set("access-control-allow-headers", "authorization,content-type"); h.set("access-control-allow-methods", "GET,POST,DELETE,OPTIONS"); }
+  if (o && allow.includes(o)) { h.set("access-control-allow-origin", o); h.set("vary", "origin"); h.set("access-control-allow-headers", "authorization,content-type,x-wait-secret"); h.set("access-control-allow-methods", "GET,POST,DELETE,OPTIONS"); }
   return res.status === 101 ? res : new Response(res.body, { status: res.status, headers: h, webSocket: res.webSocket });
 };
 const handle = {
   async fetch(req, env) {
     const url = new URL(req.url);
-    const ip = req.headers.get("cf-connecting-ip") || "local";
+    let ip = req.headers.get("cf-connecting-ip") || "local";
+    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":") + "::/64"; // IPv6: rate-limit per /64 (approx; compressed forms normalised by Cloudflare)
     const p = url.pathname.split("/").filter(Boolean);
     try {
       if (req.method === "GET" && p[0] === "health") return json({ ok: true });
@@ -70,7 +71,7 @@ const handle = {
         if (!pid || !PHONE_ID.test(pid)) return E401();
         return env.ACCOUNT.get(env.ACCOUNT.idFromName(pid)).fetch(req);
       }
-      // Site relay: /relay/site/{phoneId} with Authorization: Bearer <device token>  (or ?t= for browsers' WebSocket)
+      // Site relay: /relay/site/{phoneId} with Authorization: Bearer <device token>  or Sec-WebSocket-Protocol bearer.<token> for browsers
       if (p[0] === "relay" && p[1] === "site" && PHONE_ID.test(p[2] || "") && p.length === 3) {
         if (await limited(env, "site:" + ip, 60, 60)) return E429();
         const stub = env.ACCOUNT.get(env.ACCOUNT.idFromName(p[2]));

@@ -28,6 +28,7 @@ async function approveBody(sid, browser_pub, tamper) {
 }
 // 1. happy path
 const bpub = b64u(C.getRandomValues(new Uint8Array(65)));
+{ const bad = await f("/pair/new", { method: "POST", body: JSON.stringify({ browser_pub: "abc", wait_hash: wh }) }); ok(bad.status === 400, "invalid browser_pub format rejected at /pair/new"); }
 let r = await f("/pair/new", { method: "POST", body: JSON.stringify({ browser_pub: bpub, wait_hash: wh, sections: ["relay","chat"] }) });
 const s1 = await r.json();
 ok(r.status === 200 && s1.sid.length === 22 && s1.ttl_seconds === 120 && s1.qr_payload.startsWith("instinctpair://v1?") && s1.expires_at.includes("T") && s1.code.length === 8, "pair/new returns sid+exp, no secret");
@@ -41,12 +42,12 @@ r = await f(`/pair/${s1.sid}/approve`, { method: "POST", body: await approveBody
 ok(r.status === 200, "valid signed approve accepted");
 const got = await waitP;
 ok(got.status === "approved" && got.device_token?.length >= 40 && got.wrapped_key && got.device.name, "waiting site receives device token + wrapped key");
-const vc = got.verify_code; ok(/^\d{6}$/.test(vc) && got.phone_pub === pub, "verify_code 6 digits + phone_pub returned");
+const vc = got.verify_code; ok(/^\d{8}$/.test(vc) && got.phone_pub === pub, "verify_code 8 digits + phone_pub returned");
 r = await f(`/pair/${s1.sid}/wait`, { headers: WS }); ok(r.status === 404, "session consumed: second wait is uniform 404");
 r = await f(`/pair/${s1.sid}/approve`, { method: "POST", body: await approveBody(s1.sid, bpub) }); ok(r.status === 404, "single use: re-approve after burn is 404");
 // 2. devices
 r = await signed("GET", "/devices"); let dj = await r.json();
-ok(r.status === 200 && dj.devices.length === 1 && dj.devices[0].sections.join() === "relay,chat" && dj.devices[0].created_at.includes("T") && !JSON.stringify(dj).includes(got.device_token), "GET /devices lists device, default sections=chat only, no token leaked");
+ok(r.status === 200 && dj.devices.length === 1 && dj.devices[0].sections.join() === "relay,chat" && dj.devices[0].created_at.includes("T") && !JSON.stringify(dj).includes(got.device_token), "GET /devices lists device, default sections as approved (relay,chat), no token leaked");
 r = await f("/devices"); ok(r.status === 401, "unsigned /devices is 401");
 // 3. relay: site + phone sockets, ciphertext only, sections gate
 const phoneId = got.phone_id, dev = got.device.id;

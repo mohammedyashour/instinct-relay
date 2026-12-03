@@ -41,7 +41,7 @@ CORS: allow-list via ALLOWED_ORIGIN var (comma list), no credentials. Deploy pag
 # v1.1 CHANGES (supersede anything above that conflicts)
 1. POST /pair/new body now {browser_pub, wait_hash, sections?}. wait_hash = b64u(SHA-256(wait_secret)), wait_secret = 16+ random bytes b64u (>=22 chars), generated in the page, NEVER in the QR. Response `code` is now a SHORT 8-char manual code (alphabet A-H J-N P-Z 2-9, case-insensitive); `sid` is returned separately (QR carries sid). Old "code = sid" is gone.
 2. GET /pair/{sid}/wait REQUIRES header `x-wait-secret: <wait_secret>`; missing/wrong -> same 404 as unknown session.
-3. wait approved response adds `phone_pub` and `verify_code` (6 digits = uint32_be(SHA-256(browser_pub_raw || phone_pub_raw)[0..4]) mod 1e6, zero padded). Phone shows the same 6 digits. Site MUST show it and only use the token/data key after the user confirms the digits match; on "doesn't match" call DELETE /site/devices/{own id}?phone=<phone_id> and wipe.
+3. wait approved response adds `phone_pub` and `verify_code` (8 digits = uint32_be(SHA-256(browser_pub_raw || phone_pub_raw)[0..4]) mod 1e8, zero padded). Phone shows the same 8 digits. Site MUST show it and only use the token/data key after the user confirms the digits match; on "doesn't match" call DELETE /site/devices/{own id}?phone=<phone_id> and wipe.
 4. Phone entering the short code: GET /pair/resolve/{CODE} -> {sid, browser_pub, requested_sections} (20/min/IP, uniform 404). Then approve as usual.
 5. Relay WS auth for browsers: no ?t= any more. Open `new WebSocket(url, ["instinct.v1", "bearer."+token])`; server selects "instinct.v1". (Non-browser clients may use Authorization: Bearer.)
 6. Phone-signed string now includes host: "METHOD\nHOST\nPATH\nTS\nb64u(SHA-256(body))" (HOST = request Host header incl. port). Query string is not signed.
@@ -50,3 +50,6 @@ CORS: allow-list via ALLOWED_ORIGIN var (comma list), no credentials. Deploy pag
 9. Frames are also rejected when a device token is expired (both directions). Approve is serialized (concurrent approves: exactly one wins).
 10. Q&A for the page: send `sections` in /pair/new? Optional and only a request; the phone decides, send ["relay"] or omit. /site/devices?phone= takes the plain 22-char id (URL-safe b64url, no encoding needed; encodeURIComponent is harmless).
 11. CORS: strict allowlist via ALLOWED_ORIGIN var, empty = none. Recommended: serve the page from the same origin (a route on the same Worker or its custom domain) so no CORS is needed at all; otherwise set ALLOWED_ORIGIN to the page origin.
+
+# v1.2
+- verify code is 8 digits (was 6). browser_pub and phone_pub must be exactly 87 chars (raw 65-byte point). CORS allow-headers include x-wait-secret. IPv6 clients rate-limited per /64.

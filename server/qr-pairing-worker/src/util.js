@@ -33,10 +33,10 @@ export async function readText(req, max = 8192) {
 export async function readJson(req, max = 8192) { const t = await readText(req, max); return t ? JSON.parse(t) : {}; }
 export const PHONE_ID = /^[A-Za-z0-9_-]{22}$/;
 export const isTs = (v) => /^\d{12,14}$/.test(String(v)) && Number.isSafeInteger(Number(v));
-export async function verifyCode(browserPub, phonePub) { // 6 digits shown on site AND phone
+export async function verifyCode(browserPub, phonePub) { // 8 digits shown on site AND phone
   const a = b64u.dec(browserPub), b = b64u.dec(phonePub); const m = new Uint8Array(a.length + b.length); m.set(a); m.set(b, a.length);
   const h = new Uint8Array(await crypto.subtle.digest("SHA-256", m)); const n = ((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0;
-  return String(n % 1000000).padStart(6, "0");
+  return String(n % 100000000).padStart(8, "0");
 }
 // Signed request: phone signs "METHOD\nHOST\nPATH\nTS\nSHA256(body)" with its ECDSA P-256 key.
 // Headers: x-phone-pub, x-ts (ms), x-sig. Window 60 s. Returns {phoneId, pub} or null.
