@@ -12,7 +12,7 @@ public class PushService extends FirebaseMessagingService {
             if (!Account.isPublic() || !Account.cloudAllowed(this)) return;
             if (!"cmd_nudge".equals(m.getData().get("type"))) return;
             synchronized (Mailbox.class) { Mailbox.pollOnce(getApplicationContext(), 0); }
-            PollService.kick(getApplicationContext()); // keep the service and socket up for follow-ups
+            PollService.kick(getApplicationContext(), false); // keep the service and socket up for follow-ups
         } catch (Throwable ignored) { }
     }
 }

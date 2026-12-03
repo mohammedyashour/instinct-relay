@@ -42,11 +42,13 @@ public class PollService extends Service {
 
     private static volatile PollService inst;
     /** Right after linking (or any time cloud turns on): poll now and open the socket, no app restart needed. */
-    static void kick(Context c) {
+    static void kick(Context c) { kick(c, true); }
+    /** fast=false (push wake): only make sure the service is up; no 20 s polling window. */
+    static void kick(Context c, boolean fast) {
         try {
-            c.getSharedPreferences("settings", MODE_PRIVATE).edit().putLong("fast_until", System.currentTimeMillis() + 120000L).apply();
+            if (fast) c.getSharedPreferences("settings", MODE_PRIVATE).edit().putLong("fast_until", System.currentTimeMillis() + 120000L).apply();
             PollService p = inst;
-            if (p != null && p.worker != null) { p.worker.removeCallbacks(p.pollLoop); p.worker.post(p.pollLoop); }
+            if (p != null && p.worker != null) { if (fast) { p.worker.removeCallbacks(p.pollLoop); p.worker.post(p.pollLoop); } }
             else { Intent i = new Intent(c, PollService.class); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); }
         } catch (Throwable ignored) {}
     }
