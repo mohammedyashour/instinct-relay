@@ -177,7 +177,7 @@ public class MainActivity extends Activity {
     private void renderNavigation(String current) {
         if (tabBar == null) return;
         tabBar.removeAllViews();
-        String selected = "log".equals(current) ? "home" : current;
+        String selected = "mem".equals(current) ? "settings" : ("log".equals(current) ? "home" : current);
         for (int i = 0; i < navNames.length; i++) {
             final String destination = navNames[i];
             final boolean active = destination.equals(selected);
