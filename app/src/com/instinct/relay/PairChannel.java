@@ -59,7 +59,9 @@ final class PairChannel {
     }
 
     /** Returns the plaintext, or null when the frame must be dropped (never throws on bad input). */
-    static synchronized byte[] open(Context c, String deviceId, String section, String frameB64u) {
+    static byte[] open(Context c, String deviceId, String section, String frameB64u) { return open(c, deviceId, section, "s2p", frameB64u); }
+
+    static synchronized byte[] open(Context c, String deviceId, String section, String dir, String frameB64u) {
         try {
             if (frameB64u == null || frameB64u.length() > MAX_FRAME * 2) return null;
             if (!allowed(c, deviceId, section)) return null;
@@ -73,7 +75,7 @@ final class PairChannel {
             byte[] iv = Arrays.copyOfRange(f, 8, 20);
             Cipher ci = Cipher.getInstance("AES/GCM/NoPadding");
             ci.init(Cipher.DECRYPT_MODE, new SecretKeySpec(dk, "AES"), new GCMParameterSpec(128, iv));
-            ci.updateAAD(aad(deviceId, section, "s2p", counter));
+            ci.updateAAD(aad(deviceId, section, dir, counter));
             byte[] pt = ci.doFinal(f, 20, f.length - 20);
             Arrays.fill(dk, (byte) 0);
             sp(c).edit().putLong("rx_" + deviceId, counter).commit(); // only advance after the tag verified
@@ -82,7 +84,9 @@ final class PairChannel {
     }
 
     /** Encrypts a phone-to-site frame body with the next outgoing counter. Returns null if the section is off. */
-    static synchronized String seal(Context c, String deviceId, String section, byte[] plaintext) {
+    static String seal(Context c, String deviceId, String section, byte[] plaintext) { return seal(c, deviceId, section, "p2s", plaintext); }
+
+    static synchronized String seal(Context c, String deviceId, String section, String dir, byte[] plaintext) {
         try {
             if (!allowed(c, deviceId, section) || plaintext.length > MAX_FRAME - 64) return null;
             byte[] dk = PairCrypto.loadDataKey(c, deviceId);
@@ -92,7 +96,7 @@ final class PairChannel {
             byte[] iv = PairCrypto.rand(12);
             Cipher ci = Cipher.getInstance("AES/GCM/NoPadding");
             ci.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(dk, "AES"), new GCMParameterSpec(128, iv));
-            ci.updateAAD(aad(deviceId, section, "p2s", counter));
+            ci.updateAAD(aad(deviceId, section, dir, counter));
             byte[] ct = ci.doFinal(plaintext);
             Arrays.fill(dk, (byte) 0);
             ByteBuffer bb = ByteBuffer.allocate(8 + 12 + ct.length);

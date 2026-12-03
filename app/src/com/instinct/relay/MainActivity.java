@@ -2168,6 +2168,11 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams linkLp = new LinearLayout.LayoutParams(-1, -2);
         linkLp.bottomMargin = Ui.dp(this, 4);
         root.addView(linkTile, linkLp);
+        if (Account.isPublic()) {
+            LinearLayout acctTile = Ui.actionTile(this, R.drawable.ic_sec_sync, "ربط المساعد", "اربط جوالك بمساعدك Instinct (الحساب هو جوالك)", Ui.PRIMARY, Ui.SOFT);
+            acctTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, AccountActivity.class)); } });
+            root.addView(acctTile, linkLp);
+        }
         final java.util.ArrayList<View[]> groups = new java.util.ArrayList<View[]>();
         for (String[] g : GROUPS) {
             TextView gt = Ui.title(this, g[0], 13, Ui.PRIMARY);

@@ -30,7 +30,9 @@ final class PairApi {
 
     private static String host() throws Exception { URL u = new URL(ORIGIN); return u.getPort() == -1 ? u.getHost() : u.getHost() + ":" + u.getPort(); }
 
-    private static Result call(String method, String path, String body, boolean signed) throws Exception {
+    private static Result call(String method, String path, String body, boolean signed) throws Exception { return call(method, path, body, signed, null); }
+
+    private static Result call(String method, String path, String body, boolean signed, String[] extraHeader) throws Exception {
         if (!enabled()) throw new IllegalStateException("pairing disabled");
         HttpURLConnection c = (HttpURLConnection) new URL(ORIGIN + path).openConnection();
         c.setRequestMethod(method);
@@ -45,6 +47,7 @@ final class PairApi {
             c.setRequestProperty("x-ts", ts);
             c.setRequestProperty("x-sig", PairCrypto.sign(msg));
         }
+        if (extraHeader != null) c.setRequestProperty(extraHeader[0], extraHeader[1]);
         if (body != null) {
             c.setDoOutput(true);
             c.setRequestProperty("content-type", "application/json");
@@ -88,6 +91,14 @@ final class PairApi {
         for (String s : sections) if (!"relay".equals(s)) sb.append(',').append(s);
         return sb.toString();
     }
+
+    // ---- per-phone mailbox (contract M2) ----
+    static Result boxCmd(long after, int wait) throws Exception { return call("GET", "/box/me/cmd?after=" + after + "&wait=" + wait, null, true); }
+    static Result boxAck(long upto) throws Exception { return call("POST", "/box/me/ack", new JSONObject().put("upto", upto).toString(), true); }
+    static Result boxReply(String frame) throws Exception { return call("POST", "/box/me/reply", new JSONObject().put("frame", frame).toString(), true); }
+    static Result issueAssistantToken() throws Exception { return call("POST", "/account/assistant-token", "", true); }
+    static Result revokeAssistantToken() throws Exception { return call("DELETE", "/account/assistant-token", null, true); }
+    static Result deleteAccount() throws Exception { return call("DELETE", "/account", null, true); }
 
     static Result devices() throws Exception { return call("GET", "/devices", null, true); }
     static Result revoke(String id) throws Exception { return call("DELETE", "/devices/" + id, null, true); }

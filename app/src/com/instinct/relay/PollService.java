@@ -56,6 +56,7 @@ public class PollService extends Service {
             doPoll();
             SharedPreferences ss = settings(PollService.this);
             long gap = System.currentTimeMillis() < ss.getLong("fast_until", 0) ? 5000L : ss.getLong("poll_ms", 30000L);
+            if (Account.isPublic()) gap = Math.max(gap, System.currentTimeMillis() < ss.getLong("fast_until", 0) ? 20000L : 300000L); // free-plan budget: 5 min background, 20 s while chatting
             if (worker != null) worker.postDelayed(this, gap);
         }
     };
@@ -265,6 +266,10 @@ public class PollService extends Service {
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "instinct:poll");
         wl.acquire(20000L);
+        if (Account.isPublic()) { // linked public build: per-phone mailbox instead of the shared Drive file
+            try { Mailbox.pollOnce(this, 0); } finally { try { wl.release(); } catch (Throwable ignored) {} }
+            return;
+        }
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(RELAY_URL).openConnection();
             c.setInstanceFollowRedirects(true);
