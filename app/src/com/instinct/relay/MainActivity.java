@@ -960,12 +960,12 @@ public class MainActivity extends Activity {
             .setNegativeButton("إلغاء", null).show();
     }
 
-    // The on-device memory shared by the offline chat model and Phoenix: view, add, edit, delete. Stays on the phone, never synced.
+    // The on-device memory shared by the offline chat model and Phoenix: view, add, edit, delete. Encrypted on the phone; optional pull-only sync.
     private void fillLocalMemory(final LinearLayout box) {
         box.removeAllViews();
         LinearLayout card = Ui.card(this);
         card.addView(Ui.title(this, "ذاكرة الجوال (للذكاء)", 17, Ui.PRIMARY_DARK));
-        card.addView(Ui.label(this, "اللي بتكتبه هون بيقراه الذكاء الأوفلاين بالمحادثة (آخر العناصر اللي بتساع بحوالي 400 حرف). فينكس/Nabd ما بيقراها لسا. بتضل على جوالك بس، ما بتنرفع ولا بتتزامن، وبتنمسح إذا حذفت التطبيق. بتنكتب بإيدك بس، ما في حفظ تلقائي."));
+        card.addView(Ui.label(this, "اللي بتكتبه هون بيقراه الذكاء الأوفلاين بالمحادثة (آخر العناصر اللي بتساع بحوالي 400 حرف). فينكس/Nabd ما بيقراها لسا. مشفّرة على جوالك (مفتاح الجهاز)، ما بتنرفع لأي مكان، وبتنمسح إذا حذفت التطبيق. العناصر اللي إنت بتكتبها بتنكتب بإيدك بس، وإذا شغّلت المزامنة بتنضاف عناصر مسحوبة من إنستينكت."));
         java.util.ArrayList<LocalMemory.Item> items = LocalMemory.list(this);
         for (final LocalMemory.Item it : items) {
             LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.VERTICAL); row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
@@ -989,6 +989,22 @@ public class MainActivity extends Activity {
             card.addView(clr);
         }
         box.addView(card);
+        final LinearLayout sc = Ui.card(this);
+        sc.addView(Ui.title(this, "مزامنة الذاكرة مع إنستينكت", 17, Ui.PRIMARY_DARK));
+        sc.addView(Ui.label(this, "سحب فقط وهي مطفية افتراضياً. لما تشغّلها، التطبيق بيحمّل ملف مشفّر (AES-256) من رابط Drive الخاص ويفكه على الجوال ويدمجه بذاكرة الجوال. ما بينرفع منك أي شي: لا ذاكرتك ولا ملفك الشخصي ولا محادثاتك ولا جهات اتصالك. اللي بيشوفه Google هو إنو الجوال حمّل الملف (العنوان وقت التحميل). ما بتشتغل بوضع الأوفلاين ولا بدون إنترنت. لما تطفيها بتنمسح العناصر المتزامنة من الجوال. المزامنة باتجاهين لسا مش جاهزة (بتنتظر سيرفر الربط)، فتعديلاتك هون ما بتروح لإنستينكت."));
+        addOptions(sc, new String[]{"مطفية", "شغالة"}, Memory.syncEnabled(this) ? 1 : 0, new OnPick() { @Override public void pick(int i) {
+            Memory.setSync(MainActivity.this, i == 1); fillLocalMemory(box); } });
+        sc.addView(Ui.label(this, Memory.statusText(this)));
+        if (Memory.syncEnabled(this)) {
+            TextView now = Ui.button(this, "زامن هلا", true);
+            now.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                new Thread(new Runnable() { @Override public void run() { Memory.fetch(MainActivity.this); runOnUiThread(new Runnable() { @Override public void run() { fillLocalMemory(box); } }); } }).start(); } });
+            sc.addView(now);
+        }
+        TextView prof = Ui.button(this, "ملفي الشخصي (الاسم والميلاد والدولة)", false);
+        prof.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, ProfileActivity.class)); } });
+        sc.addView(prof);
+        box.addView(sc);
     }
 
     private void buildMem() {
@@ -1815,7 +1831,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.65");
+        ver.setText("الإصدار 2.66");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);

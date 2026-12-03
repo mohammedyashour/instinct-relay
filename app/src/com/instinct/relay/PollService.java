@@ -298,7 +298,7 @@ public class PollService extends Service {
             }
             if (max > last) p.edit().putInt("last_id", max).apply();
             p.edit().putLong("last_ok", System.currentTimeMillis()).apply();
-            if (System.currentTimeMillis() - Store.sp(this).getLong("mem_try", 0) > 600000L) {
+            if (Memory.syncEnabled(this) && System.currentTimeMillis() - Store.sp(this).getLong("mem_try", 0) > 600000L) {
                 Store.sp(this).edit().putLong("mem_try", System.currentTimeMillis()).apply();
                 Memory.fetch(this);
             }
