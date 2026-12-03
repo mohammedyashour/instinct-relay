@@ -56,6 +56,7 @@ h2{font-size:17px;color:var(--brand);margin-bottom:4px}.sub{font-size:13px;color
 .dev{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line);min-height:72px}.dev:first-child{border:0}
 .dev .tx{flex:1;min-width:0}.dev b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dev span{font-size:12.5px;color:var(--ink2)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.chip{font-size:11.5px;font-weight:700;border-radius:8px;padding:1px 8px;background:var(--okbg);color:var(--ok)}
+.secs{display:grid;gap:2px;margin-top:8px;width:100%}.sr2{display:flex;align-items:center;gap:10px;min-height:48px}.sr2 .tx{flex:1;font-size:13.5px}.sr2 .tg{width:48px;height:28px}.sr2 .tg .k:after{width:20px;height:20px;top:4px;right:4px}.sr2 .tg input:checked+.k:after{transform:translateX(-20px)}.dev{flex-wrap:wrap}.dev .secs{flex-basis:100%;border-top:1px dashed var(--line);padding-top:6px}.msg{font-size:12.5px;color:var(--err);min-height:18px}
 .empty,.err{text-align:center;color:var(--ink2);padding:20px 0}.err{color:var(--err)}
 .skel{height:56px;border-radius:14px;background:linear-gradient(90deg,#EEF3EF,#F8FAF8,#EEF3EF);background-size:200% 100%;animation:sh 1.2s infinite;margin:8px 0}@keyframes sh{to{background-position:-200% 0}}
 .dlg{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:20px}.dlg.show{display:flex}
@@ -100,15 +101,11 @@ h2{font-size:17px;color:var(--brand);margin-bottom:4px}.sub{font-size:13px;color
  <div class="note">الرمز لمرة وحدة وبينتهي بسرعة. لا تشاركه مع حدا ولا تصوره.</div>
 </section>
 
-<section class="card full" aria-labelledby="sch">
- <h2 id="sch">شو بدك تسمح لهالجهاز؟</h2>
- <p class="sub">كل قسم اختياري، وبتقدر تغيره بعدين. تغيير الاختيار بيجدد الرمز.</p>
- <div id="sections"></div>
-</section>
+
 
 <section class="card full" aria-labelledby="dh">
  <h2 id="dh">الأجهزة المربوطة</h2>
- <p class="sub">فصل الجهاز بيوقف أوامر Instinct عنه فورا.</p>
+ <p class="sub">كل جهاز إلو أقسامه الخاصة، وبتقدر تغيرها بأي وقت. الأقسام اختيارية، وبتبدأ بأوامر الجوال بس. فصل الجهاز بيوقف أوامر Instinct عنه.</p>
  <div id="devices" aria-live="polite"></div>
 </section>
 </main>
@@ -2424,24 +2421,36 @@ var CFG=Object.assign({API_BASE:"",TTL:60,mock:false},window.PAIR_CONFIG||{});
 var QS=new URLSearchParams(location.search);
 if(QS.has("mock"))CFG.mock=true;
 var SECTIONS=[
- {id:"relay",name:"أوامر الجوال (Relay)",desc:"منبه، رنين، اتصال بالاسم، تشغيل صوت",color:"#0E6B52",bg:"#E1F2E9",on:true,icon:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'},
- {id:"chat",name:"المحادثة",desc:"محادثة نبض مع Instinct من الموقع",color:"#2559C4",bg:"#E4ECFB",on:false,icon:'<path d="M4 5h16v11H9l-5 4z"/>'},
- {id:"health",name:"الصحة",desc:"بيانات صحية من الجوال",color:"#C23B2A",bg:"#FBE6E2",on:false,sensitive:true,icon:'<path d="M12 21s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/>'}
+ {id:"relay",name:"أوامر الجوال (Relay)",desc:"منبه، رنين، اتصال بالاسم، تشغيل صوت",color:"#0E6B52",bg:"#E1F2E9",icon:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'},
+ {id:"chat",name:"المحادثة",desc:"محادثة نبض مع Instinct من الموقع",color:"#2559C4",bg:"#E4ECFB",icon:'<path d="M4 5h16v11H9l-5 4z"/>'},
+ {id:"health",name:"الصحة",desc:"بيانات صحية من الجوال",color:"#C23B2A",bg:"#FBE6E2",sensitive:true,icon:'<path d="M12 21s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/>'}
 ];
+var DEFAULT_SECTIONS=["relay"]; /* relay ON, chat+health OFF, per product decision */
 var LABELS={relay:"أوامر الجوال",chat:"المحادثة",health:"الصحة"};
-/* ===== API adapter (assumed contract, confirm with Backend):
- POST /pair/new {sections:[..]} -> {sid, code, qr_payload, expires_at(ISO) | ttl_seconds}
- GET /pair/{sid}/wait -> {status:"waiting"|"approved"|"expired", device?:{id,name,sections}}  (long poll; WS can replace it)
- GET /devices -> {devices:[{id,name,sections,created_at,last_seen}]}
- DELETE /devices/{id} -> 204 ===== */
+/* ===== API adapter (frozen contract per Backend; field names marked ? are my assumptions, confirm):
+ POST /pair/new {browser_pub} -> {sid, code, qr_payload, ttl_seconds | expires_at}
+ GET  /pair/{sid}/wait (long poll) -> {status:"waiting"|"approved"|"expired", device?:{id,name,sections}, ?wrapped_key, ?phone_pub}
+ GET  /devices -> {devices:[{id,name,sections,created_at,last_seen}]}
+ PUT  /devices/{id}/sections {sections:[..]} -> device or 204
+ DELETE /devices/{id} -> 204   (the phone signs these on its side; the page sends none of that) ===== */
 var api={
  async j(path,opt){opt=opt||{};var r=await fetch(CFG.API_BASE+path,Object.assign({credentials:"include",headers:{"Content-Type":"application/json"}},opt));
   if(!r.ok){var e=new Error("http "+r.status);e.status=r.status;throw e}return r.status===204?null:r.json()},
- newPair:function(sections){return this.j("/pair/new",{method:"POST",body:JSON.stringify({sections:sections})})},
+ newPair:function(pub){return this.j("/pair/new",{method:"POST",body:JSON.stringify({browser_pub:pub})})},
  wait:function(sid,signal){return this.j("/pair/"+encodeURIComponent(sid)+"/wait",{signal:signal})},
  devices:function(){return this.j("/devices")},
+ setSections:function(id,sections){return this.j("/devices/"+encodeURIComponent(id)+"/sections",{method:"PUT",body:JSON.stringify({sections:sections})})},
  remove:function(id){return this.j("/devices/"+encodeURIComponent(id),{method:"DELETE"})}
 };
+/* ===== browser keypair per pairing session =====
+   ECDH P-256 (WebCrypto). Private key is non-extractable and lives only in memory for this session; it is dropped on rotation/expiry/approval.
+   browser_pub = base64url of the raw uncompressed public key (65 bytes). ASSUMPTION: Backend may want X25519/JWK instead, confirm. */
+function b64u(buf){var s="";new Uint8Array(buf).forEach(function(c){s+=String.fromCharCode(c)});return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+async function genKeys(){var kp=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},false,["deriveKey","deriveBits"]);
+ var raw=await crypto.subtle.exportKey("raw",kp.publicKey);return {priv:kp.privateKey,pub:b64u(raw)}}
+/* Hook: the approve response carries the data key wrapped to browser_pub. The unwrap scheme (KDF, AEAD, field names) is Backend's; NOT implemented here.
+   Never log or persist the key material. */
+function handleKeyMaterial(resp,priv){/* TODO with Backend's exact scheme */}
 /* ===== mock ===== */
 var mock={fail:false,approve:null,expire:false,devs:[],n:0};
 if(CFG.mock){
@@ -2455,11 +2464,12 @@ if(CFG.mock){
  var sleep=function(ms,sig){return new Promise(function(res,rej){var t=setTimeout(res,ms);if(sig)sig.addEventListener("abort",function(){clearTimeout(t);rej(new DOMException("aborted","AbortError"))})})};
  var chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
  api={
-  newPair:async function(sections){await sleep(250);if(mock.fail){var e=new Error("x");e.status=503;throw e}
-   var c="";for(var i=0;i<8;i++)c+=chars[Math.floor(Math.random()*chars.length)];mock.n++;mock.sections=sections;mock.expire=false;mock.approve=null;
+  newPair:async function(pub){await sleep(250);if(!pub)throw new Error("no pub");if(mock.fail){var e=new Error("x");e.status=503;throw e}
+   var c="";for(var i=0;i<8;i++)c+=chars[Math.floor(Math.random()*chars.length)];mock.n++;mock.expire=false;mock.approve=null;
    return {sid:"mock-"+mock.n,code:c,qr_payload:"instinct-relay://pair?sid=mock-"+mock.n+"&c="+c,ttl_seconds:CFG.TTL}},
-  wait:async function(sid,sig){for(var i=0;i<25;i++){await sleep(1000,sig);if(mock.approve){var d={id:"d"+(mock.devs.length+1),name:mock.approve,sections:mock.sections,created_at:Date.now(),last_seen:Date.now()};mock.devs.unshift(d);mock.approve=null;return {status:"approved",device:d}}if(mock.expire)return {status:"expired"}}return {status:"waiting"}},
+  wait:async function(sid,sig){for(var i=0;i<25;i++){await sleep(1000,sig);if(mock.approve){var d={id:"d"+(mock.devs.length+1),name:mock.approve,sections:DEFAULT_SECTIONS.slice(),created_at:Date.now(),last_seen:Date.now()};mock.devs.unshift(d);mock.approve=null;return {status:"approved",device:d}}if(mock.expire)return {status:"expired"}}return {status:"waiting"}},
   devices:async function(){await sleep(300);if(mock.fail){var e=new Error("x");e.status=503;throw e}return {devices:mock.devs.slice()}},
+  setSections:async function(id,secs){await sleep(250);if(mock.fail){var e=new Error("x");e.status=503;throw e}mock.devs.forEach(function(d){if(d.id===id)d.sections=secs.slice()});return null},
   remove:async function(id){await sleep(200);mock.devs=mock.devs.filter(function(d){return d.id!==id});return null}
  };
  document.getElementById("mockbar").classList.add("show");
@@ -2473,16 +2483,8 @@ function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cl
 function ago(ts){var s=Math.max(0,(Date.now()-ts)/1000);if(s<90)return"قبل لحظات";if(s<3600)return"قبل "+Math.round(s/60)+" دقيقة";if(s<86400)return"قبل "+Math.round(s/3600)+" ساعة";return"قبل "+Math.round(s/86400)+" يوم"}
 function setStatus(kind,text){var s=$("status");s.className="pill "+kind;$("statustx").textContent=text}
 function fmtCode(c){return c.slice(0,4)+"\u00a0\u00a0"+c.slice(4)}
-/* ===== sections UI ===== */
-function renderSections(){var box=$("sections");box.textContent="";SECTIONS.forEach(function(s){
- var row=el("div","sec");var t=el("div","tile");t.style.background=s.bg;t.style.color=s.color;
- t.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+s.icon+'</svg>';
- var tx=el("div","tx");var b=el("b",null,s.name);if(s.sensitive)b.appendChild(el("span","tag","بيانات حساسة"));tx.appendChild(b);tx.appendChild(el("span",null,s.desc));
- var lab=el("label","tg");var inp=el("input");inp.type="checkbox";inp.checked=s.on;inp.setAttribute("aria-label",s.name);
- inp.onchange=function(){s.on=inp.checked;if(!SECTIONS.some(function(x){return x.on})){s.on=true;inp.checked=true;return}newPair()};
- lab.appendChild(inp);lab.appendChild(el("span","k"));row.appendChild(t);row.appendChild(tx);row.appendChild(lab);box.appendChild(row)})}
 /* ===== pairing state machine ===== */
-var cur=null,timer=null,ac=null,expiresAt=0,total=CFG.TTL,busy=false,approved=false;
+var cur=null,keys=null,timer=null,ac=null,expiresAt=0,total=CFG.TTL,busy=false,approved=false;
 function stopAll(){clearInterval(timer);timer=null;if(ac){ac.abort();ac=null}}
 function showQR(payload){var q=qrcode(0,"M");q.addData(payload);q.make();$("qrsvg").innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});$("qr").classList.remove("dim")}
 function overlay(html){$("qr").classList.add("dim");var o=$("qrov");o.textContent="";html.forEach(function(n){o.appendChild(n)})}
@@ -2490,15 +2492,15 @@ async function newPair(){
  if(busy)return;busy=true;stopAll();approved=false;$("done").classList.remove("show");$("qrbox").style.display="";
  setStatus("","جاري تجهيز الرمز...");$("code").textContent="---- ----";$("copy").disabled=true;
  try{
-  var sel=SECTIONS.filter(function(s){return s.on}).map(function(s){return s.id});
-  var r=await api.newPair(sel);cur=r;
+  keys=await genKeys();
+  var r=await api.newPair(keys.pub);cur=r;
   total=r.ttl_seconds||Math.max(1,Math.round((new Date(r.expires_at)-Date.now())/1000));
   expiresAt=r.expires_at?new Date(r.expires_at).getTime():Date.now()+total*1000;
   showQR(r.qr_payload);$("code").textContent=fmtCode(r.code);setStatus("wait","بانتظار المسح");$("copy").disabled=false;
   timer=setInterval(tick,1000);tick();busy=false;waitLoop(r.sid)
  }catch(e){busy=false;dead();overlay([el("div",null,e&&e.status===401?"سجّل دخولك أول":"ما قدرنا نجهز الرمز"),btn("إعادة المحاولة",newPair)]);setStatus("bad","خطأ بالاتصال بالسيرفر")}
 }
-function dead(){clearInterval(timer);timer=null;cur=null;$("sec").textContent="0";$("barfill").style.width="0%";$("code").textContent="---- ----";$("copy").disabled=true}
+function dead(){clearInterval(timer);timer=null;cur=null;keys=null;$("sec").textContent="0";$("barfill").style.width="0%";$("code").textContent="---- ----";$("copy").disabled=true}
 function btn(t,fn){var b=el("button","btn p",t);b.onclick=fn;return b}
 function tick(){var left=Math.max(0,Math.ceil((expiresAt-Date.now())/1000));$("sec").textContent=left;
  $("barfill").style.width=Math.min(100,left/total*100)+"%";$("bar").classList.toggle("low",left<=10);
@@ -2506,11 +2508,11 @@ function tick(){var left=Math.max(0,Math.ceil((expiresAt-Date.now())/1000));$("s
 async function waitLoop(sid){ac=new AbortController();var my=ac;
  try{while(!my.signal.aborted){var r=await api.wait(sid,my.signal);
   if(my.signal.aborted)return;
-  if(r.status==="approved"){onApproved(r.device);return}
+  if(r.status==="approved"){onApproved(r.device,r);return}
   if(r.status==="expired"){stopAll();dead();overlay([el("div",null,"انتهت صلاحية الرمز"),btn("رمز جديد",newPair)]);setStatus("bad","انتهت صلاحية الرمز");return}}}
  catch(e){if(e&&e.name==="AbortError")return;setStatus("bad","انقطع الاتصال، جاري إعادة المحاولة");setTimeout(function(){if(cur&&cur.sid===sid&&!approved&&!my.signal.aborted)waitLoop(sid)},3000)}}
-function onApproved(dev){approved=true;stopAll();setStatus("ok","تمت الموافقة");$("qrbox").style.display="none";
- $("doneTx").textContent=(dev&&dev.name?"الجهاز: "+dev.name+" · ":"")+"الأقسام: "+((dev&&dev.sections)||[]).map(function(s){return LABELS[s]||s}).join("، ");
+function onApproved(dev,resp){approved=true;stopAll();try{handleKeyMaterial(resp,keys&&keys.priv)}catch(_){}keys=null;setStatus("ok","تمت الموافقة");$("qrbox").style.display="none";
+ $("doneTx").textContent=(dev&&dev.name?"الجهاز: "+dev.name+" · ":"")+"الأقسام بتقدر تعدلها من قائمة الأجهزة تحت";
  $("done").classList.add("show");loadDevices()}
 /* ===== devices ===== */
 async function loadDevices(){var box=$("devices");box.textContent="";box.appendChild(el("div","skel"));box.appendChild(el("div","skel"));
@@ -2519,8 +2521,14 @@ async function loadDevices(){var box=$("devices");box.textContent="";box.appendC
   list.forEach(function(d){var row=el("div","dev");var t=el("div","tile");t.style.background="#E9EEEB";t.style.color="#46564E";
    t.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>';
    var tx=el("div","tx");tx.appendChild(el("b",null,d.name||"جهاز بدون اسم"));tx.appendChild(el("span",null,"آخر نشاط: "+(d.last_seen?ago(d.last_seen):"غير معروف")));
-   var ch=el("div","chips");(d.sections||[]).forEach(function(s){ch.appendChild(el("span","chip",LABELS[s]||s))});tx.appendChild(ch);
-   var rm=el("button","btn d","فصل");rm.onclick=function(){confirmRemove(d)};row.appendChild(t);row.appendChild(tx);row.appendChild(rm);box.appendChild(row)})
+   var rm=el("button","btn d","فصل");rm.onclick=function(){confirmRemove(d)};row.appendChild(t);row.appendChild(tx);row.appendChild(rm);
+   var secs=el("div","secs");var msg=el("div","msg");msg.setAttribute("role","alert");
+   SECTIONS.forEach(function(s){var r2=el("div","sr2");var tl=el("div","tx");var nm=el("b",null,s.name);if(s.sensitive)nm.appendChild(el("span","tag","بيانات حساسة"));tl.appendChild(nm);
+    var lab=el("label","tg");var inp=el("input");inp.type="checkbox";inp.checked=(d.sections||[]).indexOf(s.id)>-1;inp.setAttribute("aria-label",s.name+" لجهاز "+(d.name||""));
+    inp.onchange=async function(){var want=SECTIONS.map(function(x){return x}).filter(function(x){return x.id===s.id?inp.checked:(d.sections||[]).indexOf(x.id)>-1}).map(function(x){return x.id});
+     inp.disabled=true;msg.textContent="";try{await api.setSections(d.id,want);d.sections=want}catch(e){inp.checked=!inp.checked;msg.textContent="ما انحفظ التغيير، جرّب مرة ثانية."}inp.disabled=false};
+    lab.appendChild(inp);lab.appendChild(el("span","k"));r2.appendChild(tl);r2.appendChild(lab);secs.appendChild(r2)});
+   secs.appendChild(msg);row.appendChild(secs);box.appendChild(row)})
  }catch(e){box.textContent="";var er=el("div","err","ما قدرنا نجيب قائمة الأجهزة.");box.appendChild(er);var rb=el("button","btn s","إعادة المحاولة");rb.onclick=loadDevices;box.appendChild(rb)}}
 var pend=null;
 function confirmRemove(d){pend=d;$("dd").textContent="الجهاز "+(d.name||"")+" ما رح يقدر يستقبل أوامر بعد هلق.";$("dlg").classList.add("show");$("dno").focus()}
@@ -2531,6 +2539,6 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape")$("dlg").cla
 $("renew").onclick=newPair;$("another").onclick=newPair;
 $("copy").onclick=function(){if(!cur)return;var b=this;(navigator.clipboard?navigator.clipboard.writeText(cur.code):Promise.reject()).then(function(){b.textContent="تم النسخ"},function(){b.textContent="انسخ يدويا"});setTimeout(function(){b.textContent="نسخ الرمز"},1800)};
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&!approved&&!timer&&!busy)newPair()});
-renderSections();loadDevices();newPair();
+loadDevices();newPair();
 </script>
 </body></html>
