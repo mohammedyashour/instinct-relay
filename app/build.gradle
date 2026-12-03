@@ -8,8 +8,8 @@ android {
         minSdk 26
         targetSdk 34
         ndk { abiFilters 'arm64-v8a' }
-        versionCode 100
-        versionName '2.88'
+        versionCode 101
+        versionName '2.89'
     }
     packagingOptions { jniLibs { useLegacyPackaging = true } } // compress native libs inside the APK (smaller file, same behaviour)
     sourceSets {
@@ -31,7 +31,12 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.0'
     implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.work:work-runtime:2.9.1' // Apache-2.0: 15-min fallback poll while the app is closed
-    implementation 'com.google.firebase:firebase-messaging:24.0.1' // push nudges (public build, linked, only if assets/fcm.json is present)
+    implementation platform('com.google.firebase:firebase-bom:33.1.2')
+    implementation 'com.google.firebase:firebase-auth' // accounts: Google + email/password sign-in (public build)
+    implementation 'androidx.credentials:credentials:1.2.2'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.2.2'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+    implementation 'com.google.firebase:firebase-messaging' // push nudges (public build, linked, only if assets/fcm.json is present)
     implementation 'com.journeyapps:zxing-android-embedded:4.3.0' // Apache-2.0, QR scanner for browser linking
     implementation 'com.google.zxing:core:3.5.3'
     implementation files('libs/sherpa-onnx-classes.jar')
