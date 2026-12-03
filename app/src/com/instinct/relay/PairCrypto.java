@@ -103,29 +103,6 @@ final class PairCrypto {
         return o;
     }
 
-    // ---- ECIES wrap of a data key to the browser's ECDH key (contract: wrapped_key) ----
-    /** eph_pub(65) || iv(12) || AES-256-GCM(key, iv, dataKey, aad=sid) incl. tag, base64url. */
-    static String wrap(byte[] browserPub65, String sid, byte[] dataKey) throws Exception {
-        if (browserPub65.length != 65 || browserPub65[0] != 4) throw new IllegalArgumentException("bad browser key");
-        KeyPairGenerator g = KeyPairGenerator.getInstance("EC");
-        g.initialize(new ECGenParameterSpec("secp256r1"));
-        KeyPair eph = g.generateKeyPair();
-        ECParameterSpec params = ((ECPublicKey) eph.getPublic()).getParams();
-        ECPoint w = new ECPoint(new BigInteger(1, Arrays.copyOfRange(browserPub65, 1, 33)), new BigInteger(1, Arrays.copyOfRange(browserPub65, 33, 65)));
-        java.security.PublicKey bp = KeyFactory.getInstance("EC").generatePublic(new ECPublicKeySpec(w, params)); // throws if the point is not on the curve
-        KeyAgreement ka = KeyAgreement.getInstance("ECDH");
-        ka.init(eph.getPrivate()); ka.doPhase(bp, true);
-        byte[] key = hkdf(ka.generateSecret(), sid.getBytes(StandardCharsets.UTF_8), "instinct-pair-v1".getBytes(StandardCharsets.UTF_8), 32);
-        byte[] iv = rand(12);
-        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-        c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, iv));
-        c.updateAAD(sid.getBytes(StandardCharsets.UTF_8));
-        byte[] ct = c.doFinal(dataKey);
-        ByteBuffer bb = ByteBuffer.allocate(65 + 12 + ct.length);
-        bb.put(point65(((ECPublicKey) eph.getPublic()).getW())).put(iv).put(ct);
-        Arrays.fill(key, (byte) 0);
-        return b64u(bb.array());
-    }
 
     static byte[] hkdf(byte[] ikm, byte[] salt, byte[] info, int len) throws Exception {
         Mac m = Mac.getInstance("HmacSHA256");
@@ -142,14 +119,6 @@ final class PairCrypto {
         return out;
     }
 
-    /** 8 digits shown on both the phone and the site: uint32_be(SHA-256(browser_pub || phone_pub)[0..4]) mod 1e8. */
-    static String verifyCode(byte[] browserPub65, byte[] phonePub65) throws Exception {
-        MessageDigest d = MessageDigest.getInstance("SHA-256");
-        d.update(browserPub65); d.update(phonePub65);
-        byte[] h = d.digest();
-        long v = ((h[0] & 0xffL) << 24) | ((h[1] & 0xffL) << 16) | ((h[2] & 0xffL) << 8) | (h[3] & 0xffL);
-        return String.format(java.util.Locale.US, "%08d", v % 100000000L);
-    }
 
     // ---- data keys at rest: AES-GCM under a non-exportable Keystore key ----
     private static SecretKey aes() throws Exception {

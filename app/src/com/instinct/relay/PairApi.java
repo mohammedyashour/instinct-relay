@@ -66,24 +66,7 @@ final class PairApi {
         return new Result(code, j);
     }
 
-    /** Short manual code (8 chars) to {sid, browser_pub, requested_sections}. */
-    static Result resolve(String code) throws Exception {
-        return call("GET", "/pair/resolve/" + java.net.URLEncoder.encode(code.trim().toUpperCase(java.util.Locale.US), "UTF-8"), null, false);
-    }
 
-    static Result approve(String sid, String browserPub, String wrappedKey, String deviceName, List<String> sections) throws Exception {
-        String sec = join(sections);
-        String ts = String.valueOf(System.currentTimeMillis());
-        String msg = "approve\n" + sid + "\n" + browserPub + "\n" + wrappedKey + "\n" + deviceName + "\n" + sec + "\n" + ts;
-        JSONObject b = new JSONObject();
-        b.put("phone_pub", PairCrypto.b64u(PairCrypto.phonePub()));
-        b.put("wrapped_key", wrappedKey);
-        b.put("device_name", deviceName);
-        b.put("sections", new JSONArray(sections));
-        b.put("ts", Long.parseLong(ts));
-        b.put("sig", PairCrypto.sign(msg));
-        return call("POST", "/pair/" + sid + "/approve", b.toString(), false);
-    }
 
     /** "relay" first, then the rest, joined with commas, exactly as the server verifies. */
     static String join(List<String> sections) {
@@ -110,11 +93,4 @@ final class PairApi {
     static Result revokeAssistantToken() throws Exception { return call("DELETE", "/account/assistant-token", null, true); }
     static Result deleteAccount() throws Exception { return call("DELETE", "/account", null, true); }
 
-    static Result devices() throws Exception { return call("GET", "/devices", null, true); }
-    static Result revoke(String id) throws Exception { return call("DELETE", "/devices/" + id, null, true); }
-    static Result revokeAll() throws Exception { return call("DELETE", "/devices", null, true); }
-    static Result setSections(String id, List<String> sections) throws Exception {
-        JSONObject b = new JSONObject(); b.put("sections", new JSONArray(sections));
-        return call("PUT", "/devices/" + id + "/sections", b.toString(), true);
-    }
 }
