@@ -104,7 +104,7 @@ public class Prayer {
     static long toMillis(Calendar day, double h) {
         Calendar c = (Calendar) day.clone();
         c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
-        int hh = (int) Math.floor(h); int mm = (int) Math.round((h - hh) * 60.0);
+        int tot = (int) Math.floor(h * 60.0 + 0.5); int hh = tot / 60; int mm = tot % 60; // same rounding as fmt()
         c.set(Calendar.HOUR_OF_DAY, hh); c.set(Calendar.MINUTE, mm); // wall-clock fields, so a DST change inside the day cannot shift it by an hour
         return c.getTimeInMillis();
     }

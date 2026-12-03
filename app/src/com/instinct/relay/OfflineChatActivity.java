@@ -251,8 +251,9 @@ public class OfflineChatActivity extends Activity {
             if (badRatio(t) > 0.02) { toastUi("نص الـ PDF طالع مشوّه، ما بقدر أقرأه"); return; }
             final boolean garbled = pres > t.length() / 4 || (ar > 0 && dia * 100 > ar * 15);
             final boolean cut = t.length() > ATTACH_CHARS; final String ft = cut ? t.substring(0, ATTACH_CHARS) : t; final int pg = pages;
+            if (cancelled[0]) return;
             runOnUiThread(new Runnable() { @Override public void run() {
-                attachName = nm; attachText = ft;
+                if (cancelled[0]) return; attachName = nm; attachText = ft;
                 input.setHint("مرفق PDF: \u2068" + nm + "\u2069 - اكتب سؤالك");
                 android.widget.Toast.makeText(OfflineChatActivity.this, (pg > 10 ? "قرأت أول 10 صفحات من " + pg + ". " : "") + (cut ? "الموديل بيقرأ أول " + ATTACH_CHARS + " حرف. " : "") + (garbled ? "تنبيه: العربي ممكن طالع بترتيب أو أشكال غلط." : ""), android.widget.Toast.LENGTH_LONG).show(); } });
         } catch (OutOfMemoryError oom) { toastUi("الـ PDF ثقيل على ذاكرة الجوال، جرّب ملف أصغر");

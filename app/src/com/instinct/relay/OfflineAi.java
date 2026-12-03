@@ -120,7 +120,7 @@ public class OfflineAi {
                 if (resume && code == 200) { resume = false; off = 0; OfflineVoice.deleteAll(part); }
                 else if (resume && code != 206) throw new Exception("HTTP " + code);
                 else if (!resume && code != 200) throw new Exception("HTTP " + code);
-                if (resume) { InputStream pi = new java.io.BufferedInputStream(new java.io.FileInputStream(part), 1 << 16); byte[] hb = new byte[1 << 16]; int hn; while ((hn = pi.read(hb)) > 0) md.update(hb, 0, hn); pi.close(); }
+                if (resume) { note = "عم يفحص الجزء المنزّل قبل ما يكمل..."; InputStream pi = new java.io.BufferedInputStream(new java.io.FileInputStream(part), 1 << 16); byte[] hb = new byte[1 << 16]; int hn; while ((hn = pi.read(hb)) > 0) md.update(hb, 0, hn); pi.close(); }
                 final long total = c.getContentLengthLong() > 0 ? off + c.getContentLengthLong() : m.mb * 1000000L;
                 final long[] got = new long[1]; got[0] = off;
                 InputStream counted = new java.io.FilterInputStream(new DigestInputStream(c.getInputStream(), md)) {
