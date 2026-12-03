@@ -7,13 +7,16 @@ export const LIM = { FRAME_CHARS: 87400, PENDING: 200, TTL_MS: 7 * 24 * 3600 * 1
 const B64U = /^[A-Za-z0-9_-]+$/;
 
 export class Box {
-  constructor(acct) { this.a = acct; this.sql = acct.ctx.storage.sql; this.waiters = { cmd: [], reply: [] }; this.rl = []; this.init(); }
+  // Lazy SQL init (M1): a DO touched by an unknown id must not persist anything - no tables,
+  // no storage rows - until an authenticated action writes. one()/rows() init on first use.
+  constructor(acct) { this.a = acct; this.sql = acct.ctx.storage.sql; this.waiters = { cmd: [], reply: [] }; this.rl = []; this._init = false; }
   init() {
+    if (this._init) return; this._init = true;
     this.sql.exec("CREATE TABLE IF NOT EXISTS msgs (seq INTEGER PRIMARY KEY AUTOINCREMENT, dir TEXT NOT NULL, frame TEXT NOT NULL, ts INTEGER NOT NULL, exp INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS mem (id INTEGER PRIMARY KEY CHECK (id = 1), v INTEGER NOT NULL, data TEXT NOT NULL, ts INTEGER NOT NULL)");
   }
-  one(q, ...a) { return [...this.sql.exec(q, ...a)][0]; }
-  rows(q, ...a) { return [...this.sql.exec(q, ...a)]; }
+  one(q, ...a) { this.init(); return [...this.sql.exec(q, ...a)][0]; }
+  rows(q, ...a) { this.init(); return [...this.sql.exec(q, ...a)]; }
   used() { return this.one("SELECT COALESCE(SUM(LENGTH(frame)),0) AS n FROM msgs").n + ((this.one("SELECT LENGTH(data) AS n FROM mem") || { n: 0 }).n); }
   async scheduleGc() { const r = this.one("SELECT MIN(exp) AS e FROM msgs"); if (r && r.e) await this.a.ctx.storage.setAlarm(Math.max(Date.now() + 1000, r.e)); }
   async gc() { this.sql.exec("DELETE FROM msgs WHERE exp < ?", Date.now()); await this.scheduleGc(); }
@@ -21,7 +24,14 @@ export class Box {
   async longPoll(dir, after, waitMs) {
     const q = () => this.rows("SELECT seq, frame, ts FROM msgs WHERE dir = ? AND seq > ? AND exp > ? ORDER BY seq LIMIT 50", dir, after, Date.now());
     let m = q();
-    if (!m.length && waitMs > 0) { await new Promise((res) => { const t = setTimeout(res, waitMs); this.waiters[dir].push(() => { clearTimeout(t); res(); }); }); m = q(); }
+    if (!m.length && waitMs > 0) {
+      await new Promise((res) => {
+        const cb = () => { clearTimeout(t); res(); };
+        const t = setTimeout(() => { const w = this.waiters[dir]; const i = w.indexOf(cb); if (i >= 0) w.splice(i, 1); res(); }, waitMs); // drop the stale callback on timeout
+        this.waiters[dir].push(cb);
+      });
+      m = q();
+    }
     return json({ messages: m.map((x) => ({ seq: x.seq, frame: x.frame, ts: x.ts })), next: m.length ? m[m.length - 1].seq : after });
   }
   async put(dir, frame) {
@@ -58,11 +68,19 @@ export class Box {
   }
   // ---- routes. p = path segments, phone=true when the worker verified the phone signature
   async handle(req, p, u, phone) {
+    this.phoneId = req.headers.get("x-phone-id");
+    // M1: unknown phone ids must not materialize a DO. Only reads happen for bare keys; the two
+    // creation paths are a Firebase-verified bind/recover (account.js) and a gated token issue.
+    const open = (p[0] === "account" && ((p.length === 1 && req.method === "GET") || (p[1] === "assistant-token" && req.method === "POST")));
+    if (!open && phone && !(await this.a.hasAccount())) return E404(); // phone-side only: assistant routes are read-gated by their token check
     const waitMs = Math.min(LIM.POLL_MS, Math.max(0, Number(u.searchParams.get("wait") || 0) * 1000 || 0));
     const after = Math.max(0, parseInt(u.searchParams.get("after") || "0", 10) || 0);
     if (p[0] === "account") {
       if (!phone) return E401();
-      if (p[1] === "assistant-token" && req.method === "POST") return this.issueToken();
+      if (p[1] === "assistant-token" && req.method === "POST") {
+        if (!(await this.a.canIssueToken())) return json({ error: "account_required" }, 403); // accounts build: new phones bind first
+        return this.issueToken();
+      }
       if (p[1] === "assistant-token" && req.method === "DELETE") return this.revokeToken();
       if (p.length === 1 && req.method === "DELETE") return this.wipe(); // delete-my-data
       return E404();
@@ -106,10 +124,13 @@ export class Box {
     return json({ ok: true, version: v });
   }
   getMem() { const m = this.one("SELECT v, data, ts FROM mem WHERE id = 1"); if (!m) return E404(); return json({ version: m.v, data: m.data, updated: m.ts }); }
-  async wipe() { // delete-my-data: everything for this phone, including devices, mailbox, memory, tokens
-    const socks = this.a.ctx.getWebSockets(); 
-    this.sql.exec("DROP TABLE IF EXISTS msgs"); this.sql.exec("DROP TABLE IF EXISTS mem");
-    await this.a.ctx.storage.deleteAll(); this.init();
+  async wipe() { // delete-my-data: everything for this phone, including devices, mailbox, memory, tokens, binding
+    const bind = await this.a.bindRec();
+    if (bind) { try { await this.a.uidStub(bind.uid).fetch("https://u/?phone_id=" + this.phoneId, { method: "DELETE", headers: { "x-internal": "1" } }); } catch {} } // unbind from the uid index
+    const socks = this.a.ctx.getWebSockets();
+    this.init(); this.sql.exec("DROP TABLE IF EXISTS msgs"); this.sql.exec("DROP TABLE IF EXISTS mem"); this._init = false;
+    await this.a.ctx.storage.deleteAll();
+    await this.a.ctx.storage.deleteAlarm(); // deleteAll does not clear a pending alarm
     for (const ws of socks) { try { ws.close(4002, "deleted"); } catch {} } // close after the wipe so the close frame is not lost with the storage reset
     return new Response(null, { status: 204 });
   }

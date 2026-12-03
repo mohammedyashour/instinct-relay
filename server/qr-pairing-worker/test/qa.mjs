@@ -41,9 +41,9 @@ ok(await st(await fetch(`${B}/box/${Bp.id}/cmd`, { method: "POST", headers: awai
 await A.req("POST", "/box/me/reply", JSON.stringify({ frame: "QUJD" }));
 const bReplies = await (await fetch(`${B}/box/${Bp.id}/reply?after=0`, { headers: { authorization: "Bearer " + tb } })).json();
 ok(bReplies.messages.length === 0, "(3) A's /box/me/reply landed in A's box, B's box empty");
-const hx = await A.hdr("GET", "/devices"); hx["x-phone-pub"] = Bp.pub;
-ok(await st(await fetch(B + "/devices", { headers: hx })) === 401, "(3) A's signature with B's public key rejected");
-ok(await st(await fetch(B + "/devices", { headers: { ...(await A.hdr("GET", "/devices")), "x-phone-id": Bp.id } })) === 400, "(3) forged internal x-phone-id header rejected");
+const hx = await A.hdr("GET", "/account"); hx["x-phone-pub"] = Bp.pub;
+ok(await st(await fetch(B + "/account", { headers: hx })) === 401, "(3) A's signature with B's public key rejected");
+ok(await st(await fetch(B + "/account", { headers: { ...(await A.hdr("GET", "/account")), "x-phone-id": Bp.id } })) === 400, "(3) forged internal x-phone-id header rejected");
 const ok2 = await fetch(B + "/account/assistant-token", { method: "DELETE", headers: await A.hdr("DELETE", "/account/assistant-token") });
 ok(ok2.status === 204 && await st(await fetch(`${B}/box/${Bp.id}/mem`, { headers: { authorization: "Bearer " + tb } })) === 404 , "(3) A revoking its token does not touch B's (B token still valid: 404 = no memory, not 401)");
 // (2b) deleted phone's open socket is closed
