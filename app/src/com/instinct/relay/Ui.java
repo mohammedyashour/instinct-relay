@@ -132,7 +132,7 @@ public class Ui {
         tile.setOrientation(LinearLayout.HORIZONTAL);
         tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.rgb(211, 235, 222)),
-                surface(c, CARD, 20, BORDER), rounded(Color.WHITE, 20, c)));
+                surface(c, Color.rgb(239, 246, 243), 20, 0), rounded(Color.WHITE, 20, c)));
         tile.setPadding(dp(c, 14), dp(c, 13), dp(c, 12), dp(c, 13));
         tile.setMinimumHeight(dp(c, 76));
         tile.setClickable(true);
@@ -147,7 +147,9 @@ public class Ui {
         labels.setOrientation(LinearLayout.VERTICAL);
         labels.setPadding(dp(c, 10), 0, 0, 0);
         TextView heading = title(c, title, 13, TEXT);
+        heading.setGravity(Gravity.RIGHT);
         TextView detail = label(c, subtitle);
+        detail.setGravity(Gravity.RIGHT);
         detail.setTextSize(11);
         detail.setPadding(0, dp(c, 2), 0, 0);
         labels.addView(heading);

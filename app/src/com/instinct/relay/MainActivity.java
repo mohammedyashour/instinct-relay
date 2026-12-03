@@ -380,6 +380,7 @@ public class MainActivity extends Activity {
         final int pts = Points.total(this), level = Mascot.levelOf(pts), mood = Points.mood(this);
         LinearLayout hero = Ui.heroCard(this);
         hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18));
         hero.setGravity(Gravity.CENTER_VERTICAL);
         hero.setMinimumHeight(Ui.dp(this, 176));
         LinearLayout copy = new LinearLayout(this);
@@ -391,12 +392,14 @@ public class MainActivity extends Activity {
         eyebrow.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         copy.addView(eyebrow);
         TextView heading = Ui.title(this, "كل يومك\nبمكان واحد", 23, Color.WHITE);
+        heading.setGravity(Gravity.RIGHT);
         heading.setLineSpacing(Ui.dp(this, 1), 1f);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
         hp.topMargin = Ui.dp(this, 8);
         copy.addView(heading, hp);
         TextView detail = new TextView(this);
         detail.setText("عاداتك، تذكيراتك، وفنك قريب منك.");
+        detail.setGravity(Gravity.RIGHT);
         detail.setTextSize(12);
         detail.setTextColor(Color.rgb(220, 239, 228));
         detail.setLineSpacing(Ui.dp(this, 3), 1f);
@@ -485,6 +488,7 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout st = miniCard();
+        st.setMinimumHeight(Ui.dp(this, 138));
         stService = Ui.badge(this, "", Ui.PRIMARY_DARK, Ui.SOFT);
         stService.setTextSize(11);
         LinearLayout h1 = new LinearLayout(this);
@@ -506,6 +510,7 @@ public class MainActivity extends Activity {
         st.addView(stCmd);
 
         LinearLayout bc = miniCard();
+        bc.setMinimumHeight(Ui.dp(this, 138));
         boolean on = screenModeOn();
         LinearLayout h2 = new LinearLayout(this);
         h2.setOrientation(LinearLayout.VERTICAL);
@@ -630,6 +635,13 @@ public class MainActivity extends Activity {
             LinearLayout stc = Ui.card(this);
             stc.addView(Ui.title(this, "الخطوات اليوم", 16, Ui.TEXT));
             stepsSummary = Ui.label(this, "");
+            stepsSummary.setTextSize(13);
+            stepsSummary.setTextColor(Ui.TEXT_DIM);
+            stepsSummary.setPadding(0, Ui.dp(this, 5), 0, 0);
+            stc.setBackground(Ui.rounded(Color.rgb(237, 245, 242), 22, this));
+            stc.setElevation(Ui.dp(this, 1));
+            stc.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 14));
+            stc.setMinimumHeight(Ui.dp(this, 76));
             stc.addView(stepsSummary);
             LinearLayout.LayoutParams stcLp = new LinearLayout.LayoutParams(-1, -2);
             stcLp.bottomMargin = Ui.dp(this, 16);
