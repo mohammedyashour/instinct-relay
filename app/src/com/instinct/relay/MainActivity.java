@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
     private String screen = "home";
     private Runnable screenRefresh;
     private TextView stService, stContact, stCmd, toggleBtn;
+    private TextView stepsSummary;
     private EditText input;
     private String memoryFilter = "";
     private final Handler h = new Handler();
@@ -594,6 +595,16 @@ public class MainActivity extends Activity {
         pcLp.bottomMargin = Ui.dp(this, 16);
         pc.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new android.content.Intent(MainActivity.this, PrayerActivity.class)); } });
         root.addView(pc, pcLp);
+
+        LinearLayout stc = Ui.card(this);
+        stc.addView(Ui.title(this, "الخطوات اليوم", 16, Ui.TEXT));
+        stepsSummary = Ui.label(this, "");
+        stc.addView(stepsSummary);
+        LinearLayout.LayoutParams stcLp = new LinearLayout.LayoutParams(-1, -2);
+        stcLp.bottomMargin = Ui.dp(this, 16);
+        stc.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new android.content.Intent(MainActivity.this, StepsActivity.class)); } });
+        root.addView(stc, stcLp);
+        updateStepsCard();
 
         LinearLayout q = new LinearLayout(this);
         q.setOrientation(LinearLayout.VERTICAL);
@@ -1838,7 +1849,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.70");
+        ver.setText("الإصدار 2.71");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
@@ -2140,6 +2151,16 @@ public class MainActivity extends Activity {
         SharedPreferences sp1 = getSharedPreferences("settings", MODE_PRIVATE);
         if (sp1.getBoolean("screen_mode_pending", false) && ScreenModeService.canOverlay(this)) enableScreenMode();
         if (CrashLog.unseen(this)) { CrashLog.seen(this); showCrashLog(); }
+        StepTracker.sample(this, false);
+        h.postDelayed(new Runnable() { @Override public void run() { updateStepsCard(); } }, 400);
+    }
+
+    private void updateStepsCard() {
+        if (stepsSummary == null) return;
+        if (!StepTracker.hasSensor(this)) { stepsSummary.setText("الجوال ما عنده حساس عدّ خطوات"); return; }
+        if (!StepTracker.permitted(this)) { stepsSummary.setText("اضغط هون واسمح بتتبع النشاط لبدء العد"); return; }
+        long st = StepTracker.todaySteps(this);
+        stepsSummary.setText(st + " خطوة · " + StepTracker.meters(st) + " متر · " + StepTracker.kcal(st) + " سعرة");
     }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(refresher); }
     @Override protected void onStop() { super.onStop(); if (!authBusy) leftAt = System.currentTimeMillis(); }

@@ -68,6 +68,7 @@ public class PollService extends Service {
     };
 
     private void tick() {
+        StepTracker.sample(this, false);
         long now = System.currentTimeMillis();
         org.json.JSONArray rem = Store.get(this, "rem");
         boolean changed = false;
