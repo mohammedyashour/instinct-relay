@@ -78,15 +78,11 @@ public class PhoenixActivity extends Activity {
         sms.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { requestPermissions(new String[]{"android.permission.READ_CONTACTS", "android.permission.CALL_PHONE"}, 9); } });
         ctl.addView(sms);
         ctl.addView(Ui.label(this, "بأوامر الصوت بقدر: أتصل بحدا (عبر تطبيق الهاتف الرسمي)، أحط منبه، أفتح تطبيق، أجهّز رسالة واتساب، أو أبعت SMS. للـ SMS بقرألك الرسالة وبسألك، وبعد ما تقول «أرسل» بفتحلك الرسالة جاهزة وإنت بتضغط إرسال."));
-        ctl.addView(Ui.label(this, "نمط فينكس (اختيار واحد، بدون تحويل تلقائي): أونلاين = Gemini، نص سؤالك بيتبعت لـ Google. أوفلاين = كل شي على الجوال، الرد نص فقط وبدون تنفيذ مكالمات أو رسائل."));
-        final TextView modeOn = Ui.button(this, "فينكس أونلاين (Gemini)" + (OfflineAi.offlineMode(this) ? "" : "  ✓"), !OfflineAi.offlineMode(this));
-        final TextView modeOff = Ui.button(this, "فينكس أوفلاين" + (OfflineAi.offlineMode(this) ? "  ✓" : ""), OfflineAi.offlineMode(this));
-        modeOn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-            OfflineAi.setMode(PhoenixActivity.this, "online"); modeOn.setText("فينكس أونلاين (Gemini)  ✓"); modeOff.setText("فينكس أوفلاين"); } });
-        modeOff.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-            OfflineAi.setMode(PhoenixActivity.this, "offline"); modeOff.setText("فينكس أوفلاين  ✓"); modeOn.setText("فينكس أونلاين (Gemini)");
-            if (!OfflineAi.ready(PhoenixActivity.this)) android.widget.Toast.makeText(PhoenixActivity.this, "نزّل نماذج الأوفلاين من الإعدادات أول", android.widget.Toast.LENGTH_LONG).show(); } });
-        ctl.addView(modeOn); ctl.addView(modeOff);
+        modeStatus = Ui.label(this, "");
+        modeStatus.setTextSize(15);
+        ctl.addView(modeStatus);
+        ctl.addView(Ui.label(this, "فينكس بيحوّل لحاله: أونلاين (Gemini) لما في إنترنت ومفتاح، وأوفلاين (الموديل المحلي) لما ينقطع أو يفشل الأونلاين. ما في شي تختاره."));
+        updateModeStatus();
         TextView offChat = Ui.button(this, "محادثة نصية بدون إنترنت", false);
         offChat.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(PhoenixActivity.this, OfflineChatActivity.class)); } });
         ctl.addView(offChat);
@@ -211,8 +207,21 @@ public class PhoenixActivity extends Activity {
             + (s.getString("gem_tts_ok", "").length() > 0 ? "\nنموذج الصوت الشغال: " + s.getString("gem_tts_ok", "") : ""));
     }
 
+    private TextView modeStatus;
+    private final android.os.Handler modeH = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable modeTick = new Runnable() { @Override public void run() { updateModeStatus(); modeH.postDelayed(this, 4000L); } };
+    private void updateModeStatus() {
+        if (modeStatus == null) return;
+        String t;
+        if (OfflineAi.offlineMode(this)) t = "الحالة الحالية: أوفلاين 🛡 (مثبّت من إعدادات الذكاء، ما بيطلع شي من الجوال)";
+        else if (OfflineVoice.online(this) && Phoenix.key(this).length() >= 10) t = "الحالة الحالية: أونلاين ☁️ (Gemini)";
+        else if (OfflineAi.ready(this)) t = "الحالة الحالية: أوفلاين 🛡 (تلقائي، " + (OfflineVoice.online(this) ? "ما في مفتاح Gemini" : "ما في إنترنت") + ")";
+        else t = "الحالة الحالية: " + (OfflineVoice.online(this) ? "أونلاين بدون مفتاح Gemini" : "ما في إنترنت") + " ولا في نماذج أوفلاين منزّلة، نزّلها من نظام الذكاء";
+        modeStatus.setText(t);
+    }
+    @Override protected void onPause() { super.onPause(); modeH.removeCallbacks(modeTick); }
     @Override protected void onResume() {
-        super.onResume(); refresh();
+        super.onResume(); refresh(); modeH.removeCallbacks(modeTick); modeH.post(modeTick);
         if (!getIntent().getBooleanExtra("auto", false) && PhoenixService.wanted(this) && !PhoenixService.running) startPhoenix(false); // visible, so Android allows the microphone service
     }
 }
