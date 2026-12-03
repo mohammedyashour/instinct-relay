@@ -1264,7 +1264,7 @@ public class MainActivity extends Activity {
             int pd = Ui.dp(MainActivity.this, 16); bx.setPadding(pd, 0, pd, 0);
             new android.app.AlertDialog.Builder(MainActivity.this).setTitle("سجّل أكل").setView(bx)
                 .setPositiveButton("حفظ", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w2) {
-                    try { int k = Integer.parseInt(kc.getText().toString().trim()); String n = nm.getText().toString().trim(); if (n.length() > 0 && k > 0) { FoodLog.add(MainActivity.this, n, k); show("health"); } } catch (Throwable ignored) {}
+                    try { int k = Integer.parseInt(kc.getText().toString().trim()); String n = nm.getText().toString().trim(); if (n.length() > 0 && k > 0 && k <= 5000) { FoodLog.add(MainActivity.this, n, k); show("health"); } else if (k > 5000) Toast.makeText(MainActivity.this, "رقم سعرات غير منطقي (الحد 5000 للوجبة)", Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) {}
                 } }).setNegativeButton("إلغاء", null).show();
         } });
         fc.addView(fa);
@@ -1428,7 +1428,7 @@ public class MainActivity extends Activity {
         int mode = getSharedPreferences("settings", MODE_PRIVATE).getInt("lock_mode", 0);
         if (mode == 0 || unlockedAt > 0) return false;
         if (mode == 2) return !"settings".equals(name) || true;
-        return "chat".equals(name) || "mem".equals(name);
+        return "chat".equals(name) || "mem".equals(name) || "sync".equals(name) || "health".equals(name);
     }
 
     private void buildLock(final String target) {
@@ -2050,7 +2050,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.72");
+        ver.setText("الإصدار 2.73");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
