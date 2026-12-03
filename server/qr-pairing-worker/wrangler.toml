@@ -16,6 +16,9 @@ class_name = "PhoneAccount"
 name = "LIMIT"
 class_name = "RateLimiter"
 
+[vars]
+ALLOWED_ORIGIN = ""  # comma list of site origins (not a secret)
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["PairSession", "PhoneAccount", "RateLimiter"]
