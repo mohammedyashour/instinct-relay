@@ -120,7 +120,7 @@ public class OfflineVoice {
             } catch (Exception e) { deleteAll(dir); throw e; }
             if (selected(ctx).length() == 0 || "nabra".equals(m.id)) select(ctx, m.id);
             PollService.speechStatus(ctx, "نُزّل الصوت المحلي: " + m.id);
-        } }, m.label);
+        } }, m.label, 2.2);
     }
 
     static void delete(Context c, String id) {

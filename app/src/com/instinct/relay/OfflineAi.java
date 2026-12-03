@@ -124,7 +124,7 @@ public class OfflineAi {
                 if (!arch.renameTo(dst)) throw new Exception("تعذر حفظ النموذج");
                 if (!prefs(ctx).contains("off_llm")) prefs(ctx).edit().putString("off_llm", m.id).apply();
             }
-        } }, m.label);
+        } }, m.label, m.kind.equals("tar") ? 2.2 : 1.1);
     }
 
     static void delete(Context c, String id) {

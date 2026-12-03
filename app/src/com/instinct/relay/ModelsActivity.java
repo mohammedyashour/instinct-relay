@@ -84,6 +84,7 @@ public class ModelsActivity extends Activity {
         Ui.rtl(root);
         setContentView(sv);
         refresh();
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 5); // so the download notification can show
     }
     @Override protected void onResume() { super.onResume(); h.postDelayed(tick, 1000); refresh(); }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(tick); }
