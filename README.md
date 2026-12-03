@@ -6,7 +6,7 @@ Personal Arabic RTL Android companion app, version 2.0. A background service pol
 
 - Java + Android Views (no Jetpack Compose).
 - Material Components for Android 1.12.0, AppCompat 1.7.0 and AndroidX Core 1.13.1.
-- Material 3 light theme, Material shape surfaces and buttons, six-destination custom Material navigation, RTL top bars and Material text fields.
+- Material 3 light theme, Material shape surfaces and buttons, five-destination custom Material navigation, RTL top bars and Material text fields.
 - Min SDK 26, target SDK 34.
 - Local-first data and existing relay/service logic are retained.
 

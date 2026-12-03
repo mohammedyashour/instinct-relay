@@ -7,7 +7,7 @@ A polished Arabic-first interface with a forest-green and warm-white palette, cl
 ## Shared components
 
 - Material 3 light theme with updated forest-green tokens, warm surfaces, tonal cards and consistent button states.
-- Compact six-destination navigation with direct access to Memory.
+- Five-destination bottom navigation; Memory remains accessible from Settings and the dashboard.
 - Shared page headers and spacing across the home, chat, memory, habits, reminders, command log and settings screens.
 - Dashboard with a Fanak hero, readable connection status, highlighted prayer times and a compact action grid.
 - Habit overview with daily completion progress and a more prominent mascot card.
