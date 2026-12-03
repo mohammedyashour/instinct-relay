@@ -70,9 +70,15 @@ public class MainActivity extends Activity {
     private TextView stService, stContact, stCmd, toggleBtn;
     private TextView prayerCd;
     private long prayerNextAt = -1;
+    private String prayerDayStamp = "";
     private final Runnable prayerTick = new Runnable() {
         @Override public void run() {
             if (prayerCd == null || !"home".equals(screen)) return;
+            if (prayerNextAt <= 0) { // after Isha: keep a slow tick so the card re-renders at midnight
+                if (!prayerDayStamp.equals(new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH).format(new java.util.Date()))) { show("home"); return; }
+                h.postDelayed(this, 30000);
+                return;
+            }
             long rem = prayerNextAt - System.currentTimeMillis();
             if (rem <= 0) { show("home"); return; }
             long sec = rem / 1000;
@@ -750,11 +756,15 @@ public class MainActivity extends Activity {
             pc.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 13));
             if (next >= 0) {
                 prayerNextAt = Prayer.toMillis(day, t[idx[next]]);
+                prayerDayStamp = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH).format(day.getTime());
                 h.removeCallbacks(prayerTick);
                 h.postDelayed(prayerTick, 300);
             } else {
                 prayerNextAt = -1;
+                prayerDayStamp = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH).format(day.getTime());
                 prayerCd.setText("مواقيت بكرة بتظهر بعد منتصف الليل");
+                h.removeCallbacks(prayerTick);
+                h.postDelayed(prayerTick, 30000);
             }
         }
         {
@@ -2606,6 +2616,7 @@ public class MainActivity extends Activity {
         if (CrashLog.unseen(this)) { CrashLog.seen(this); showCrashLog(); }
         StepTracker.sample(this, false);
         h.postDelayed(new Runnable() { @Override public void run() { updateStepsCard(); } }, 400);
+        if ("home".equals(screen) && prayerCd != null) { h.removeCallbacks(prayerTick); h.postDelayed(prayerTick, 300); }
     }
 
     private void updateStepsCard() {

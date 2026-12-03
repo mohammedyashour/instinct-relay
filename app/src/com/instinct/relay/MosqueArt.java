@@ -21,15 +21,15 @@ public class MosqueArt extends View {
     private static Paint fill(int c) { Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); p.setColor(c); p.setStyle(Paint.Style.FILL); return p; }
 
     @Override protected void onDraw(Canvas cv) {
-        float s = Math.min(getWidth(), getHeight()) / 200f;
-        cv.translate((getWidth() - 200 * s) / 2f, (getHeight() - 200 * s) / 2f);
+        float s = getHeight() / 200f; // fill the height, keep the scene anchored to the ground line
+        cv.translate((getWidth() - 200 * s) / 2f, getHeight() - 200 * s);
         cv.scale(s, s);
         final int SIL = Color.rgb(7, 42, 34);      // dark silhouette
         final int SIL2 = Color.rgb(10, 56, 45);    // lighter silhouette
         final int WARM = Color.rgb(255, 214, 130); // window glow
         // sky glow behind the dome
         Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        glow.setShader(new RadialGradient(100, 118, 95, Color.rgb(120, 220, 170), Color.TRANSPARENT, Shader.TileMode.CLAMP));
+        glow.setShader(new RadialGradient(100, 118, 95, Color.rgb(120, 220, 170), Color.argb(0, 120, 220, 170), Shader.TileMode.CLAMP));
         cv.drawRect(0, 0, 200, 200, glow);
         // light beam from the sky
         Paint beam = fill(0x18FFFFFF);
@@ -68,13 +68,15 @@ public class MosqueArt extends View {
         // crescent over the minaret
         Paint cr = fill(WARM);
         cv.drawCircle(28, 34, 7, cr);
-        cv.drawCircle(30.5f, 31.5f, 6, fill(SIL2));
+        Paint cut = new Paint(Paint.ANTI_ALIAS_FLAG); // punch a transparent bite so the card's sky shows through
+        cut.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
+        cv.drawCircle(30.5f, 31.5f, 6, cut);
         // warm arched windows
         for (int i = 0; i < 3; i++) {
-            float x = 62 + i * 28;
-            cv.drawRoundRect(new RectF(x, 152, x + 14, 178), 7, 7, fill(WARM));
+            float x = 60 + i * 26;
+            cv.drawRoundRect(new RectF(x, 152, x + 13, 178), 7, 7, fill(WARM));
         }
-        cv.drawRoundRect(new RectF(122, 150, 134, 170), 7, 7, fill(WARM));
+        cv.drawRoundRect(new RectF(134, 150, 146, 170), 7, 7, fill(WARM));
         cv.drawRoundRect(new RectF(22, 128, 32, 142), 5, 5, fill(WARM));
         // ground strip
         cv.drawRect(0, 196, 200, 200, fill(SIL));
