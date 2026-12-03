@@ -163,9 +163,16 @@ public class AccountActivity extends Activity {
                         try { if (android.os.Build.VERSION.SDK_INT >= 28) fcm.clearPrimaryClip(); else fcm.setPrimaryClip(ClipData.newPlainText("", "")); } catch (Throwable ignored) {}
                     }, 60000);
                 })
-                .setNegativeButton("تم", null).create();
+                .setNeutralButton("مشاركة", null).setNegativeButton("تم", null).create();
         dlg.getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE);
         dlg.show();
+        // share: stays open (the code is shown only once). Goes to the app the user picks; that app keeps it in its history.
+        dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setMessage("الرمز رح يروح للتطبيق اللي بتختاره (واتساب مثلاً) وبيضل بسجل المحادثة. أي حدا بيشوفه بيتحكم بجوالك. ابعته بس لمساعدك أو لحدا بتثق فيه، وامسح الرسالة بعدين.")
+                .setPositiveButton("مشاركة", (d2, w2) -> {
+                    android.content.Intent si = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, blob);
+                    startActivity(android.content.Intent.createChooser(si, "مشاركة رمز الربط"));
+                }).setNegativeButton("إلغاء", null).show());
     }
 
     private interface Job { PairApi.Result run() throws Exception; }
