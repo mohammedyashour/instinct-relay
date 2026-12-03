@@ -58,7 +58,11 @@ h2{font-size:17px;color:var(--brand);margin-bottom:4px}.sub{font-size:13px;color
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.chip{font-size:11.5px;font-weight:700;border-radius:8px;padding:1px 8px;background:var(--okbg);color:var(--ok)}
 .secs{display:grid;gap:2px;margin-top:8px;width:100%}.sr2{display:flex;align-items:center;gap:10px;min-height:48px}.sr2 .tx{flex:1;font-size:13.5px}.sr2 .tg{width:48px;height:28px}.sr2 .tg .k:after{width:20px;height:20px;top:4px;right:4px}.sr2 .tg input:checked+.k:after{transform:translateX(-20px)}.dev{flex-wrap:wrap}.dev .secs{flex-basis:100%;border-top:1px dashed var(--line);padding-top:6px}.msg{font-size:12.5px;color:var(--err);min-height:18px}
 .rem{display:flex;gap:10px;align-items:center;justify-content:center;font-size:13px;color:var(--ink2);margin:10px 0 14px;min-height:48px}.rem input{width:22px;height:22px}
-.ver{display:none;text-align:center;margin-top:6px}.ver.show{display:block}.ver b{display:block;font:700 34px/1.2 sans-serif;letter-spacing:8px;direction:ltr;background:#EEF3EF;border-radius:16px;padding:10px 0;margin:8px 0}
+.vfy{display:none;text-align:center;padding:10px 0}.vfy.show{display:block}
+.vfy h3{font-size:19px;margin:4px 0 2px}.vfy .vs{font-size:13px;color:var(--ink2);max-width:340px;margin:0 auto}
+.vfy .vc{display:block;font:700 34px/1.25 ui-monospace,Consolas,monospace;letter-spacing:4px;direction:ltr;background:#EEF3EF;border-radius:16px;padding:14px 0;margin:14px auto 6px;max-width:300px}
+.vfy .vn{font-size:12.5px;color:var(--ink2);min-height:18px}
+.vfy .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 .me{background:var(--okbg);color:var(--ok);font-size:11.5px;font-weight:700;border-radius:8px;padding:1px 8px;margin-inline-start:6px}
 .empty,.err{text-align:center;color:var(--ink2);padding:20px 0}.err{color:var(--err)}
 .skel{height:56px;border-radius:14px;background:linear-gradient(90deg,#EEF3EF,#F8FAF8,#EEF3EF);background-size:200% 100%;animation:sh 1.2s infinite;margin:8px 0}@keyframes sh{to{background-position:-200% 0}}
@@ -84,12 +88,18 @@ h2{font-size:17px;color:var(--brand);margin-bottom:4px}.sub{font-size:13px;color
  <div class="qrbox" id="qrbox">
   <div class="qr" id="qr" role="img" aria-label="رمز QR للربط"><div id="qrsvg"></div><div class="ov" id="qrov"></div></div>
   <div class="bar" id="bar" aria-hidden="true"><i id="barfill"></i></div>
-  <div class="ver" id="ver"><div>تأكد إن هالرقم نفسه اللي على شاشة الجوال قبل ما توافق:</div><b id="vercode">------</b></div>
   <div class="count" id="count" aria-live="off">ينتهي بعد <b id="sec">60</b> ث</div>
   <div class="pill wait" id="status" role="status" aria-live="polite"><i></i><span id="statustx">بانتظار المسح</span></div>
   <div>أو اكتب الرمز يدويا بالتطبيق:</div>
-  <div class="code" id="code" aria-label="رمز الربط اليدوي">---- ---- ---- ---- ---- --</div>
+  <div class="code" id="code" aria-label="رمز الربط اليدوي">---- ----</div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn s" id="copy">نسخ الرمز</button><button class="btn s" id="renew">رمز جديد الآن</button></div>
+ </div>
+ <div class="vfy" id="vfy" role="group" aria-labelledby="vfyh">
+  <h3 id="vfyh">تأكد إنه نفس الرقم على جوالك</h3>
+  <p class="vs">الجوال وافق على الربط. قارن هالرقم مع اللي على شاشة جوالك. إذا مش نفسه، ألغي الربط فورا.</p>
+  <b class="vc" id="vfycode">---- ----</b>
+  <div class="vn" id="vfyname"></div>
+  <div class="row"><button class="btn p" id="vyes">نفس الرقم</button><button class="btn d" id="vno">مش نفس الرقم</button></div>
  </div>
  <div class="done" id="done"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#E1F2E9"/><path d="M36 62l16 16 32-34" stroke="#0E6B52" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <h3>تم الربط</h3><p class="sub" id="doneTx"></p><label class="rem"><input type="checkbox" id="remember"> <span>تذكر هذا المتصفح (بيحفظ المفتاح مشفّر بالمتصفح، مش بالنص)</span></label><button class="btn p" id="another">ربط جهاز آخر</button></div>
@@ -101,6 +111,7 @@ h2{font-size:17px;color:var(--brand);margin-bottom:4px}.sub{font-size:13px;color
   <li><div class="n">1</div><div><b>افتح التطبيق على الجوال</b><span>من الإعدادات ثم النظام ثم ربط الجهاز</span></div></li>
   <li><div class="n">2</div><div><b>امسح الرمز أو اكتبه</b><span>الكاميرا بتُستخدم بس بهاي الشاشة</span></div></li>
   <li><div class="n">3</div><div><b>وافق من الجوال</b><span>الربط ما بيتم إلا بموافقتك على الجوال</span></div></li>
+  <li><div class="n">4</div><div><b>طابق رمز التحقق</b><span>نفس الرقم لازم يطلع على الجوال وعلى هالصفحة</span></div></li>
  </ol>
  <div class="note">الرمز لمرة وحدة وبينتهي بسرعة. لا تشاركه مع حدا ولا تصوره.</div>
 </section>
@@ -2436,20 +2447,24 @@ function idb(){return new Promise(function(res,rej){var r=indexedDB.open("relay-
 async function idbPut(v){var d=await idb();return new Promise(function(res,rej){var tx=d.transaction("s","readwrite");tx.objectStore("s").put(v,"session");tx.oncomplete=res;tx.onerror=function(){rej(tx.error)}})}
 async function idbGet(){var d=await idb();return new Promise(function(res,rej){var q=d.transaction("s").objectStore("s").get("session");q.onsuccess=function(){res(q.result||null)};q.onerror=function(){rej(q.error)}})}
 async function idbDel(){try{var d=await idb();await new Promise(function(res){var tx=d.transaction("s","readwrite");tx.objectStore("s").delete("session");tx.oncomplete=res;tx.onerror=res})}catch(e){}}
-async function wipe(){S={token:null,phone:null,deviceId:null,dataKey:null};await idbDel()}
-/* ===== API (contract v1; wait-secret + verification code arrive with v1.1, NOT implemented) ===== */
+async function wipe(){S={token:null,phone:null,deviceId:null,dataKey:null};try{await Promise.race([idbDel(),new Promise(function(r){setTimeout(r,1500)})])}catch(e){}}
+/* ===== API (contract v1.1) ===== */
 var api={
- async j(path,opt,auth){opt=opt||{};var h={"Content-Type":"application/json"};if(auth&&S.token)h.Authorization="Bearer "+S.token;
+ async j(path,opt,auth){opt=Object.assign({},opt);var h=Object.assign({"Content-Type":"application/json"},opt.headers||{});delete opt.headers;
+  if(auth&&S.token)h.Authorization="Bearer "+S.token;
   var r=await fetch(CFG.API_BASE+path,Object.assign({headers:h,credentials:"omit",referrerPolicy:"no-referrer"},opt));
   if(!r.ok){var e=new Error("http "+r.status);e.status=r.status;throw e}return r.status===204?null:r.json()},
- newPair:function(pub){return this.j("/pair/new",{method:"POST",body:JSON.stringify({browser_pub:pub})})},
- wait:function(sid,signal){return this.j("/pair/"+encodeURIComponent(sid)+"/wait",{signal:signal})},
+ newPair:function(pub,waitHash){return this.j("/pair/new",{method:"POST",body:JSON.stringify({browser_pub:pub,wait_hash:waitHash})})},
+ wait:function(sid,waitSecret,signal){return this.j("/pair/"+encodeURIComponent(sid)+"/wait",{signal:signal,headers:{"x-wait-secret":waitSecret}})},
  devices:function(){return this.j("/site/devices?phone="+encodeURIComponent(S.phone),{},true)},
  signOut:function(){return this.j("/site/devices/"+encodeURIComponent(S.deviceId)+"?phone="+encodeURIComponent(S.phone),{method:"DELETE"},true)}
 };
 /* ===== crypto ===== */
 async function genKeys(){var kp=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]);
  return {priv:kp.privateKey,pub:b64u(await crypto.subtle.exportKey("raw",kp.publicKey))}}
+/* wait-secret: 24 random bytes as b64u (32 chars), only its SHA-256 hash leaves the page in /pair/new */
+async function newWait(){var s=b64u(crypto.getRandomValues(new Uint8Array(24)));
+ var h=b64u(await crypto.subtle.digest("SHA-256",enc.encode(s)));return {secret:s,hash:h}}
 async function hkdfKey(sharedBits,sid){var base=await crypto.subtle.importKey("raw",sharedBits,"HKDF",false,["deriveBits"]);
  var bits=await crypto.subtle.deriveBits({name:"HKDF",hash:"SHA-256",salt:enc.encode(sid),info:enc.encode("instinct-pair-v1")},base,256);
  return crypto.subtle.importKey("raw",bits,"AES-GCM",false,["encrypt","decrypt"])}
@@ -2461,6 +2476,10 @@ async function unwrap(wrapped,priv,sid){var w=unb64u(wrapped);if(w.length!==65+1
  var raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:w.slice(65,77),additionalData:enc.encode(sid)},k,w.slice(77));
  var dk=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"]); /* non-extractable */
  new Uint8Array(raw).fill(0);return dk}
+/* verify code = uint32_be(SHA-256(browser_pub_raw || phone_pub_raw)[0..4]) mod 1e8, zero padded to 8 (computed locally) */
+async function verifyCode(bpub,ppub){var a=unb64u(bpub),b=unb64u(ppub);if(a.length!==65||b.length!==65)throw new Error("bad pub");var both=new Uint8Array(130);both.set(a,0);both.set(b,65);
+ var d=new Uint8Array(await crypto.subtle.digest("SHA-256",both));var v=(((d[0]<<24)|(d[1]<<16)|(d[2]<<8)|d[3])>>>0)%1e8;
+ return ("00000000"+v).slice(-8)}
 /* ===== mock (also plays the phone: wraps a data key to browser_pub so the real unwrap path is exercised) ===== */
 var mock={fail:false,approve:null,expire:false,self:null,n:0,pubs:{}};
 if(CFG.mock){
@@ -2470,23 +2489,30 @@ if(CFG.mock){
   {id:"d2",name:"جوال قديم",sections:["relay"],created_at:new Date(Date.now()-864e5*40).toISOString(),last_seen:null,expires_at:null}]};
  mock.devs=sc==="empty"?[]:mdevs();
  if(sc==="error")mock.fail=true;
- if(sc==="approved")setTimeout(function(){mock.approve="جوالي"},2500);
- if(sc==="empty")setTimeout(function(){mock.approve="جوالي"},2500);
+ if(sc==="approved"||sc==="empty"||sc==="mismatch"||sc==="verify"||sc==="401")setTimeout(function(){mock.approve="جوالي"},2500);
+ if(sc==="approved"||sc==="401"||sc==="empty")setTimeout(function(){var b=$("vyes");if(b&&$("vfy").classList.contains("show"))b.click()},4800);
+ if(sc==="mismatch")setTimeout(function(){var b=$("vno");if(b&&$("vfy").classList.contains("show"))b.click()},4800);
  if(sc==="expired")setTimeout(function(){mock.expire=true},2500);
  var chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789abcdefghijkmnpqrstuvwxyz";
- api.newPair=async function(pub){await sleep(250);if(mock.fail){var e=new Error("x");e.status=503;throw e}
-  var sid="";for(var i=0;i<22;i++)sid+=chars[Math.floor(Math.random()*chars.length)];mock.n++;mock.pubs[sid]=pub;mock.expire=false;mock.approve=null;
-  return {sid:sid,code:sid,qr_payload:"instinctpair://v1?s=https%3A%2F%2Frelay.example&sid="+sid+"&k="+pub,ttl_seconds:120}};
- api.wait=async function(sid,sig){for(var i=0;i<25;i++){await sleep(1000,sig);
+ var cchars="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; /* short-code alphabet: A-H J-N P-Z 2-9 */
+ api.newPair=async function(pub,waitHash){await sleep(250);if(mock.fail){var e=new Error("x");e.status=503;throw e}
+  var sid="";for(var i=0;i<22;i++)sid+=chars[Math.floor(Math.random()*chars.length)];
+  var code="";for(var j=0;j<8;j++)code+=cchars[Math.floor(Math.random()*cchars.length)];
+  if(!waitHash)throw new Error("missing wait_hash");
+  mock.n++;mock.pubs[sid]=pub;mock.expire=false;mock.approve=null;
+  return {sid:sid,code:code,qr_payload:"instinctpair://v1?s=https%3A%2F%2Frelay.example&sid="+sid+"&k="+pub,ttl_seconds:120}};
+ api.wait=async function(sid,waitSecret,sig){for(var i=0;i<25;i++){await sleep(1000,sig);
    if(mock.approve){var eph=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
     var bp=await crypto.subtle.importKey("raw",unb64u(mock.pubs[sid]),{name:"ECDH",namedCurve:"P-256"},false,[]);
     var sh=await crypto.subtle.deriveBits({name:"ECDH",public:bp},eph.privateKey,256);var k=await hkdfKey(sh,sid);
     var dk=crypto.getRandomValues(new Uint8Array(32));var iv=crypto.getRandomValues(new Uint8Array(12));
     var ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:iv,additionalData:enc.encode(sid)},k,dk));
     var ep=new Uint8Array(await crypto.subtle.exportKey("raw",eph.publicKey));var all=new Uint8Array(65+12+ct.length);all.set(ep,0);all.set(iv,65);all.set(ct,77);
+    var pp=new Uint8Array(65);crypto.getRandomValues(pp);pp[0]=4; /* phone_pub (random point, mock only) */
+    var vcode=await verifyCode(mock.pubs[sid],b64u(pp));
     var d={id:"dself",name:mock.approve,sections:["relay"]};mock.approve=null;mock.self=d;
     mock.devs.unshift({id:d.id,name:d.name,sections:d.sections,created_at:new Date().toISOString(),last_seen:new Date().toISOString(),expires_at:null});
-    return {status:"approved",device:d,device_token:"mock-token",phone_id:"MOCKPHONEID0000000000",wrapped_key:b64u(all)}}
+    return {status:"approved",device:d,device_token:"mock-token",phone_id:"MOCKPHONEID0000000000",wrapped_key:b64u(all),phone_pub:b64u(pp),verify_code:vcode}}
    if(mock.expire)return {status:"expired"}}return {status:"waiting"}};
  api.devices=async function(){await sleep(300);if(mock.fail){var e=new Error("x");e.status=503;throw e}if(sc==="401"){var e2=new Error("x");e2.status=401;throw e2}return {self:S.deviceId,devices:mock.devs.slice()}};
  api.signOut=async function(){await sleep(200);mock.devs=mock.devs.filter(function(d){return d.id!==S.deviceId});return null};
@@ -2499,19 +2525,21 @@ if(CFG.mock){
 function ago(iso){if(!iso)return"لسا ما اتصل";var s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000);if(s<90)return"قبل لحظات";if(s<3600)return"قبل "+Math.round(s/60)+" دقيقة";if(s<86400)return"قبل "+Math.round(s/3600)+" ساعة";return"قبل "+Math.round(s/86400)+" يوم"}
 function setStatus(kind,text){$("status").className="pill "+kind;$("statustx").textContent=text}
 function fmtCode(c){return c.replace(/(.{4})/g,"$1 ").trim()}
+function fmtVer(c){return c.slice(0,4)+" "+c.slice(4)}
 function btn(t,fn,cls){var b=el("button","btn "+(cls||"p"),t);b.onclick=fn;return b}
 /* ===== pairing state machine ===== */
-var cur=null,keys=null,timer=null,ac=null,expiresAt=0,total=CFG.ROTATE,busy=false,approved=false,rotateErrs=0;
+var cur=null,keys=null,waitSec=null,timer=null,ac=null,expiresAt=0,total=CFG.ROTATE,busy=false,approved=false,rotateErrs=0;
 function stopAll(){clearInterval(timer);timer=null;if(ac){ac.abort();ac=null}}
 function showQR(p){var q=qrcode(0,"M");q.addData(p);q.make();$("qrsvg").innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});$("qr").classList.remove("dim")}
 function overlay(nodes){$("qr").classList.add("dim");var o=$("qrov");o.textContent="";nodes.forEach(function(n){o.appendChild(n)})}
-function dead(){stopAll();cur=null;keys=null;$("sec").textContent="0";$("barfill").style.width="0%";$("code").textContent="---- ---- ---- ---- ---- --";$("copy").disabled=true}
+function dead(){stopAll();cur=null;keys=null;waitSec=null;$("sec").textContent="0";$("barfill").style.width="0%";$("code").textContent="---- ----";$("copy").disabled=true}
 async function newPair(){
- if(busy)return;busy=true;stopAll();approved=false;$("done").classList.remove("show");$("qrbox").style.display="";
+ if(busy)return;busy=true;stopAll();approved=false;$("done").classList.remove("show");$("vfy").classList.remove("show");$("qrbox").style.display="";
  setStatus("","جاري تجهيز الرمز...");$("copy").disabled=true;
  try{
   keys=await genKeys();
-  var r=await api.newPair(keys.pub);cur=r;
+  var w=await newWait();waitSec=w.secret;
+  var r=await api.newPair(keys.pub,w.hash);cur=r;
   total=Math.min(CFG.ROTATE,r.ttl_seconds||CFG.ROTATE);expiresAt=Date.now()+total*1000;
   showQR(r.qr_payload);$("code").textContent=fmtCode(r.code);setStatus("wait","بانتظار المسح");$("copy").disabled=false;rotateErrs=0;
   timer=setInterval(tick,1000);tick();busy=false;waitLoop(r.sid)
@@ -2522,19 +2550,37 @@ async function newPair(){
 function tick(){var left=Math.max(0,Math.ceil((expiresAt-Date.now())/1000));$("sec").textContent=left;
  $("barfill").style.width=Math.min(100,left/total*100)+"%";$("bar").classList.toggle("low",left<=10);
  if(left<=0){if(document.hidden){dead();overlay([el("div",null,"الرمز متوقف"),btn("رمز جديد",newPair)]);setStatus("bad","انتهت صلاحية الرمز");return}newPair()}}
-async function waitLoop(sid){ac=new AbortController();var my=ac;
- try{while(!my.signal.aborted){var r=await api.wait(sid,my.signal);if(my.signal.aborted)return;
+async function waitLoop(sid){ac=new AbortController();var my=ac;var ws=waitSec;
+ try{while(!my.signal.aborted){var r=await api.wait(sid,ws,my.signal);if(my.signal.aborted)return;
   if(r.status==="approved"){await onApproved(r,sid,keys);return}
   if(r.status==="expired"){dead();overlay([el("div",null,"انتهت صلاحية الرمز"),btn("رمز جديد",newPair)]);setStatus("bad","انتهت صلاحية الرمز");return}}}
  catch(e){if(e&&e.name==="AbortError")return;
   if(e&&e.status===404){dead();overlay([el("div",null,"الرمز ما عاد صالح"),btn("رمز جديد",newPair)]);setStatus("bad","الرمز ما عاد صالح");return}
   setStatus("bad","انقطع الاتصال، جاري إعادة المحاولة");setTimeout(function(){if(cur&&cur.sid===sid&&!approved&&!my.signal.aborted)waitLoop(sid)},3000)}}
+/* approved: unwrap the data key, then GATE activation on the user matching the 6-digit code with the phone */
 async function onApproved(r,sid,k){approved=true;stopAll();
- try{S.dataKey=await unwrap(r.wrapped_key,k.priv,sid)}catch(e){approved=false;dead();overlay([el("div",null,"فشل فك مفتاح الربط. جرّب رمز جديد."),btn("رمز جديد",newPair)]);setStatus("bad","فشل الربط");return}
- keys=null;S.token=r.device_token;S.phone=r.phone_id;S.deviceId=r.device&&r.device.id;
- setStatus("ok","تمت الموافقة");$("qrbox").style.display="none";
- $("doneTx").textContent=(r.device&&r.device.name?"الجهاز: "+r.device.name:"");$("done").classList.add("show");
- $("devcard").style.display="";loadDevices()}
+ var dk;try{dk=await unwrap(r.wrapped_key,k.priv,sid)}catch(e){approved=false;dead();overlay([el("div",null,"فشل فك مفتاح الربط. جرّب رمز جديد."),btn("رمز جديد",newPair)]);setStatus("bad","فشل الربط");return}
+ var vcode=r.verify_code||"";
+ try{var local=await verifyCode(k.pub,r.phone_pub);if(local)vcode=local}catch(e){}
+ keys=null;waitSec=null;
+ S.token=r.device_token;S.phone=r.phone_id;S.deviceId=r.device&&r.device.id;S.dataKey=dk; /* held, not active: no devices shown until confirm */
+ $("qrbox").style.display="none";$("done").classList.remove("show");
+ $("vfycode").textContent=vcode&&vcode.length===8?fmtVer(vcode):"---- ----";
+ $("vfyname").textContent=r.device&&r.device.name?"الجهاز: "+r.device.name:"";
+ $("vyes").disabled=false;$("vno").disabled=false;
+ $("vfy").classList.add("show");setStatus("wait","بانتظار تأكيد الرقم")}
+/* user confirms the digits match the phone -> activate the session */
+$("vyes").onclick=async function(){$("vfy").classList.remove("show");
+ setStatus("ok","تمت الموافقة");$("doneTx").textContent="";$("done").classList.add("show");
+ $("devcard").style.display="";loadDevices()};
+/* mismatch -> DELETE the just-created device, wipe, back to pairing with an error */
+$("vno").onclick=async function(){var b=this;b.disabled=true;$("vyes").disabled=true;
+ approved=false;$("vfy").classList.remove("show");$("devcard").style.display="none";$("done").classList.remove("show");
+ $("qrbox").style.display="";dead();
+ overlay([el("div",null,"الرقم مش متطابق. ألغينا الربط من الجهازين."),btn("رمز جديد",newPair)]);
+ setStatus("bad","ألغي الربط");
+ try{await api.signOut()}catch(e){}
+ await wipe()};
 /* remember this browser: store non-extractable CryptoKey + token in IndexedDB; unticking removes it */
 $("remember").onchange=async function(){if(this.checked&&S.dataKey){try{await idbPut({token:S.token,phone:S.phone,deviceId:S.deviceId,dataKey:S.dataKey})}catch(e){this.checked=false}}else await idbDel()};
 /* ===== devices (read-only sections; self sign-out only) ===== */
@@ -2560,8 +2606,6 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape")$("dlg").cla
 $("renew").onclick=newPair;$("another").onclick=function(){$("devcard").style.display="none";newPair()};
 $("copy").onclick=function(){if(!cur)return;var b=this;(navigator.clipboard?navigator.clipboard.writeText(cur.code):Promise.reject()).then(function(){b.textContent="تم النسخ"},function(){b.textContent="انسخ يدويا"});setTimeout(function(){b.textContent="نسخ الرمز"},1800)};
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&!approved&&!timer&&!busy&&!S.token)newPair()});
-/* verification code slot, to be wired when contract v1.1 lands */
-window.showVerify=function(code){$("vercode").textContent=code;$("ver").classList.add("show")};
 /* ===== boot ===== */
 (async function(){$("devcard").style.display="none";
  try{var saved=await Promise.race([idbGet(),new Promise(function(r){setTimeout(function(){r(null)},1500)})]);if(saved&&saved.token){S=saved;$("remember").checked=true;$("qrbox").style.display="none";$("done").classList.add("show");$("doneTx").textContent="هذا المتصفح مربوط";$("devcard").style.display="";loadDevices();return}}catch(e){}
