@@ -102,6 +102,8 @@ final class PairApi {
     static String wsUrl() { return ORIGIN.replaceFirst("^https", "wss") + "/relay/phone"; }
 
     static Result boxCmd(long after, int wait) throws Exception { return call("GET", "/box/me/cmd?after=" + after + "&wait=" + wait, null, true); }
+    static Result pushPut(String token) throws Exception { return call("PUT", "/box/me/push", new JSONObject().put("push_token", token).toString(), true); }
+    static Result pushDelete() throws Exception { return call("DELETE", "/box/me/push", null, true); }
     static Result boxAck(long upto) throws Exception { return call("POST", "/box/me/ack", new JSONObject().put("upto", upto).toString(), true); }
     static Result boxReply(String frame) throws Exception { return call("POST", "/box/me/reply", new JSONObject().put("frame", frame).toString(), true); }
     static Result issueAssistantToken() throws Exception { return call("POST", "/account/assistant-token", "", true); }

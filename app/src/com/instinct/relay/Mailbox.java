@@ -79,6 +79,7 @@ final class Mailbox {
     /** Unlink from the account on this phone: stop trusting the assistant key. (Server side: revoke token / delete account.) */
     static void forgetLocal(Context c) {
         PhoneSocket.stop();
+        Push.forget(c);
         BgPollWorker.cancel(c);
         PairCrypto.dropDataKey(c, ASSISTANT); PairChannel.forget(c, ASSISTANT);
         sp(c).edit().clear().apply();
