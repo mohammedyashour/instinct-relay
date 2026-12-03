@@ -113,6 +113,7 @@ public class AccountActivity extends Activity {
             return new PairApi.Result(200, blob);
         }, r -> {
             refresh();
+            if (r.code == 200 && (isFinishing() || isDestroyed())) { toast("الربط تم بس الرمز ما انعرض لأنك طلعت من الشاشة. اضغط ربط مرة ثانية لرمز جديد"); return; }
             if (r.code == 401) toast("رفض الخادم الطلب. تأكد أن وقت الهاتف مضبوط تلقائياً");
             else if (r.code == -2) toast("تعذّر حفظ المفتاح على الهاتف، تم إلغاء الربط");
             else if (r.code == 200) showBlobOnce("instinct-assistant1:" + PairCrypto.b64u(r.json.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
@@ -137,7 +138,7 @@ public class AccountActivity extends Activity {
         box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         int p = Ui.dp(this, 16);
         box.setPadding(p, p, p, 0);
-        box.addView(Ui.label(this, "هاد الرمز بيظهر مرة وحدة بس. انسخه أو امسحه وسلّمه لمساعدك Instinct. أي حدا معو الرمز بيقدر يرسل أوامر لجوالك."));
+        box.addView(Ui.label(this, "هاد الرمز بيظهر مرة وحدة بس. انسخه أو امسحه وسلّمه لمساعدك Instinct. انتبه: أي حدا معو هالرمز بيقدر يتصل من جوالك ويقرا جهات الاتصال ويغيّر إعدادات التطبيق، من غير ما يطلب موافقتك على الجوال. لا تبعته لحدا ما بتثق فيه."));
         try {
             BitMatrix m = new QRCodeWriter().encode(blob, BarcodeFormat.QR_CODE, 640, 640);
             Bitmap bmp = Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888);
@@ -146,12 +147,25 @@ public class AccountActivity extends Activity {
             iv.setImageBitmap(bmp);
             box.addView(iv, new LinearLayout.LayoutParams(Ui.dp(this, 240), Ui.dp(this, 240)));
         } catch (Throwable ignored) {}
-        new AlertDialog.Builder(this).setTitle("رمز ربط المساعد").setView(box).setCancelable(false)
+        AlertDialog dlg = new AlertDialog.Builder(this).setTitle("رمز ربط المساعد").setView(box).setCancelable(false)
                 .setPositiveButton("نسخ", (d, w) -> {
-                    ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("instinct-link", blob));
-                    toast("تم النسخ. انسخه لمساعدك وبعدين امسح الحافظة");
+                    ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    ClipData cd = ClipData.newPlainText("instinct-link", blob);
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        android.os.PersistableBundle pb = new android.os.PersistableBundle();
+                        pb.putBoolean("android.content.extra.IS_SENSITIVE", true);
+                        cd.getDescription().setExtras(pb);
+                    }
+                    cm.setPrimaryClip(cd);
+                    toast("تم النسخ. رح تنمسح الحافظة تلقائياً بعد دقيقة");
+                    final ClipboardManager fcm = cm;
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                        try { if (android.os.Build.VERSION.SDK_INT >= 28) fcm.clearPrimaryClip(); else fcm.setPrimaryClip(ClipData.newPlainText("", "")); } catch (Throwable ignored) {}
+                    }, 60000);
                 })
-                .setNegativeButton("تم", null).show();
+                .setNegativeButton("تم", null).create();
+        dlg.getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        dlg.show();
     }
 
     private interface Job { PairApi.Result run() throws Exception; }

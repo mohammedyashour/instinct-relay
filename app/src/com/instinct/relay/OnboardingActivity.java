@@ -39,6 +39,8 @@ public class OnboardingActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (Account.isPublic()) { // the public build has no pre-set relay link: say what is true
+            BODY[4] = new String[]{BODY[4][0], "بعد الجولة بنعرض عليك ربط المساعد. بتقدر تتخطاه وتستخدم الميزات المحلية، وترجع تربطه من الإعدادات. وبتقدر تعيد الجولة من الإعدادات > النظام."};
+            BODY[3] = new String[]{BODY[3][0], "صراحة عن الخصوصية: قبل ما تربط حسابك التطبيق ما بيتصل بأي خادم تبعنا. بعد الربط بيتصل بصندوق بريد على خادم مجاني، والرسائل والذاكرة بتتشفّر على جوالك بمفتاح بيتولّد عندك وما بينحفظ عالخادم، فالخادم ما بيقدر يقراها. مفاتيح الـAPI اللي بتحطها محفوظة بإعدادات التطبيق على جوالك. وفي الوضع الأونلاين النص والمحادثة الأخيرة والمرفقات بتروح لـGemini. وبتقدر تفك الربط وتمسح بياناتك من الخادم أي وقت."};
             BODY[1] = new String[]{"بعد ما تربط حسابك (بمسح رمز QR) بيقدر مساعدك يبعتلك أوامر: منبه، نطق، اتصال.",
                     "قبل الربط التطبيق ما بيتصل بأي خادم لجلب الأوامر. بتقدر تستخدم كل الميزات المحلية بدون ربط. الاتصال بيتم عبر تطبيق الاتصال تبع النظام، والتطبيق ما بيرسل رسائل SMS."};
         }
@@ -97,6 +99,12 @@ public class OnboardingActivity extends Activity {
     private void finishIntro() {
         getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("onboarding_done", true).putBoolean("intro_seen", true).apply();
         if (!getIntent().getBooleanExtra("replay", false) && !getSharedPreferences("settings", MODE_PRIVATE).getBoolean("profile_done", false)) startActivity(new android.content.Intent(this, SetupActivity.class));
+        // public build, first run: offer the account link once, right after the intro (back or skip leaves everything local-only)
+        android.content.SharedPreferences st = getSharedPreferences("settings", MODE_PRIVATE);
+        if (Account.isPublic() && !Account.linked(this) && !getIntent().getBooleanExtra("replay", false) && !st.getBoolean("acct_prompted", false)) {
+            st.edit().putBoolean("acct_prompted", true).apply();
+            startActivity(new android.content.Intent(this, AccountActivity.class));
+        }
         finish();
     }
 
