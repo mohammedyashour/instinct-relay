@@ -36,6 +36,8 @@ public class AuthActivity extends Activity {
     private TextView verifyBtn;
     private boolean recover;
 
+    private android.widget.ProgressBar progress;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         recover = "recover".equals(getIntent().getStringExtra("mode"));
@@ -44,49 +46,240 @@ public class AuthActivity extends Activity {
         sv.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int p = Ui.dp(this, 16);
-        root.setPadding(p, p * 2, p, p);
+        int p = Ui.dp(this, 18);
+        root.setPadding(p, Ui.dp(this, 20), p, p);
         sv.addView(root);
         setContentView(sv);
-        root.addView(Ui.title(this, recover ? "استرجاع حسابي" : "تسجيل الدخول", 22, Ui.TEXT));
-        root.addView(Ui.label(this, recover
-                ? "سجّل دخول بنفس الحساب عشان ننقل ربط المساعد لهالجوال. الجوال القديم بينفصل. بيانات الذاكرة المشفّرة ما بتنتقل."
-                : "حسابك بيتخزّن عنا بالإيميل ومعرّف الحساب بس. الخدمة بتشتغل عبر Firebase تبع Google."));
-        status = Ui.label(this, "");
+
+        // brand, same as the v2.91 home header
+        TextView brand = new TextView(this);
+        brand.setText("●  INSTINCT  /  RELAY");
+        brand.setTextSize(9);
+        brand.setLetterSpacing(0.08f);
+        brand.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        brand.setTextColor(Ui.PRIMARY);
+        LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(-1, -2);
+        brandLp.bottomMargin = Ui.dp(this, 10);
+        root.addView(brand, brandLp);
+
+        // hero card with Fanak, same style as home
+        LinearLayout hero = Ui.heroCard(this);
+        hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        hero.setPadding(Ui.dp(this, 15), Ui.dp(this, 13), Ui.dp(this, 15), Ui.dp(this, 13));
+        LinearLayout copy = new LinearLayout(this);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        TextView eyebrow = new TextView(this);
+        eyebrow.setText("✦  حسابك عند Instinct");
+        eyebrow.setTextSize(11);
+        eyebrow.setTextColor(android.graphics.Color.rgb(157, 205, 169));
+        eyebrow.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        eyebrow.setBackground(Ui.rounded(android.graphics.Color.rgb(9, 60, 48), 14, this));
+        eyebrow.setPadding(Ui.dp(this, 10), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5));
+        copy.addView(eyebrow, new LinearLayout.LayoutParams(-2, -2));
+        TextView heading = Ui.title(this, recover ? "استرجاع حسابي" : "تسجيل الدخول\nوالربط", 20, android.graphics.Color.WHITE);
+        heading.setGravity(android.view.Gravity.RIGHT);
+        heading.setLineSpacing(Ui.dp(this, 1), 1f);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+        hp.topMargin = Ui.dp(this, 6);
+        copy.addView(heading, hp);
+        TextView detail = new TextView(this);
+        detail.setText(recover
+                ? "سجّل دخول بنفس الحساب عشان ننقل ربط المساعد لهالجوال. الجوال القديم بينفصل، وبيانات الذاكرة المشفّرة ما بتنتقل."
+                : "حسابك بيتخزّن عنا بالإيميل ومعرّف الحساب بس. الخدمة بتشتغل عبر Firebase تبع Google.");
+        detail.setGravity(android.view.Gravity.RIGHT);
+        detail.setTextSize(11);
+        detail.setTextColor(android.graphics.Color.rgb(220, 239, 228));
+        detail.setLineSpacing(Ui.dp(this, 3), 1f);
+        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, -2);
+        dp.topMargin = Ui.dp(this, 5);
+        copy.addView(detail, dp);
+        hero.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
+        Mascot fox = new Mascot(this);
+        fox.set(0, 1);
+        fox.setHero(true);
+        LinearLayout.LayoutParams foxLp = new LinearLayout.LayoutParams(Ui.dp(this, 82), Ui.dp(this, 98));
+        foxLp.setMargins(Ui.dp(this, 8), 0, 0, 0);
+        hero.addView(fox, foxLp);
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, -2);
+        heroLp.bottomMargin = Ui.dp(this, 14);
+        root.addView(hero, heroLp);
+
         if (!FirebaseBoot.init(this)) {
-            status.setText("تسجيل الدخول غير مفعّل بهالنسخة.");
+            status = banner();
             root.addView(status);
+            say("تسجيل الدخول غير مفعّل بهالنسخة.");
             return;
         }
-        TextView g = Ui.button(this, "الدخول بحساب Google", true);
+
+        // form card
+        LinearLayout card = Ui.card(this);
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
+
+        // Google button: white, bordered, G badge
+        LinearLayout g = new LinearLayout(this);
+        g.setOrientation(LinearLayout.HORIZONTAL);
+        g.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        g.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        android.graphics.drawable.GradientDrawable gbg = Ui.rounded(android.graphics.Color.WHITE, 16, this);
+        gbg.setStroke(Ui.dp(this, 1), Ui.BORDER);
+        g.setBackground(gbg);
+        g.setMinimumHeight(Ui.dp(this, 50));
+        g.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        TextView gtxt = Ui.title(this, "الدخول بحساب Google", 14, Ui.TEXT);
+        gtxt.setGravity(android.view.Gravity.CENTER);
+        g.addView(gtxt, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView gic = new TextView(this);
+        gic.setText("G");
+        gic.setTextSize(15);
+        gic.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        gic.setTextColor(android.graphics.Color.rgb(66, 133, 244));
+        gic.setGravity(android.view.Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable gicBg = Ui.rounded(android.graphics.Color.rgb(238, 243, 254), 14, this);
+        gic.setBackground(gicBg);
+        g.addView(gic, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
+        g.setClickable(true);
+        g.setFocusable(true);
+        g.setForeground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(220, 240, 229)), null, null));
         g.setOnClickListener(v -> googleSignIn());
-        root.addView(g);
-        root.addView(Ui.label(this, "أو بالإيميل:"));
-        email = Ui.searchField(this, "الإيميل");
-        email.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        root.addView(email);
-        pass = Ui.searchField(this, "كلمة السر (6 أحرف على الأقل)");
-        pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        root.addView(pass);
-        TextView in = Ui.button(this, "دخول", false);
+        card.addView(g);
+
+        // divider
+        LinearLayout div = new LinearLayout(this);
+        div.setOrientation(LinearLayout.HORIZONTAL);
+        div.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        div.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(-1, -2);
+        divLp.topMargin = Ui.dp(this, 14);
+        divLp.bottomMargin = Ui.dp(this, 12);
+        View l1 = new View(this); l1.setBackgroundColor(Ui.BORDER);
+        View l2 = new View(this); l2.setBackgroundColor(Ui.BORDER);
+        TextView or = new TextView(this);
+        or.setText("أو بالإيميل");
+        or.setTextSize(11);
+        or.setTextColor(Ui.TEXT_DIM);
+        or.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        div.addView(l1, new LinearLayout.LayoutParams(0, Ui.dp(this, 1), 1f));
+        div.addView(or);
+        div.addView(l2, new LinearLayout.LayoutParams(0, Ui.dp(this, 1), 1f));
+        card.addView(div, divLp);
+
+        email = field("الإيميل", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        card.addView(email);
+        LinearLayout.LayoutParams passLp = new LinearLayout.LayoutParams(-1, -2);
+        passLp.topMargin = Ui.dp(this, 10);
+        android.widget.FrameLayout passWrap = new android.widget.FrameLayout(this);
+        pass = field("كلمة السر (6 أحرف على الأقل)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        passWrap.addView(pass, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        final TextView showPw = new TextView(this);
+        showPw.setText("إظهار");
+        showPw.setTextSize(12);
+        showPw.setTextColor(Ui.PRIMARY_DARK);
+        showPw.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        showPw.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        android.widget.FrameLayout.LayoutParams spLp = new android.widget.FrameLayout.LayoutParams(-2, -1, android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL);
+        passWrap.addView(showPw, spLp);
+        showPw.setOnClickListener(v -> {
+            boolean visible = (pass.getInputType() & InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;
+            pass.setInputType(visible ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD) : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD));
+            pass.setSelection(pass.getText().length());
+            showPw.setText(visible ? "إظهار" : "إخفاء");
+        });
+        card.addView(passWrap, passLp);
+
+        TextView in = Ui.button(this, "دخول", true);
+        in.setMinHeight(Ui.dp(this, 48)); in.setMinimumHeight(Ui.dp(this, 48));
+        LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(-1, -2);
+        inLp.topMargin = Ui.dp(this, 14);
+        card.addView(in, inLp);
         in.setOnClickListener(v -> emailSignIn());
-        root.addView(in);
-        TextView up = Ui.button(this, "إنشاء حساب جديد", false);
+
+        LinearLayout links = new LinearLayout(this);
+        links.setOrientation(LinearLayout.HORIZONTAL);
+        links.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout.LayoutParams linksLp = new LinearLayout.LayoutParams(-1, -2);
+        linksLp.topMargin = Ui.dp(this, 10);
+        TextView up = new TextView(this);
+        up.setText("إنشاء حساب جديد");
+        up.setTextSize(13);
+        up.setTextColor(Ui.PRIMARY_DARK);
+        up.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        up.setGravity(android.view.Gravity.RIGHT);
+        up.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
         up.setOnClickListener(v -> emailSignUp());
-        root.addView(up);
-        TextView fg = Ui.button(this, "نسيت كلمة السر", false);
+        links.addView(up, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView fg = new TextView(this);
+        fg.setText("نسيت كلمة السر");
+        fg.setTextSize(12);
+        fg.setTextColor(Ui.TEXT_DIM);
+        fg.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
         fg.setOnClickListener(v -> resetPassword());
-        root.addView(fg);
-        verifyBtn = Ui.button(this, "فعّلت الإيميل، تابع", false);
+        links.addView(fg);
+        card.addView(links, linksLp);
+
+        verifyBtn = Ui.button(this, "فعّلت الإيميل، تابع", true);
         verifyBtn.setVisibility(View.GONE);
         verifyBtn.setOnClickListener(v -> afterSignIn(true));
-        root.addView(verifyBtn);
-        root.addView(status);
+        LinearLayout.LayoutParams vbLp = new LinearLayout.LayoutParams(-1, -2);
+        vbLp.topMargin = Ui.dp(this, 8);
+        card.addView(verifyBtn, vbLp);
+
+        root.addView(card);
+
+        // status banner + loading spinner
+        LinearLayout stRow = new LinearLayout(this);
+        stRow.setOrientation(LinearLayout.HORIZONTAL);
+        stRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        stRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(-1, -2);
+        stLp.topMargin = Ui.dp(this, 12);
+        status = banner();
+        stRow.addView(status, new LinearLayout.LayoutParams(0, -2, 1f));
+        progress = new android.widget.ProgressBar(this);
+        progress.setIndeterminate(true);
+        progress.setVisibility(View.GONE);
+        stRow.addView(progress, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
+        root.addView(stRow, stLp);
+
         FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
-        if (u != null) status.setText("مسجّل دخول: " + u.getEmail());
+        if (u != null) say("مسجّل دخول: " + u.getEmail());
     }
 
-    private void say(String s) { runOnUiThread(() -> status.setText(s)); }
+    private EditText field(String hint, int inputType) {
+        EditText e = Ui.searchField(this, hint);
+        e.setInputType(inputType);
+        android.graphics.drawable.GradientDrawable bgd = Ui.rounded(android.graphics.Color.WHITE, 16, this);
+        bgd.setStroke(Ui.dp(this, 1), Ui.BORDER);
+        e.setBackground(bgd);
+        e.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+        e.setMinHeight(Ui.dp(this, 50));
+        e.setTextSize(14);
+        return e;
+    }
+
+    private TextView banner() {
+        TextView t = new TextView(this);
+        t.setTextSize(12.5f);
+        t.setGravity(android.view.Gravity.RIGHT);
+        t.setLineSpacing(Ui.dp(this, 2), 1f);
+        t.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        t.setVisibility(View.GONE);
+        return t;
+    }
+
+    private void say(String s) {
+        runOnUiThread(() -> {
+            if (status == null) return;
+            if (s == null || s.isEmpty()) { status.setVisibility(View.GONE); if (progress != null) progress.setVisibility(View.GONE); return; }
+            boolean busy = s.startsWith("جاري");
+            boolean err = s.contains("تعذّر") || s.contains("غلط") || s.contains("اكتب") || s.contains("لازم") || s.contains("رفض") || s.contains("الحد") || s.contains("إلغاء") || s.contains("غير");
+            status.setText(s);
+            status.setVisibility(View.VISIBLE);
+            status.setTextColor(err ? Ui.DANGER : (busy ? Ui.TEXT : Ui.PRIMARY_DARK));
+            status.setBackground(Ui.rounded(err ? android.graphics.Color.rgb(250, 235, 233) : (busy ? android.graphics.Color.rgb(238, 242, 240) : Ui.SOFT), 14, this));
+            if (progress != null) progress.setVisibility(busy ? View.VISIBLE : View.GONE);
+        });
+    }
 
     private void googleSignIn() {
         final String wc = FirebaseBoot.webClientId(this);
