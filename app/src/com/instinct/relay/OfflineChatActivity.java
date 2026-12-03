@@ -24,6 +24,7 @@ public class OfflineChatActivity extends Activity {
     private FrameLayout frame;
     private View chatV, modelsV, modeV;
     private final TextView[] tabs = new TextView[3];
+    private String attachName, attachText; private static final int REQ_ATTACH = 41; private static final int ATTACH_CHARS = 1500;
     private LinearLayout sugg; private View histV; private LinearLayout histList;
     private ChatStore.Conv cur = null;
 
@@ -155,6 +156,17 @@ public class OfflineChatActivity extends Activity {
             @Override public void onTextChanged(CharSequence x, int a, int b, int c) { if (sugg != null && x.length() > 0) sugg.setVisibility(View.GONE); }
             @Override public void afterTextChanged(android.text.Editable x) {}
         });
+        TextView clip = new TextView(this); clip.setText("+"); clip.setTextSize(24); clip.setTextColor(Ui.PRIMARY_DARK); clip.setGravity(Gravity.CENTER);
+        clip.setBackground(bg(Color.rgb(225, 242, 233), 26, this)); clip.setContentDescription("إرفاق ملف نصي");
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)); clp.setMargins(0, 0, Ui.dp(this, 8), 0);
+        clip.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            try {
+                android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT); it.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                it.setType("*/*"); it.putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/json", "application/xml"});
+                startActivityForResult(it, REQ_ATTACH);
+            } catch (Throwable t) { android.widget.Toast.makeText(OfflineChatActivity.this, "ما قدرت أفتح منتقي الملفات", android.widget.Toast.LENGTH_LONG).show(); }
+        } });
+        row.addView(clip, clp);
         row.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
         send = new TextView(this); send.setText("➤"); send.setTextColor(Color.WHITE); send.setTextSize(20); send.setGravity(Gravity.CENTER);
         GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Ui.PRIMARY_DARK, Ui.PRIMARY}); sg.setCornerRadius(Ui.dp(this, 26));
@@ -167,6 +179,26 @@ public class OfflineChatActivity extends Activity {
         send.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { go(); } });
         hello();
         return box;
+    }
+
+    @Override protected void onActivityResult(int req, int res, android.content.Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_ATTACH || res != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            android.net.Uri u = data.getData();
+            String nm = "ملف"; android.database.Cursor c = null;
+            try { c = getContentResolver().query(u, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null); if (c != null && c.moveToFirst()) nm = c.getString(0); } finally { if (c != null) c.close(); }
+            java.io.InputStream in = getContentResolver().openInputStream(u);
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); byte[] b = new byte[8192]; int n; int tot = 0;
+            while (in != null && (n = in.read(b)) > 0 && tot < 100000) { bo.write(b, 0, n); tot += n; }
+            if (in != null) in.close();
+            String t = bo.toString("UTF-8");
+            if (t.indexOf('\u0000') >= 0) { android.widget.Toast.makeText(this, "هاد مش ملف نصي (بس نص: txt, md, csv, json)", android.widget.Toast.LENGTH_LONG).show(); return; }
+            boolean cut = t.length() > ATTACH_CHARS;
+            attachName = nm; attachText = cut ? t.substring(0, ATTACH_CHARS) : t;
+            input.setHint("مرفق: " + nm + (cut ? " (أول " + ATTACH_CHARS + " حرف بس)" : "") + " - اكتب سؤالك");
+            if (cut) android.widget.Toast.makeText(this, "الملف طويل: الموديل الصغير بيقرأ أول " + ATTACH_CHARS + " حرف بس", android.widget.Toast.LENGTH_LONG).show();
+        } catch (Throwable t) { android.widget.Toast.makeText(this, "تعذرت قراءة الملف", android.widget.Toast.LENGTH_LONG).show(); }
     }
 
     private void hello() {
@@ -201,11 +233,13 @@ public class OfflineChatActivity extends Activity {
     private void go() {
         final String q = input.getText().toString().trim();
         if (q.length() == 0 || busy) return;
-        busy = true; input.setText(""); bubble(q, true); final long t0 = System.currentTimeMillis(); send.setAlpha(0.5f);
+        final String modelQ = attachText == null ? q : "الملف (" + attachName + "):\n" + attachText + "\n\nالسؤال: " + q;
+        final boolean hadAttach = attachText != null;
+        busy = true; input.setText(""); bubble(hadAttach ? "📎 " + attachName + "\n" + q : q, true); attachText = null; attachName = null; input.setHint("اكتب رسالتك..."); final long t0 = System.currentTimeMillis(); send.setAlpha(0.5f);
         final TextView wait = new TextView(this); wait.setText("عم يفكر... (على الجوال)"); wait.setTextColor(Ui.TEXT_DIM); wait.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0); list.addView(wait);
         new Thread(new Runnable() { @Override public void run() {
             String a;
-            try { a = OfflineAi.chat(OfflineChatActivity.this, new ArrayList<String[]>(hist), q); hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", a}); while (hist.size() > 10) hist.remove(0); store(q, a); }
+            try { a = OfflineAi.chat(OfflineChatActivity.this, new ArrayList<String[]>(hist), modelQ); hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", a}); while (hist.size() > 10) hist.remove(0); store(q, a); }
             catch (Throwable t) { a = "ما اشتغل: " + String.valueOf(t.getMessage()); }
             final String ans = a;
             final String meta = "على الجوال · " + String.format(java.util.Locale.US, "%.1f", (System.currentTimeMillis() - t0) / 1000.0) + " ث";
