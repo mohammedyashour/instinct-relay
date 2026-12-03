@@ -1,0 +1,21 @@
+name = "instinct-pairing"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+# No secrets here. Nothing to configure: tokens are random per device, phones are
+# identified by their own Ed25519 public key. Deploy later with `wrangler deploy`.
+
+[[durable_objects.bindings]]
+name = "PAIR"
+class_name = "PairSession"
+
+[[durable_objects.bindings]]
+name = "ACCOUNT"
+class_name = "PhoneAccount"
+
+[[durable_objects.bindings]]
+name = "LIMIT"
+class_name = "RateLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PairSession", "PhoneAccount", "RateLimiter"]
