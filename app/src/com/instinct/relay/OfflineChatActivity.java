@@ -162,7 +162,7 @@ public class OfflineChatActivity extends Activity {
         clip.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             try {
                 android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT); it.addCategory(android.content.Intent.CATEGORY_OPENABLE);
-                it.setType("*/*"); it.putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/json", "application/xml", "audio/*"});
+                it.setType("*/*"); it.putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/json", "application/xml", "audio/*", "application/pdf"});
                 startActivityForResult(it, REQ_ATTACH);
             } catch (Throwable t) { android.widget.Toast.makeText(OfflineChatActivity.this, "ما قدرت أفتح منتقي الملفات", android.widget.Toast.LENGTH_LONG).show(); }
         } });
@@ -218,6 +218,34 @@ public class OfflineChatActivity extends Activity {
         finally { decoding = false; runOnUiThread(new Runnable() { @Override public void run() { if (attachText == null) input.setHint("اكتب رسالتك..."); } }); }
     }
 
+    // PDF with real text (not a scanned picture) -> text, on the phone only (PdfBox-Android, Apache-2.0). First pages only.
+    private void readPdf(android.net.Uri u, final String nm) {
+        decoding = true;
+        com.tom_roush.pdfbox.pdmodel.PDDocument doc = null;
+        try {
+            com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(getApplicationContext());
+            java.io.InputStream in = getContentResolver().openInputStream(u);
+            doc = com.tom_roush.pdfbox.pdmodel.PDDocument.load(in);
+            if (in != null) in.close();
+            int pages = doc.getNumberOfPages();
+            com.tom_roush.pdfbox.text.PDFTextStripper st = new com.tom_roush.pdfbox.text.PDFTextStripper();
+            st.setStartPage(1); st.setEndPage(Math.min(pages, 10));
+            String t = st.getText(doc).replaceAll("[ \\t]+", " ").trim();
+            StringBuilder cl = new StringBuilder(); int pres = 0, dia = 0, ar = 0;
+            for (int i = 0; i < t.length(); i++) { char ch = t.charAt(i); boolean dir = (ch >= '\u202A' && ch <= '\u202E') || (ch >= '\u2066' && ch <= '\u2069') || ch == '\u200E' || ch == '\u200F' || ch == '\u061C'; if (!dir && (ch >= 32 || ch == '\n')) cl.append(ch); if (ch >= '\u064B' && ch <= '\u0652') dia++; else if (ch >= '\u0621' && ch <= '\u064A') ar++; if ((ch >= '\uFB50' && ch <= '\uFDFF') || (ch >= '\uFE70' && ch <= '\uFEFF')) pres++; }
+            t = cl.toString();
+            if (t.length() < 20) { toastUi("ما لقيت نص بالـ PDF (غالباً صور ممسوحة، والـ OCR لسا مش جاهز)"); return; }
+            if (badRatio(t) > 0.02) { toastUi("نص الـ PDF طالع مشوّه، ما بقدر أقرأه"); return; }
+            final boolean garbled = pres > t.length() / 4 || (ar > 0 && dia * 100 > ar * 15); // many presentation-form letters usually means reversed or unjoined Arabic
+            final boolean cut = t.length() > ATTACH_CHARS; final String ft = cut ? t.substring(0, ATTACH_CHARS) : t; final int pg = pages;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                attachName = nm; attachText = ft;
+                input.setHint("مرفق PDF: \u2068" + nm + "\u2069 - اكتب سؤالك");
+                android.widget.Toast.makeText(OfflineChatActivity.this, (pg > 10 ? "قرأت أول 10 صفحات من " + pg + ". " : "") + (cut ? "الموديل بيقرأ أول " + ATTACH_CHARS + " حرف. " : "") + (garbled ? "تنبيه: العربي ممكن طالع بترتيب أو أشكال غلط." : ""), android.widget.Toast.LENGTH_LONG).show(); } });
+        } catch (Throwable t) { android.util.Log.w("relay", "pdf attach failed: " + t); toastUi("تعذرت قراءة الـ PDF (ممكن محمي بكلمة سر أو تالف)"); }
+        finally { try { if (doc != null) doc.close(); } catch (Throwable ignored) {} decoding = false; }
+    }
+
     private void toastUi(final String m) { runOnUiThread(new Runnable() { @Override public void run() { android.widget.Toast.makeText(OfflineChatActivity.this, m, android.widget.Toast.LENGTH_LONG).show(); } }); }
 
     private static double badRatio(String t) {
@@ -234,6 +262,7 @@ public class OfflineChatActivity extends Activity {
             String lower = nm.toLowerCase(java.util.Locale.ENGLISH);
             String mime = getContentResolver().getType(u);
             String mime0 = getContentResolver().getType(u);
+            if ("application/pdf".equals(mime0) || lower.endsWith(".pdf")) { readPdf(u, nm); return; }
             if ((mime0 != null && mime0.startsWith("audio/")) || lower.matches(".*\\.(mp3|m4a|aac|wav|ogg|opus|amr|flac)$")) { readAudio(u, nm); return; }
             boolean okType = (mime != null && (mime.startsWith("text/") || mime.contains("json") || mime.contains("xml"))) || lower.matches(".*\\.(txt|md|csv|json|xml|log)$");
             if (!okType) { toastUi("بس ملفات نص (txt, md, csv, json, xml)"); return; }
