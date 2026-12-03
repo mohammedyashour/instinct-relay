@@ -92,7 +92,7 @@ public class OnboardingActivity extends Activity {
 
     private void finishIntro() {
         getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("onboarding_done", true).putBoolean("intro_seen", true).apply();
-        if (!getIntent().getBooleanExtra("replay", false) && !getSharedPreferences("settings", MODE_PRIVATE).getBoolean("profile_done", false)) startActivity(new android.content.Intent(this, ProfileActivity.class));
+        if (!getIntent().getBooleanExtra("replay", false) && !getSharedPreferences("settings", MODE_PRIVATE).getBoolean("profile_done", false)) startActivity(new android.content.Intent(this, SetupActivity.class));
         finish();
     }
 
