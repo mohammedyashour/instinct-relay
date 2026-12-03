@@ -206,7 +206,7 @@ public class LocalMemory {
             String t = it.text.replace('\n', ' ').replace('\r', ' ').trim();
             while (t.startsWith("-") || t.startsWith("*") || t.startsWith("#")) t = t.substring(1).trim();
             if (t.length() == 0) continue;
-            if (b.length() + t.length() + 3 > 520) break; // never cut an item in half
+            if (b.length() + t.length() + 3 > 1000) break; // never cut an item in half
             b.append("\n- ").append(t);
         }
         return b.toString();
