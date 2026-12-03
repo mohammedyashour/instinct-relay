@@ -250,6 +250,8 @@ public class PollService extends Service {
         running = false;
         if (worker != null) { worker.removeCallbacks(pollLoop); worker.removeCallbacks(tickLoop); }
         if (thread != null) thread.quitSafely();
+        try { if (ringtone != null) ringtone.stop(); } catch (Exception ignored) {}
+        try { if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) {}
         super.onDestroy();
     }
 

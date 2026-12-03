@@ -2051,7 +2051,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.77");
+        ver.setText("الإصدار 2.78");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
@@ -2350,6 +2350,7 @@ public class MainActivity extends Activity {
         }
         if (wizWaiting) { wizWaiting = false; wizIndex++; h.post(new Runnable() { @Override public void run() { wizNext(); } }); }
         h.postDelayed(refresher, 500);
+        PhoenixService.userOpened(this);
         try { if (PhoenixService.wanted(this) && !PhoenixService.running && wizIndex < 0 && !wizWaiting) { Intent pi = new Intent(this, PhoenixService.class); if (Build.VERSION.SDK_INT >= 26) startForegroundService(pi); else startService(pi); } } catch (Throwable t) { PhoenixService.tapNote(this); }
         SharedPreferences sp1 = getSharedPreferences("settings", MODE_PRIVATE);
         if (sp1.getBoolean("screen_mode_pending", false) && ScreenModeService.canOverlay(this)) enableScreenMode();

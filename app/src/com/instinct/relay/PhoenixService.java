@@ -96,8 +96,12 @@ public class PhoenixService extends Service {
         return START_STICKY;
     }
 
+    /** Swiping the app away means "Phoenix off": nothing restarts listening until he opens the app/page or turns it on again. */
+    static void userOpened(Context c) { c.getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", false).apply(); }
+
     static boolean wanted(Context c) {
         return c.getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_auto", true)
+            && !c.getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_swiped", false)
             && (Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED);
     }
 
@@ -262,7 +266,7 @@ public class PhoenixService extends Service {
                 if (!running) return;
                 if (wake && cmdMode) { h.postDelayed(relisten, 50); return; } // he tapped Phoenix while it was waiting: go straight to the conversation
                 if (ee != null) {
-                    if (wake) { status(ee); h.postDelayed(relisten, 15000); return; }
+                    if (wake) { status(ee + " (فينكس واقف لحد ما تفتح التطبيق)"); getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", true).apply(); stopSelf(); return; }
                     cmdMode = false; deliverOnce(ctx, ee); return;
                 }
                 if (wake) {
@@ -480,7 +484,7 @@ public class PhoenixService extends Service {
         PhoenixScreen.set("speaking", "", say);
         final Runnable done = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() {
             busy = false; cmdMode = false; PhoenixScreen.set("idle", null, null);
-            if (running) h.postDelayed(relisten, 15000);
+            if (running) { getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", true).apply(); stopSelf(); }
         } }); } };
         speakChunks(ctx, chunk(say), 0, done);
     }
@@ -556,16 +560,12 @@ public class PhoenixService extends Service {
 
     // app swiped away: some phones stop the service with it. Ask the system to start it again in a moment (only if auto-start is on and he did not stop it)
     @Override public void onTaskRemoved(Intent rootIntent) {
-        h.removeCallbacksAndMessages(null); stopSpeechNow(); busy = false; cmdMode = false;
-        try {
-            if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_auto", true)) {
-                Intent i = new Intent(this, PhoenixService.class);
-                android.app.PendingIntent pi = Build.VERSION.SDK_INT >= 26
-                    ? android.app.PendingIntent.getForegroundService(this, 77, i, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE)
-                    : android.app.PendingIntent.getService(this, 77, i, android.app.PendingIntent.FLAG_UPDATE_CURRENT);
-                ((android.app.AlarmManager) getSystemService(ALARM_SERVICE)).setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1500, pi);
-            }
-        } catch (Throwable ignored) {}
+        // closing the app = Phoenix off: silence, release the mic, stop the service, and do not schedule any restart
+        h.removeCallbacksAndMessages(null); stopSpeechNow(); OfflineAi.stopRecording(); killRec(); busy = false; cmdMode = false;
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", true).apply();
+        running = false;
+        PhoenixScreen.set("idle", "", "");
+        stopSelf();
         super.onTaskRemoved(rootIntent);
     }
 

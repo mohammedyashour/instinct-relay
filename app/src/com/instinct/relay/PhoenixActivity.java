@@ -29,6 +29,7 @@ public class PhoenixActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         s = getSharedPreferences("settings", MODE_PRIVATE);
+        PhoenixService.userOpened(this);
         if (getIntent().getBooleanExtra("auto", false)) {
             s.edit().putBoolean("ph_auto", true).apply();
             if (hasMic()) { startPhoenix(false); finish(); return; }
@@ -91,6 +92,7 @@ public class PhoenixActivity extends Activity {
             boolean n = !s.getBoolean("ph_auto", true); s.edit().putBoolean("ph_auto", n).apply();
             if (!n && PhoenixService.running) startService(new Intent(PhoenixActivity.this, PhoenixService.class).setAction(PhoenixService.ACT_STOP)); // switching it off really stops it
             ((TextView) v).setText("التشغيل التلقائي: " + (n ? "شغال" : "مطفي") + " (اضغط للتبديل)");
+            if (n) PhoenixService.userOpened(PhoenixActivity.this);
             if (n && hasMic()) startPhoenix(false);
         } });
         ctl.addView(auto);
