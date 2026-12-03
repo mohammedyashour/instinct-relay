@@ -98,6 +98,7 @@ public class OfflineVoice {
     }
 
     // ---------- download ----------
+    static volatile boolean stopReq = false;
     static volatile String busyId = "";
     static volatile int progress = 0;      // percent
     static volatile String note = "";      // last message for the settings page
@@ -106,7 +107,7 @@ public class OfflineVoice {
         final Context ctx = ctx0.getApplicationContext();
         final M m = byId(id);
         if (m == null || busyId.length() > 0) return;
-        busyId = id; progress = 0; note = "عم ينزل...";
+        busyId = id; progress = 0; stopReq = false; note = "عم ينزل...";
         new Thread(new Runnable() {
             @Override public void run() {
                 File part = new File(root(ctx), m.dir + ".part");
@@ -121,8 +122,9 @@ public class OfflineVoice {
                     final long[] got = new long[1];
                     InputStream raw = c.getInputStream();
                     InputStream counted = new java.io.FilterInputStream(new DigestInputStream(raw, md)) {
-                        @Override public int read() throws java.io.IOException { int b = super.read(); if (b >= 0) got[0]++; return b; }
+                        @Override public int read() throws java.io.IOException { if (stopReq) throw new java.io.IOException("STOP"); int b = super.read(); if (b >= 0) got[0]++; return b; }
                         @Override public int read(byte[] b, int o, int l) throws java.io.IOException {
+                            if (stopReq) throw new java.io.IOException("STOP");
                             int n = super.read(b, o, l); if (n > 0) { got[0] += n; progress = (int) Math.min(99, got[0] * 100 / total); } return n; }
                     };
                     TarArchiveInputStream tar = new TarArchiveInputStream(new BZip2CompressorInputStream(new java.io.BufferedInputStream(counted, 1 << 16)));
@@ -158,7 +160,7 @@ public class OfflineVoice {
                     PollService.speechStatus(ctx, "نُزّل الصوت المحلي: " + m.id);
                 } catch (Throwable t) {
                     deleteAll(part);
-                    note = "فشل التنزيل: " + String.valueOf(t.getMessage());
+                    note = stopReq && "STOP".equals(String.valueOf(t.getMessage())) ? "انلغى التنزيل (بيبدأ من الأول)" : "فشل التنزيل: " + String.valueOf(t.getMessage());
                 } finally { busyId = ""; progress = 0; }
             }
         }).start();

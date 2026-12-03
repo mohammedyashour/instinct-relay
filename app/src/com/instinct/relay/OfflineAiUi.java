@@ -60,6 +60,9 @@ public class OfflineAiUi {
         head.addView(Ui.label(a, "المقاطعة بتشتغل بالأوفلاين فقط. ممكن فينكس يسمع صوته هو ويقطع حاله، خصوصاً بسماعة الجهاز وصوت عالي: السماعة (الأذن) أو صوت واطي أحسن، وإذا صار هيك طفّي المقاطعة."));
         TextView chat = Ui.button(a, "فتح محادثة نصية بدون إنترنت", true);
         chat.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { a.startActivity(new android.content.Intent(a, OfflineChatActivity.class)); } });
+        TextView mm = Ui.button(a, "إدارة النماذج (تبويبات)", true);
+        mm.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { a.startActivity(new android.content.Intent(a, ModelsActivity.class)); } });
+        head.addView(mm);
         if (!part.equals("mode")) head.addView(chat);
         String st = OfflineAi.note;
         if (st != null && st.length() > 0) head.addView(Ui.label(a, st));

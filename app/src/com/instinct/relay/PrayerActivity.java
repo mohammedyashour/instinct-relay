@@ -49,7 +49,7 @@ public class PrayerActivity extends Activity {
         TextView city_ = new TextView(this); city_.setText(Prayer.CITY_NAMES[city]); city_.setTextSize(13); city_.setTextColor(Color.rgb(203, 231, 215)); city_.setGravity(Gravity.CENTER); head.addView(city_);
         TextView lab = new TextView(this); lab.setText("الصلاة القادمة"); lab.setTextSize(13); lab.setTextColor(Color.rgb(170, 214, 191)); lab.setGravity(Gravity.CENTER); lab.setPadding(0, Ui.dp(this, 14), 0, 0); head.addView(lab);
         nextName = Ui.title(this, nextLabel, 32, Color.WHITE); nextName.setGravity(Gravity.CENTER); head.addView(nextName);
-        nextTime = Ui.title(this, Prayer.fmt(nextAtHour()), 44, Color.WHITE); nextTime.setGravity(Gravity.CENTER); nextTime.setTextDirection(View.TEXT_DIRECTION_LTR); head.addView(nextTime);
+        nextTime = Ui.title(this, Prayer.fmt(nextAtHour()), 44, Color.WHITE); nextTime.setGravity(Gravity.CENTER); nextTime.setMaxLines(1); nextTime.setAutoSizeTextTypeUniformWithConfiguration(26, 44, 1, android.util.TypedValue.COMPLEX_UNIT_SP); nextTime.setTextDirection(View.TEXT_DIRECTION_LTR); head.addView(nextTime);
         countdown = new TextView(this); countdown.setTextSize(15); countdown.setTextColor(Color.WHITE); countdown.setGravity(Gravity.CENTER); countdown.setTextDirection(View.TEXT_DIRECTION_LTR);
         countdown.setBackground(Ui.rounded(0x33FFFFFF, 20, this)); countdown.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 6));
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2); cl.topMargin = Ui.dp(this, 10); head.addView(countdown, cl);

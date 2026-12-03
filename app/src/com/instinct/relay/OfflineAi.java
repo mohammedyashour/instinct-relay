@@ -30,7 +30,7 @@ public class OfflineAi {
         }
     }
     static final M[] MODELS = {
-        new M("asr", "فهم الكلام (موونشاين عربي)", "تحويل صوتك لنص بدون إنترنت. دقته باللهجة غير مجرّبة، وبيعطي تشكيل بنشيله.",
+        new M("asr", "فهم الكلام (موونشاين عربي)", "تحويل صوتك لنص بدون إنترنت. رخصة Moonshine Community: للاستخدام غير التجاري فقط. دقته باللهجة غير مجرّبة، وبيعطي تشكيل بنشيله.",
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-base-ar-quantized-2026-02-27.tar.bz2",
             "4d3f16fe354d8536d3323d3eaf4c12fafb1976b5dc0a12862ab25934da94285b", "tar", 119),
         new M("llm05", "نموذج المحادثة الصغير (Qwen2.5 0.5B)", "رخصة Apache-2.0. صغير وسريع، لكن عربيته ضعيفة وبيغلط كثير. للأسئلة البسيطة.",
@@ -98,27 +98,35 @@ public class OfflineAi {
     }
 
     // ---------- download ----------
-    static volatile String busyId = ""; static volatile int progress = 0; static volatile String note = "";
+    static volatile boolean stopReq = false; static volatile String busyId = ""; static volatile int progress = 0; static volatile String note = "";
 
     static void download(final Context ctx0, final String id) {
         final Context ctx = ctx0.getApplicationContext();
         final M m = byId(id);
         if (m == null || busyId.length() > 0) return;
-        busyId = id; progress = 0; note = "عم ينزل...";
+        busyId = id; progress = 0; stopReq = false; note = "عم ينزل...";
         new Thread(new Runnable() { @Override public void run() {
             File part = new File(root(ctx), fileOf(ctx, m).getName() + ".part");
             try {
                 root(ctx).mkdirs();
-                OfflineVoice.deleteAll(part);
+                boolean resume = m.kind.equals("gguf") && part.isFile() && part.length() > 0;
+                if (!resume) OfflineVoice.deleteAll(part);
+                MessageDigest md = MessageDigest.getInstance("SHA-256");
+                long off = 0;
                 HttpURLConnection c = (HttpURLConnection) new URL(m.url).openConnection();
                 c.setConnectTimeout(20000); c.setReadTimeout(40000); c.setInstanceFollowRedirects(true);
-                if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
-                final long total = c.getContentLengthLong() > 0 ? c.getContentLengthLong() : m.mb * 1000000L;
-                MessageDigest md = MessageDigest.getInstance("SHA-256");
-                final long[] got = new long[1];
+                if (resume) { off = part.length(); c.setRequestProperty("Range", "bytes=" + off + "-"); }
+                int code = c.getResponseCode();
+                if (resume && code == 200) { resume = false; off = 0; OfflineVoice.deleteAll(part); }
+                else if (resume && code != 206) throw new Exception("HTTP " + code);
+                else if (!resume && code != 200) throw new Exception("HTTP " + code);
+                if (resume) { InputStream pi = new java.io.BufferedInputStream(new java.io.FileInputStream(part), 1 << 16); byte[] hb = new byte[1 << 16]; int hn; while ((hn = pi.read(hb)) > 0) md.update(hb, 0, hn); pi.close(); }
+                final long total = c.getContentLengthLong() > 0 ? off + c.getContentLengthLong() : m.mb * 1000000L;
+                final long[] got = new long[1]; got[0] = off;
                 InputStream counted = new java.io.FilterInputStream(new DigestInputStream(c.getInputStream(), md)) {
-                    @Override public int read() throws java.io.IOException { int b = super.read(); if (b >= 0) got[0]++; return b; }
+                    @Override public int read() throws java.io.IOException { if (stopReq) throw new java.io.IOException("STOP"); int b = super.read(); if (b >= 0) got[0]++; return b; }
                     @Override public int read(byte[] b, int o, int l) throws java.io.IOException {
+                        if (stopReq) throw new java.io.IOException("STOP");
                         int n = super.read(b, o, l); if (n > 0) { got[0] += n; progress = (int) Math.min(99, got[0] * 100 / total); } return n; }
                 };
                 byte[] buf = new byte[1 << 16];
@@ -142,7 +150,7 @@ public class OfflineAi {
                     while (counted.read(buf) > 0) { }
                     tar.close();
                 } else {
-                    FileOutputStream fo = new FileOutputStream(part);
+                    FileOutputStream fo = new FileOutputStream(part, resume);
                     int n; while ((n = counted.read(buf)) > 0) fo.write(buf, 0, n);
                     fo.close(); counted.close();
                 }
@@ -159,8 +167,10 @@ public class OfflineAi {
                 if (m.kind.equals("gguf") && !prefs(ctx).contains("off_llm")) prefs(ctx).edit().putString("off_llm", m.id).apply();
                 note = "تم التنزيل";
             } catch (Throwable t) {
-                OfflineVoice.deleteAll(part);
-                note = "فشل التنزيل: " + String.valueOf(t.getMessage());
+                boolean stopped = stopReq && "STOP".equals(String.valueOf(t.getMessage()));
+                if (stopped && m.kind.equals("gguf") && part.isFile()) { note = "تنزيل متوقف (بتقدر تكمل)"; }
+                else if (stopped) { OfflineVoice.deleteAll(part); note = "انلغى التنزيل (هالنوع بيبدأ من الأول)"; }
+                else { OfflineVoice.deleteAll(part); note = "فشل التنزيل: " + String.valueOf(t.getMessage()); }
             } finally { busyId = ""; progress = 0; }
         } }).start();
     }
@@ -169,6 +179,7 @@ public class OfflineAi {
         M m = byId(id); if (m == null) return;
         release();
         OfflineVoice.deleteAll(fileOf(c, m));
+        OfflineVoice.deleteAll(new File(root(c), fileOf(c, m).getName() + ".part"));
     }
 
     // ---------- models in memory ----------

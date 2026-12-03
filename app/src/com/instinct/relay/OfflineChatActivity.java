@@ -218,15 +218,27 @@ public class OfflineChatActivity extends Activity {
         finally { decoding = false; runOnUiThread(new Runnable() { @Override public void run() { if (attachText == null) input.setHint("اكتب رسالتك..."); } }); }
     }
 
-    // PDF with real text (not a scanned picture) -> text, on the phone only (PdfBox-Android, Apache-2.0). First pages only.
-    private void readPdf(android.net.Uri u, final String nm) {
+    // PDF with real text (not a scanned picture) -> text, on the phone only (PdfBox-Android, Apache-2.0). First 10 pages, max 30 MB, 60 s limit.
+    private void readPdf(final android.net.Uri u, final String nm) {
         decoding = true;
-        com.tom_roush.pdfbox.pdmodel.PDDocument doc = null;
+        long sz = -1; android.database.Cursor cq = null;
+        try { cq = getContentResolver().query(u, new String[]{android.provider.OpenableColumns.SIZE}, null, null, null); if (cq != null && cq.moveToFirst() && !cq.isNull(0)) sz = cq.getLong(0); } catch (Throwable ignored) {} finally { if (cq != null) cq.close(); }
+        if (sz > 30L * 1024 * 1024) { toastUi("الـ PDF كبير (أكثر من 30 ميغا)، جرّب ملف أصغر"); decoding = false; return; }
+        toastUi("عم أقرأ الـ PDF...");
+        final boolean[] cancelled = new boolean[1];
+        Thread w = new Thread(new Runnable() { @Override public void run() { pdfWork(u, nm, cancelled); } });
+        w.start();
+        try { w.join(60000); } catch (InterruptedException ignored) {}
+        if (w.isAlive()) { cancelled[0] = true; toastUi("القراءة أخذت وقت طويل (أكثر من دقيقة) ووقفتها"); }
+        decoding = false;
+    }
+
+    private void pdfWork(android.net.Uri u, final String nm, boolean[] cancelled) {
+        com.tom_roush.pdfbox.pdmodel.PDDocument doc = null; java.io.InputStream in = null;
         try {
             com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(getApplicationContext());
-            java.io.InputStream in = getContentResolver().openInputStream(u);
-            doc = com.tom_roush.pdfbox.pdmodel.PDDocument.load(in);
-            if (in != null) in.close();
+            in = getContentResolver().openInputStream(u);
+            doc = com.tom_roush.pdfbox.pdmodel.PDDocument.load(in, com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly());
             int pages = doc.getNumberOfPages();
             com.tom_roush.pdfbox.text.PDFTextStripper st = new com.tom_roush.pdfbox.text.PDFTextStripper();
             st.setStartPage(1); st.setEndPage(Math.min(pages, 10));
@@ -234,16 +246,22 @@ public class OfflineChatActivity extends Activity {
             StringBuilder cl = new StringBuilder(); int pres = 0, dia = 0, ar = 0;
             for (int i = 0; i < t.length(); i++) { char ch = t.charAt(i); boolean dir = (ch >= '\u202A' && ch <= '\u202E') || (ch >= '\u2066' && ch <= '\u2069') || ch == '\u200E' || ch == '\u200F' || ch == '\u061C'; if (!dir && (ch >= 32 || ch == '\n')) cl.append(ch); if (ch >= '\u064B' && ch <= '\u0652') dia++; else if (ch >= '\u0621' && ch <= '\u064A') ar++; if ((ch >= '\uFB50' && ch <= '\uFDFF') || (ch >= '\uFE70' && ch <= '\uFEFF')) pres++; }
             t = cl.toString();
+            if (cancelled[0]) return;
             if (t.length() < 20) { toastUi("ما لقيت نص بالـ PDF (غالباً صور ممسوحة، والـ OCR لسا مش جاهز)"); return; }
             if (badRatio(t) > 0.02) { toastUi("نص الـ PDF طالع مشوّه، ما بقدر أقرأه"); return; }
-            final boolean garbled = pres > t.length() / 4 || (ar > 0 && dia * 100 > ar * 15); // many presentation-form letters usually means reversed or unjoined Arabic
+            final boolean garbled = pres > t.length() / 4 || (ar > 0 && dia * 100 > ar * 15);
             final boolean cut = t.length() > ATTACH_CHARS; final String ft = cut ? t.substring(0, ATTACH_CHARS) : t; final int pg = pages;
             runOnUiThread(new Runnable() { @Override public void run() {
                 attachName = nm; attachText = ft;
                 input.setHint("مرفق PDF: \u2068" + nm + "\u2069 - اكتب سؤالك");
                 android.widget.Toast.makeText(OfflineChatActivity.this, (pg > 10 ? "قرأت أول 10 صفحات من " + pg + ". " : "") + (cut ? "الموديل بيقرأ أول " + ATTACH_CHARS + " حرف. " : "") + (garbled ? "تنبيه: العربي ممكن طالع بترتيب أو أشكال غلط." : ""), android.widget.Toast.LENGTH_LONG).show(); } });
-        } catch (Throwable t) { android.util.Log.w("relay", "pdf attach failed: " + t); toastUi("تعذرت قراءة الـ PDF (ممكن محمي بكلمة سر أو تالف)"); }
-        finally { try { if (doc != null) doc.close(); } catch (Throwable ignored) {} decoding = false; }
+        } catch (OutOfMemoryError oom) { toastUi("الـ PDF ثقيل على ذاكرة الجوال، جرّب ملف أصغر");
+        } catch (Throwable t) {
+            android.util.Log.w("relay", "pdf attach failed: " + t);
+            String n = t.getClass().getSimpleName();
+            if (t instanceof com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException || t instanceof NoClassDefFoundError || n.contains("Encrypt")) toastUi("الـ PDF محمي بكلمة سر أو مشفّر، ما بقدر أفتحه");
+            else toastUi("الملف مش PDF سليم أو تالف");
+        } finally { try { if (doc != null) doc.close(); } catch (Throwable ignored) {} try { if (in != null) in.close(); } catch (Throwable ignored) {} }
     }
 
     private void toastUi(final String m) { runOnUiThread(new Runnable() { @Override public void run() { android.widget.Toast.makeText(OfflineChatActivity.this, m, android.widget.Toast.LENGTH_LONG).show(); } }); }

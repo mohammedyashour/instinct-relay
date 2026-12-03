@@ -45,6 +45,9 @@ public class OfflineVoiceUi {
         cl.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { OfflineVoice.setClarityLevel(a, (OfflineVoice.clarityLevel(a) + 1) % 3); fill(a, box); } });
         head.addView(cl);
         head.addView(Ui.label(a, "الأصوات المحلية الصغيرة فيها طاقة قليلة بالترددات العالية، وهاد سبب الصوت المغبش. هالخيار بيرفعها. جرّب «تجربة هالصوت» بكل مستوى، وإذا صار حاد أو فيه فحيح نزّل المستوى."));
+        TextView mm = Ui.button(a, "إدارة النماذج (تبويبات)", true);
+        mm.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { a.startActivity(new android.content.Intent(a, ModelsActivity.class)); } });
+        head.addView(mm);
         box.addView(head);
         String sel = OfflineVoice.selected(a);
         for (final OfflineVoice.M m : OfflineVoice.MODELS) {
