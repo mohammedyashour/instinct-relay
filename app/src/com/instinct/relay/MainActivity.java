@@ -38,10 +38,10 @@ public class MainActivity extends Activity {
     static final String WA = "https://wa.me/YOUR_ASSISTANT_WHATSAPP_NUMBER";
     private FrameLayout content;
     private LinearLayout tabBar;
-    private final String[] navNames = {"home", "chat", "mem", "habits", "rem", "settings"};
-    private final int[] navIcons = {R.drawable.ic_nav_home, R.drawable.ic_nav_chat, R.drawable.ic_nav_memory,
+    private final String[] navNames = {"home", "chat", "habits", "rem", "settings"};
+    private final int[] navIcons = {R.drawable.ic_nav_home, R.drawable.ic_nav_chat,
             R.drawable.ic_nav_habits, R.drawable.ic_nav_reminders, R.drawable.ic_nav_settings};
-    private final String[] tabLabels = {"الرئيسية", "المحادثة", "حسابي", "العادات", "التذكيرات", "الإعدادات"};
+    private final String[] tabLabels = {"الرئيسية", "المحادثة", "العادات", "التذكيرات", "الإعدادات"};
 
     // App sections the user can enable or hide (settings > الأقسام). The tab bar and the home dashboard follow these flags.
     private static final String[][] APP_SECTIONS = {
@@ -2164,6 +2164,9 @@ public class MainActivity extends Activity {
         root.addView(search, searchLp);
         LinearLayout.LayoutParams linkLp = new LinearLayout.LayoutParams(-1, -2);
         linkLp.bottomMargin = Ui.dp(this, 4);
+        LinearLayout memoryTile = Ui.actionTile(this, R.drawable.ic_nav_memory, "حسابي وذاكرتي", "ملفك الشخصي والذاكرة المحلية والخصوصية", Ui.PRIMARY, Ui.SOFT);
+        memoryTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("mem"); } });
+        root.addView(memoryTile, linkLp);
         if (Account.isPublic()) {
             LinearLayout acctTile = Ui.actionTile(this, R.drawable.ic_sec_sync, "ربط المساعد", "اربط جوالك بمساعدك Instinct (الحساب هو جوالك)", Ui.PRIMARY, Ui.SOFT);
             acctTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, AccountActivity.class)); } });
