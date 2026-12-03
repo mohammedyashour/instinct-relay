@@ -26,7 +26,7 @@ final class PairRelay {
             if (!"relay".equals(section) || !PairChannel.relayCommandAllowed(cmd)) return null;
             JSONObject out = new JSONObject();
             out.put("cmd", cmd).put("ok", true);
-            if ("status".equals(cmd)) out.put("app", "2.87");
+            if ("status".equals(cmd)) out.put("app", "2.88");
             return PairChannel.seal(c, deviceId, "relay", out.toString().getBytes(StandardCharsets.UTF_8));
         } catch (Throwable e) { return null; }
     }
