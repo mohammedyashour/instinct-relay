@@ -87,6 +87,10 @@ final class PairApi {
     static Result boxCmd(long after, int wait) throws Exception { return call("GET", "/box/me/cmd?after=" + after + "&wait=" + wait, null, true); }
     static Result pushPut(String token) throws Exception { return call("PUT", "/box/me/push", new JSONObject().put("push_token", token).toString(), true); }
     static Result pushDelete() throws Exception { return call("DELETE", "/box/me/push", null, true); }
+    /** Bind this phone to the signed-in Firebase account. 200 ok; 401 bad token; 403 email_not_verified; 409 device_limit. */
+    static Result bind(String idToken) throws Exception { return call("POST", "/account/bind", new JSONObject().put("id_token", idToken).toString(), true); }
+    /** Move the account to this phone (old phone is disconnected). Same answers as bind. */
+    static Result recover(String idToken) throws Exception { return call("POST", "/account/recover", new JSONObject().put("id_token", idToken).toString(), true); }
     static Result boxAck(long upto) throws Exception { return call("POST", "/box/me/ack", new JSONObject().put("upto", upto).toString(), true); }
     static Result boxReply(String frame) throws Exception { return call("POST", "/box/me/reply", new JSONObject().put("frame", frame).toString(), true); }
     static Result issueAssistantToken() throws Exception { return call("POST", "/account/assistant-token", "", true); }

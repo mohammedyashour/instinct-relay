@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.KeyguardManager;
 import android.content.ClipData;
+import android.content.SharedPreferences;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
@@ -30,7 +31,7 @@ import java.util.Arrays;
  * The account is the phone itself (its Keystore key); there is no password and no link to click.
  */
 public class AccountActivity extends Activity {
-    private static final int REQ_LOCK = 7402;
+    private static final int REQ_LOCK = 7402, REQ_AUTH = 7403, REQ_RECOVER = 7404;
     private TextView status;
     private String pendingAction; // "link" or "delete"
 
@@ -60,6 +61,12 @@ public class AccountActivity extends Activity {
         TextView dc = Ui.button(this, "تأكد إن الأوامر بتوصل والتطبيق مسكّر", false);
         dc.setOnClickListener(v -> startActivity(new Intent(this, DeliveryCheckActivity.class)));
         root.addView(dc);
+        TextView rec = Ui.button(this, "استرجاع حسابي على هالجوال", false);
+        rec.setOnClickListener(v -> startActivityForResult(new Intent(this, AuthActivity.class).putExtra("mode", "recover"), REQ_RECOVER));
+        root.addView(rec);
+        TextView so = Ui.button(this, "تسجيل الخروج من الحساب", false);
+        so.setOnClickListener(v -> { try { if (FirebaseBoot.init(this)) com.google.firebase.auth.FirebaseAuth.getInstance().signOut(); } catch (Throwable ignored) { } toast("تم تسجيل الخروج. ربط المساعد بيضل شغال"); });
+        root.addView(so);
         TextView unlink = Ui.button(this, "فصل المساعد", false);
         unlink.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("فصل المساعد؟ بيتوقف عن إرسال الأوامر فوراً.")
                 .setPositiveButton("فصل", (d, w) -> {
@@ -74,7 +81,16 @@ public class AccountActivity extends Activity {
         refresh();
     }
 
-    private void refresh() { status.setText(Account.linked(this) ? "الحالة: مربوط" : "الحالة: غير مربوط"); }
+    @Override protected void onResume() { super.onResume(); if (status != null) refresh(); }
+
+    private void refresh() {
+        status.setText(Account.linked(this) ? "الحالة: مربوط" : "الحالة: غير مربوط");
+        SharedPreferences sp = getSharedPreferences("settings", MODE_PRIVATE);
+        if (sp.getBoolean("acct_moved_notice", false)) {
+            sp.edit().putBoolean("acct_moved_notice", false).apply();
+            new AlertDialog.Builder(this).setMessage("تم فصل هذا الجوال لأن حسابك انتقل لجوال آخر. إذا مش إنت اللي عملت هيك، غيّر كلمة سر حسابك فوراً.").setPositiveButton("تم", null).show();
+        }
+    }
 
     private void askLock(String action) {
         KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
@@ -86,6 +102,8 @@ public class AccountActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
+        if (req == REQ_AUTH) { if (res == RESULT_OK) doLink(); else toast("الربط بيتطلب تسجيل دخول"); return; }
+        if (req == REQ_RECOVER) { refresh(); toast(res == RESULT_OK ? "تم نقل حسابك لهالجوال. اضغط «ربط الحساب» لإصدار رمز جديد" : "لم يتم الاسترجاع"); return; }
         if (req != REQ_LOCK) { super.onActivityResult(req, res, data); return; }
         String a = pendingAction; pendingAction = null;
         if (res != RESULT_OK || a == null) { toast("لم يتم التأكيد"); return; }
@@ -117,6 +135,7 @@ public class AccountActivity extends Activity {
         }, r -> {
             refresh();
             if (r.code == 200 && (isFinishing() || isDestroyed())) { PollService.kick(getApplicationContext()); toast("الربط تم بس الرمز ما انعرض لأنك طلعت من الشاشة. اضغط ربط مرة ثانية لرمز جديد"); return; }
+            if (r.code == 403 && r.json != null && "account_required".equals(r.json.optString("error"))) { toast("سجّل دخول بحسابك أولاً"); startActivityForResult(new Intent(AccountActivity.this, AuthActivity.class), REQ_AUTH); return; }
             if (r.code == 401) toast("رفض الخادم الطلب. تأكد أن وقت الهاتف مضبوط تلقائياً");
             else if (r.code == -2) toast("تعذّر حفظ المفتاح على الهاتف، تم إلغاء الربط");
             else if (r.code == 200) { PollService.kick(AccountActivity.this); showBlobOnce("instinct-assistant1:" + PairCrypto.b64u(r.json.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))); }

@@ -27,6 +27,11 @@ final class Mailbox {
         try {
             long after = sp(c).getLong("after", 0);
             PairApi.Result r = PairApi.boxCmd(after, Math.max(0, Math.min(20, waitSec)));
+            if (r.code == 410) { // the account moved to another phone (recover): drop the local link and tell the user once
+                forgetLocal(c);
+                c.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("acct_moved_notice", true).apply();
+                return "moved";
+            }
             if (r.code == 401) return "clock_or_auth";
             if (r.code != 200 || r.json == null) return "http_" + r.code;
             JSONArray msgs = r.json.optJSONArray("messages");
