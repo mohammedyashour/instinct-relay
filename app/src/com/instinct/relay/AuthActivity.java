@@ -33,6 +33,7 @@ import com.google.firebase.auth.GoogleAuthProvider;
 public class AuthActivity extends Activity {
     private TextView status;
     private EditText email, pass;
+    private TextView showPwRef;
     private TextView verifyBtn;
     private boolean recover;
 
@@ -40,6 +41,7 @@ public class AuthActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE);
         recover = "recover".equals(getIntent().getStringExtra("mode"));
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(Ui.BG);
@@ -108,7 +110,7 @@ public class AuthActivity extends Activity {
         if (!FirebaseBoot.init(this)) {
             status = banner();
             root.addView(status);
-            say("تسجيل الدخول غير مفعّل بهالنسخة.");
+            say("تسجيل الدخول غير مفعّل بهالنسخة.", ERR);
             return;
         }
 
@@ -171,6 +173,7 @@ public class AuthActivity extends Activity {
         android.widget.FrameLayout passWrap = new android.widget.FrameLayout(this);
         pass = field("كلمة السر (6 أحرف على الأقل)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         passWrap.addView(pass, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        pass.setPaddingRelative(Ui.dp(this, 14), 0, Ui.dp(this, 58), 0);
         final TextView showPw = new TextView(this);
         showPw.setText("إظهار");
         showPw.setTextSize(12);
@@ -179,9 +182,11 @@ public class AuthActivity extends Activity {
         showPw.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
         android.widget.FrameLayout.LayoutParams spLp = new android.widget.FrameLayout.LayoutParams(-2, -1, android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL);
         passWrap.addView(showPw, spLp);
+        showPwRef = showPw;
         showPw.setOnClickListener(v -> {
             boolean visible = (pass.getInputType() & InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;
             pass.setInputType(visible ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD) : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD));
+            pass.setTypeface(android.graphics.Typeface.DEFAULT); // toggling inputType can switch the field to monospace
             pass.setSelection(pass.getText().length());
             showPw.setText(visible ? "إظهار" : "إخفاء");
         });
@@ -242,7 +247,7 @@ public class AuthActivity extends Activity {
         root.addView(stRow, stLp);
 
         FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
-        if (u != null) say("مسجّل دخول: " + u.getEmail());
+        if (u != null) say("مسجّل دخول: " + u.getEmail(), OK);
     }
 
     private EditText field(String hint, int inputType) {
@@ -267,24 +272,44 @@ public class AuthActivity extends Activity {
         return t;
     }
 
-    private void say(String s) {
+    @Override protected void onPause() {
+        super.onPause();
+        hidePassword();
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        hidePassword();
+    }
+
+    private void hidePassword() {
+        if (pass != null && (pass.getInputType() & InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) {
+            pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            pass.setTypeface(android.graphics.Typeface.DEFAULT);
+            if (showPwRef != null) showPwRef.setText("إظهار");
+        }
+    }
+
+    private static final int INFO = 0, OK = 1, ERR = 2, BUSY = 3;
+
+    private void say(String s) { say(s, INFO); }
+
+    private void say(String s, int kind) {
         runOnUiThread(() -> {
             if (status == null) return;
             if (s == null || s.isEmpty()) { status.setVisibility(View.GONE); if (progress != null) progress.setVisibility(View.GONE); return; }
-            boolean busy = s.startsWith("جاري");
-            boolean err = s.contains("تعذّر") || s.contains("غلط") || s.contains("اكتب") || s.contains("لازم") || s.contains("رفض") || s.contains("الحد") || s.contains("إلغاء") || s.contains("غير");
             status.setText(s);
             status.setVisibility(View.VISIBLE);
-            status.setTextColor(err ? Ui.DANGER : (busy ? Ui.TEXT : Ui.PRIMARY_DARK));
-            status.setBackground(Ui.rounded(err ? android.graphics.Color.rgb(250, 235, 233) : (busy ? android.graphics.Color.rgb(238, 242, 240) : Ui.SOFT), 14, this));
-            if (progress != null) progress.setVisibility(busy ? View.VISIBLE : View.GONE);
+            status.setTextColor(kind == ERR ? Ui.DANGER : (kind == OK ? Ui.PRIMARY_DARK : Ui.TEXT));
+            status.setBackground(Ui.rounded(kind == ERR ? android.graphics.Color.rgb(250, 235, 233) : (kind == OK ? Ui.SOFT : android.graphics.Color.rgb(238, 242, 240)), 14, this));
+            if (progress != null) progress.setVisibility(kind == BUSY ? View.VISIBLE : View.GONE);
         });
     }
 
     private void googleSignIn() {
         final String wc = FirebaseBoot.webClientId(this);
-        if (wc.isEmpty()) { say("دخول Google غير جاهز بعد بهالنسخة."); return; }
-        say("جاري فتح حسابات Google...");
+        if (wc.isEmpty()) { say("دخول Google غير جاهز بعد بهالنسخة.", ERR); return; }
+        say("جاري فتح حسابات Google...", BUSY);
         try {
             GetGoogleIdOption opt = new GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false).setServerClientId(wc).build();
             GetCredentialRequest req = new GetCredentialRequest.Builder().addCredentialOption(opt).build();
@@ -295,66 +320,66 @@ public class AuthActivity extends Activity {
                             GoogleIdTokenCredential gc = GoogleIdTokenCredential.createFrom(((CustomCredential) r.getCredential()).getData());
                             AuthCredential ac = GoogleAuthProvider.getCredential(gc.getIdToken(), null);
                             FirebaseAuth.getInstance().signInWithCredential(ac).addOnCompleteListener(t -> {
-                                if (t.isSuccessful()) afterSignIn(false); else say("تعذّر الدخول بـGoogle.");
+                                if (t.isSuccessful()) afterSignIn(false); else say("تعذّر الدخول بـGoogle.", ERR);
                             });
-                        } else say("نوع الحساب غير مدعوم.");
-                    } catch (Throwable e) { say("تعذّر الدخول بـGoogle."); }
+                        } else say("نوع الحساب غير مدعوم.", ERR);
+                    } catch (Throwable e) { say("تعذّر الدخول بـGoogle.", ERR); }
                 }
-                @Override public void onError(GetCredentialException e) { say("تم إلغاء الدخول أو تعذّر الوصول لحسابات Google."); }
+                @Override public void onError(GetCredentialException e) { say("تم إلغاء الدخول أو تعذّر الوصول لحسابات Google.", ERR); }
             });
-        } catch (Throwable e) { say("تعذّر فتح Google. تأكد من خدمات Google بالجوال."); }
+        } catch (Throwable e) { say("تعذّر فتح Google. تأكد من خدمات Google بالجوال.", ERR); }
     }
 
     private boolean fieldsOk() {
         String e = email.getText().toString().trim(), p = pass.getText().toString();
-        if (!e.contains("@") || p.length() < 6) { say("اكتب إيميل صحيح وكلمة سر 6 أحرف على الأقل."); return false; }
+        if (!e.contains("@") || p.length() < 6) { say("اكتب إيميل صحيح وكلمة سر 6 أحرف على الأقل.", ERR); return false; }
         return true;
     }
 
     private void emailSignIn() {
         if (!fieldsOk()) return;
-        say("جاري الدخول...");
+        say("جاري الدخول...", BUSY);
         FirebaseAuth.getInstance().signInWithEmailAndPassword(email.getText().toString().trim(), pass.getText().toString())
-                .addOnCompleteListener(t -> { if (t.isSuccessful()) afterSignIn(false); else say("الإيميل أو كلمة السر غلط."); });
+                .addOnCompleteListener(t -> { if (t.isSuccessful()) afterSignIn(false); else say("الإيميل أو كلمة السر غلط.", ERR); });
     }
 
     private void emailSignUp() {
         if (!fieldsOk()) return;
-        say("جاري إنشاء الحساب...");
+        say("جاري إنشاء الحساب...", BUSY);
         FirebaseAuth.getInstance().createUserWithEmailAndPassword(email.getText().toString().trim(), pass.getText().toString())
                 .addOnCompleteListener(t -> {
-                    if (!t.isSuccessful()) { say("تعذّر إنشاء الحساب. ممكن الإيميل مستخدم أو كلمة السر ضعيفة."); return; }
+                    if (!t.isSuccessful()) { say("تعذّر إنشاء الحساب. ممكن الإيميل مستخدم أو كلمة السر ضعيفة.", ERR); return; }
                     FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
                     if (u != null) u.sendEmailVerification();
-                    say("بعتنا رابط تفعيل لإيميلك. افتحه وبعدين اضغط «فعّلت الإيميل، تابع».");
+                    say("بعتنا رابط تفعيل لإيميلك. افتحه وبعدين اضغط «فعّلت الإيميل، تابع».", OK);
                     runOnUiThread(() -> verifyBtn.setVisibility(View.VISIBLE));
                 });
     }
 
     private void resetPassword() {
         String e = email.getText().toString().trim();
-        if (!e.contains("@")) { say("اكتب إيميلك أولاً."); return; }
-        FirebaseAuth.getInstance().sendPasswordResetEmail(e).addOnCompleteListener(t -> say("إذا الإيميل مسجّل بنبعتلك رابط تغيير كلمة السر."));
+        if (!e.contains("@")) { say("اكتب إيميلك أولاً.", ERR); return; }
+        FirebaseAuth.getInstance().sendPasswordResetEmail(e).addOnCompleteListener(t -> say("إذا الإيميل مسجّل بنبعتلك رابط تغيير كلمة السر.", OK));
     }
 
     /** reload=true re-reads the user (after the email link was opened). Then bind (or recover) on the server with a fresh ID token. */
     private void afterSignIn(boolean reload) {
         final FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
-        if (u == null) { say("سجّل دخول أولاً."); return; }
-        say("جاري التحقق...");
+        if (u == null) { say("سجّل دخول أولاً.", ERR); return; }
+        say("جاري التحقق...", BUSY);
         u.reload().addOnCompleteListener(rt -> {
             FirebaseUser u2 = FirebaseAuth.getInstance().getCurrentUser();
-            if (u2 == null) { say("سجّل دخول أولاً."); return; }
+            if (u2 == null) { say("سجّل دخول أولاً.", ERR); return; }
             boolean pw = false;
             for (com.google.firebase.auth.UserInfo ui : u2.getProviderData()) if ("password".equals(ui.getProviderId())) pw = true;
             if (pw && !u2.isEmailVerified()) {
                 u2.sendEmailVerification();
-                say("لازم تفعّل إيميلك أولاً. بعتنالك رابط جديد.");
+                say("لازم تفعّل إيميلك أولاً. بعتنالك رابط جديد.", ERR);
                 runOnUiThread(() -> { if (verifyBtn != null) verifyBtn.setVisibility(View.VISIBLE); });
                 return;
             }
             u2.getIdToken(true).addOnCompleteListener(tt -> {
-                if (!tt.isSuccessful() || tt.getResult() == null || tt.getResult().getToken() == null) { say("تعذّر الحصول على إذن الدخول."); return; }
+                if (!tt.isSuccessful() || tt.getResult() == null || tt.getResult().getToken() == null) { say("تعذّر الحصول على إذن الدخول.", ERR); return; }
                 final String tok = tt.getResult().getToken();
                 new Thread(() -> {
                     try {
@@ -362,11 +387,11 @@ public class AuthActivity extends Activity {
                         if (r.code == 200 || r.code == 204) {
                             getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("acct_bound", true).apply();
                             runOnUiThread(() -> { setResult(RESULT_OK); finish(); });
-                        } else if (r.code == 409) say("وصلت الحد الأقصى من الأجهزة لهالحساب (5). افصل جهاز قبل ما تضيف هاد.");
-                        else if (r.code == 403) say("الإيميل لسا مو مفعّل.");
-                        else if (r.code == 401) say("رفض الخادم الدخول. تأكد من وقت الجوال وجرّب مرة ثانية.");
-                        else say("تعذّر الربط بالحساب (" + r.code + ").");
-                    } catch (Throwable e) { say("تعذّر الاتصال بالخادم."); }
+                        } else if (r.code == 409) say("وصلت الحد الأقصى من الأجهزة لهالحساب (5). افصل جهاز قبل ما تضيف هاد.", ERR);
+                        else if (r.code == 403) say("الإيميل لسا مو مفعّل.", ERR);
+                        else if (r.code == 401) say("رفض الخادم الدخول. تأكد من وقت الجوال وجرّب مرة ثانية.", ERR);
+                        else say("تعذّر الربط بالحساب (" + r.code + ").", ERR);
+                    } catch (Throwable e) { say("تعذّر الاتصال بالخادم.", ERR); }
                 }, "acct-bind").start();
             });
         });
