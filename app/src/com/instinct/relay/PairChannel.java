@@ -40,10 +40,6 @@ final class PairChannel {
         return out;
     }
 
-    /**
-     * Commands a linked browser may send over the "relay" section. Whitelist only: anything not listed is dropped.
-     * Calls and SMS are never accepted from browser frames; they would need a fresh on-phone confirmation, which does not exist yet.
-     */
 
     static boolean allowed(Context c, String deviceId, String section) {
         Set<String> s = sp(c).getStringSet("sec_" + deviceId, null);
@@ -51,7 +47,6 @@ final class PairChannel {
     }
 
     /** Returns the plaintext, or null when the frame must be dropped (never throws on bad input). */
-    static byte[] open(Context c, String deviceId, String section, String frameB64u) { return open(c, deviceId, section, "s2p", frameB64u); }
 
     static synchronized byte[] open(Context c, String deviceId, String section, String dir, String frameB64u) {
         try {
@@ -76,7 +71,6 @@ final class PairChannel {
     }
 
     /** Encrypts a phone-to-site frame body with the next outgoing counter. Returns null if the section is off. */
-    static String seal(Context c, String deviceId, String section, byte[] plaintext) { return seal(c, deviceId, section, "p2s", plaintext); }
 
     static synchronized String seal(Context c, String deviceId, String section, String dir, byte[] plaintext) {
         try {
