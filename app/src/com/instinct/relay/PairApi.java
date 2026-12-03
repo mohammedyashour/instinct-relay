@@ -93,6 +93,14 @@ final class PairApi {
     }
 
     // ---- per-phone mailbox (contract M2) ----
+    /** Signed headers for a body-less request (used by the WebSocket upgrade): {x-phone-pub, x-ts, x-sig}. */
+    static String[] signedHeaders(String method, String path) throws Exception {
+        String ts = String.valueOf(System.currentTimeMillis());
+        String msg = method + "\n" + host() + "\n" + path + "\n" + ts + "\n" + PairCrypto.b64u(PairCrypto.sha256(new byte[0]));
+        return new String[]{PairCrypto.b64u(PairCrypto.phonePub()), ts, PairCrypto.sign(msg)};
+    }
+    static String wsUrl() { return ORIGIN.replaceFirst("^https", "wss") + "/relay/phone"; }
+
     static Result boxCmd(long after, int wait) throws Exception { return call("GET", "/box/me/cmd?after=" + after + "&wait=" + wait, null, true); }
     static Result boxAck(long upto) throws Exception { return call("POST", "/box/me/ack", new JSONObject().put("upto", upto).toString(), true); }
     static Result boxReply(String frame) throws Exception { return call("POST", "/box/me/reply", new JSONObject().put("frame", frame).toString(), true); }

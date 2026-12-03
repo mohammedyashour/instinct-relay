@@ -250,6 +250,7 @@ public class PollService extends Service {
 
     @Override public void onDestroy() {
         running = false;
+        PhoneSocket.stop();
         if (worker != null) { worker.removeCallbacks(pollLoop); worker.removeCallbacks(tickLoop); }
         if (thread != null) thread.quitSafely();
         try { if (ringtone != null) ringtone.stop(); } catch (Exception ignored) {}
@@ -267,7 +268,8 @@ public class PollService extends Service {
         PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "instinct:poll");
         wl.acquire(20000L);
         if (Account.isPublic()) { // linked public build: per-phone mailbox instead of the shared Drive file
-            try { Mailbox.pollOnce(this, 0); } finally { try { wl.release(); } catch (Throwable ignored) {} }
+            PhoneSocket.start(this);
+            try { synchronized (Mailbox.class) { Mailbox.pollOnce(this, 0); } } finally { try { wl.release(); } catch (Throwable ignored) {} }
             return;
         }
         try {
