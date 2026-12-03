@@ -19,7 +19,7 @@ final class PairApi {
      * The one pairing server this build trusts. Empty = linking is switched off and unreachable.
      * Set to the deployed Worker origin ("https://host", no trailing slash) only after QA passes and the server is deployed.
      */
-    static final String ORIGIN = "";
+    static final String ORIGIN = "https://instinct-pairing.mashour-relay.workers.dev";
 
     static boolean enabled() { return ORIGIN.startsWith("https://"); }
 
