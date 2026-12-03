@@ -75,7 +75,7 @@ public class StepsActivity extends android.app.Activity {
         c.addView(cap);
         long m = StepTracker.meters(steps);
         String dist = m >= 1000 ? String.format(java.util.Locale.ENGLISH, "%.2f كم", m / 1000.0) : m + " متر";
-        TextView stats = Ui.title(this, dist + "  ·  " + StepTracker.kcal(steps) + " سعرة", 17, Ui.TEXT);
+        TextView stats = Ui.title(this, dist + "  ·  " + StepTracker.kcal(this, steps) + " سعرة", 17, Ui.TEXT);
         stats.setGravity(Gravity.CENTER);
         c.addView(stats);
         body.addView(c);
@@ -88,7 +88,7 @@ public class StepsActivity extends android.app.Activity {
                 org.json.JSONObject o = h.optJSONObject(i);
                 if (o == null) continue;
                 long s = o.optLong("s");
-                TextView row = Ui.label(this, o.optString("d") + "   —   " + s + " خطوة · " + StepTracker.meters(s) + " متر · " + StepTracker.kcal(s) + " سعرة");
+                TextView row = Ui.label(this, o.optString("d") + "   —   " + s + " خطوة · " + StepTracker.meters(s) + " متر · " + StepTracker.kcal(this, s) + " سعرة");
                 hc.addView(row);
             }
             body.addView(hc);

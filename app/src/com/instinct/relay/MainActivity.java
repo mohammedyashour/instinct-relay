@@ -41,11 +41,35 @@ public class MainActivity extends Activity {
     private final String[] navNames = {"home", "chat", "mem", "habits", "rem", "settings"};
     private final int[] navIcons = {R.drawable.ic_nav_home, R.drawable.ic_nav_chat, R.drawable.ic_nav_memory,
             R.drawable.ic_nav_habits, R.drawable.ic_nav_reminders, R.drawable.ic_nav_settings};
-    private final String[] tabLabels = {"الرئيسية", "المحادثة", "الذاكرة", "العادات", "التذكيرات", "الإعدادات"};
+    private final String[] tabLabels = {"الرئيسية", "المحادثة", "حسابي", "العادات", "التذكيرات", "الإعدادات"};
+
+    // App sections the user can enable or hide (settings > الأقسام). The tab bar and the home dashboard follow these flags.
+    private static final String[][] APP_SECTIONS = {
+        {"chat", "المحادثة", "رسائلك مع إنستينكت"},
+        {"health", "الصحة", "خطوات وسعرات وأكل"},
+        {"habits", "العادات", "سلسلة التزامك اليومي"},
+        {"rem", "التذكيرات", "تنبيهات بتنفذ على جوالك"},
+        {"me", "حسابي", "بياناتك وذاكرتك وخصوصيتك"},
+        {"ai", "نظام الذكاء", "فينكس والموديلات والأوفلاين"},
+        {"sync", "المزامنة", "لقطة الذاكرة من إنستينكت"}};
+
+    private boolean secOn(String id) { return getSharedPreferences("settings", MODE_PRIVATE).getBoolean("sec_" + id, true); }
+    private void openSection(String id) { show("me".equals(id) ? "mem" : id); }
+    private int secIcon(String id) {
+        int r = getResources().getIdentifier("ic_sec_" + id, "drawable", getPackageName());
+        return r != 0 ? r : R.drawable.ic_star;
+    }
+    private boolean pageAllowed(String name) {
+        if ("home".equals(name) || "settings".equals(name) || "log".equals(name)) return true;
+        if (!"chat".equals(name) && !"mem".equals(name) && !"habits".equals(name) && !"rem".equals(name)
+                && !"health".equals(name) && !"ai".equals(name) && !"sync".equals(name)) return true;
+        return secOn("mem".equals(name) ? "me" : name);
+    }
     private String screen = "home";
     private Runnable screenRefresh;
     private TextView stService, stContact, stCmd, toggleBtn;
     private TextView stepsSummary;
+    private TextView profileSummary;
     private EditText input;
     private String memoryFilter = "";
     private final Handler h = new Handler();
@@ -100,6 +124,7 @@ public class MainActivity extends Activity {
     }
 
     private void show(String name) {
+        if (!pageAllowed(name)) name = "home";
         screen = name;
         content.removeAllViews();
         renderNavigation(name);
@@ -120,6 +145,9 @@ public class MainActivity extends Activity {
             else if ("habits".equals(name)) buildHabits();
             else if ("rem".equals(name)) buildRem();
             else if ("log".equals(name)) buildLog();
+            else if ("health".equals(name)) buildHealth();
+            else if ("ai".equals(name)) buildAi();
+            else if ("sync".equals(name)) buildSync();
             else buildSettings();
             CrashLog.crumb(this, "built:" + name);
             if (screenRefresh != null) screenRefresh.run();
@@ -144,6 +172,8 @@ public class MainActivity extends Activity {
         for (int i = 0; i < navNames.length; i++) {
             final String destination = navNames[i];
             final boolean active = destination.equals(selected);
+            if (!"home".equals(destination) && !"settings".equals(destination)
+                    && !secOn("mem".equals(destination) ? "me" : destination)) continue;
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
@@ -596,15 +626,36 @@ public class MainActivity extends Activity {
         pc.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new android.content.Intent(MainActivity.this, PrayerActivity.class)); } });
         root.addView(pc, pcLp);
 
-        LinearLayout stc = Ui.card(this);
-        stc.addView(Ui.title(this, "الخطوات اليوم", 16, Ui.TEXT));
-        stepsSummary = Ui.label(this, "");
-        stc.addView(stepsSummary);
-        LinearLayout.LayoutParams stcLp = new LinearLayout.LayoutParams(-1, -2);
-        stcLp.bottomMargin = Ui.dp(this, 16);
-        stc.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new android.content.Intent(MainActivity.this, StepsActivity.class)); } });
-        root.addView(stc, stcLp);
-        updateStepsCard();
+        if (secOn("health")) {
+            LinearLayout stc = Ui.card(this);
+            stc.addView(Ui.title(this, "الخطوات اليوم", 16, Ui.TEXT));
+            stepsSummary = Ui.label(this, "");
+            stc.addView(stepsSummary);
+            LinearLayout.LayoutParams stcLp = new LinearLayout.LayoutParams(-1, -2);
+            stcLp.bottomMargin = Ui.dp(this, 16);
+            stc.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { openSection("health"); } });
+            root.addView(stc, stcLp);
+            updateStepsCard();
+        }
+
+        root.addView(Ui.sectionTitle(this, "الأقسام"));
+        LinearLayout dash = new LinearLayout(this);
+        dash.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout dashRow = null;
+        int dcnt = 0;
+        for (final String[] sec : APP_SECTIONS) {
+            if (!secOn(sec[0])) continue;
+            if (dcnt % 2 == 0) { dashRow = new LinearLayout(this); dashRow.setOrientation(LinearLayout.HORIZONTAL); dashRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); dash.addView(dashRow); }
+            LinearLayout dtile = Ui.actionTile(this, secIcon(sec[0]), sec[1], sec[2], Ui.PRIMARY, Ui.SOFT);
+            dtile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { openSection(sec[0]); } });
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (dcnt % 2 == 0) dlp.setMargins(Ui.dp(this, 6), 0, 0, Ui.dp(this, 10)); else dlp.setMargins(0, 0, Ui.dp(this, 6), Ui.dp(this, 10));
+            dashRow.addView(dtile, dlp);
+            dcnt++;
+        }
+        LinearLayout.LayoutParams dashLp = new LinearLayout.LayoutParams(-1, -2);
+        dashLp.bottomMargin = Ui.dp(this, 14);
+        root.addView(dash, dashLp);
 
         LinearLayout q = new LinearLayout(this);
         q.setOrientation(LinearLayout.VERTICAL);
@@ -1007,27 +1058,65 @@ public class MainActivity extends Activity {
             card.addView(clr);
         }
         box.addView(card);
+    }
+
+    // The pull-only encrypted sync with the Instinct snapshot, as its own card (used by the sync section).
+    private void fillSyncCard(final LinearLayout box) {
+        box.removeAllViews();
         final LinearLayout sc = Ui.card(this);
         sc.addView(Ui.title(this, "مزامنة الذاكرة مع إنستينكت", 17, Ui.PRIMARY_DARK));
         sc.addView(Ui.label(this, "سحب فقط وهي مطفية افتراضياً. لما تشغّلها، التطبيق بيحمّل ملف مشفّر (AES-256) من رابط Drive الخاص ويفكه على الجوال ويدمجه بذاكرة الجوال. ما بينرفع منك أي شي: لا ذاكرتك ولا ملفك الشخصي ولا محادثاتك ولا جهات اتصالك. اللي بيشوفه Google هو إنو الجوال حمّل الملف (العنوان وقت التحميل). ما بتشتغل بوضع الأوفلاين ولا بدون إنترنت. لما تطفيها بتنمسح العناصر المتزامنة من الجوال. المزامنة باتجاهين لسا مش جاهزة (بتنتظر سيرفر الربط)، فتعديلاتك هون ما بتروح لإنستينكت."));
         addOptions(sc, new String[]{"مطفية", "شغالة"}, Memory.syncEnabled(this) ? 1 : 0, new OnPick() { @Override public void pick(int i) {
-            Memory.setSync(MainActivity.this, i == 1); fillLocalMemory(box); } });
+            Memory.setSync(MainActivity.this, i == 1); fillSyncCard(box); box.invalidate(); } });
         sc.addView(Ui.label(this, Memory.statusText(this)));
         if (Memory.syncEnabled(this)) {
             TextView now = Ui.button(this, "زامن هلا", true);
             now.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-                new Thread(new Runnable() { @Override public void run() { Memory.fetch(MainActivity.this); runOnUiThread(new Runnable() { @Override public void run() { fillLocalMemory(box); } }); } }).start(); } });
+                new Thread(new Runnable() { @Override public void run() { Memory.fetch(MainActivity.this); runOnUiThread(new Runnable() { @Override public void run() { fillSyncCard(box); } }); } }).start(); } });
             sc.addView(now);
         }
-        TextView prof = Ui.button(this, "ملفي الشخصي (الاسم والميلاد والدولة)", false);
-        prof.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, ProfileActivity.class)); } });
-        sc.addView(prof);
         box.addView(sc);
     }
 
+    // Profile section: personal data + the on-device memory, in one place (user's sections redesign).
     private void buildMem() {
+        final LinearLayout root = page("حسابي", "بياناتك وذاكرتك وخصوصيتك بمكان واحد", true);
+        root.addView(Ui.sectionTitle(this, "بياناتي الشخصية"));
+        LinearLayout pcard = Ui.card(this);
+        profileSummary = Ui.label(this, "");
+        pcard.addView(profileSummary);
+        final TextView pe = Ui.button(this, "", true);
+        pe.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, ProfileActivity.class)); } });
+        pcard.addView(pe);
+        root.addView(pcard);
+        root.addView(Ui.sectionTitle(this, "ذاكرة الجوال"));
+        final LinearLayout lmBox = new LinearLayout(this); lmBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(lmBox);
+        fillLocalMemory(lmBox);
+        screenRefresh = new Runnable() {
+            long sig = -2;
+            @Override public void run() {
+                String nm = "", bd = "", co = "";
+                try { String raw = Store.sp(MainActivity.this).getString("profile", ""); if (raw.length() > 0) { JSONObject o = new JSONObject(SecureStore.dec("profile", raw)); nm = o.optString("n"); bd = o.optString("b"); co = o.optString("c"); } } catch (Throwable ignored) {}
+                long sg = (nm + "|" + bd + "|" + co).hashCode();
+                if (sg == sig) return;
+                sig = sg;
+                boolean empty = nm.length() == 0 && bd.length() == 0 && co.length() == 0;
+                profileSummary.setText(empty ? "ما عبيت بياناتك بعد. بتنحفظ مشفرة على جوالك، وبتدخل بذاكرة الذكاء المحلي." : "الاسم: " + (nm.length() > 0 ? nm : "-") + "\nالميلاد: " + (bd.length() > 0 ? bd : "-") + "\nالدولة: " + (co.length() > 0 ? co : "-"));
+                pe.setText(empty ? "عبّي بياناتي" : "عدّل بياناتي");
+            }
+        };
+        screenRefresh.run();
+    }
+
+    // Sync section: the pull-only encrypted snapshot from Instinct, with its item list and search.
+    private void buildSync() {
         memoryFilter = "";
-        final LinearLayout root = page("الذاكرة", "شو بتذكر عنك. التعديل بيتم عن طريق واتساب", true);
+        final LinearLayout root = page("المزامنة", "لقطة مشفرة من إنستينكت، سحب فقط وما بينرفع شي", true);
+        final LinearLayout scBox = new LinearLayout(this); scBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(scBox);
+        fillSyncCard(scBox);
+        root.addView(Ui.sectionTitle(this, "عناصر اللقطة"));
         final EditText search = Ui.searchField(this, "ابحث في ذاكرتك...");
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, -2);
         searchLp.bottomMargin = Ui.dp(this, 14);
@@ -1109,6 +1198,106 @@ public class MainActivity extends Activity {
                 list.addView(p);
             }
         };
+        }
+
+    // Health section: steps + calories + food log, plus an optional weight for better calorie math.
+    private void buildHealth() {
+        final LinearLayout root = page("الصحة", "خطواتك وسعراتك وأكلك، كله على جوالك", true);
+        StepTracker.sample(this, true);
+
+        root.addView(Ui.sectionTitle(this, "الخطوات"));
+        if (!StepTracker.hasSensor(this)) {
+            LinearLayout c = Ui.card(this);
+            c.addView(Ui.title(this, "الجوال ما عنده حساس عدّ خطوات", 16, Ui.DANGER));
+            c.addView(Ui.label(this, "الميزة بتعتمد على حساس الحركة المدمج بالجهاز، وهذا الجهاز ما بيوفره."));
+            root.addView(c);
+        } else if (!StepTracker.permitted(this)) {
+            LinearLayout c = Ui.card(this);
+            c.addView(Ui.title(this, "بدنا إذن تتبع النشاط", 16, Ui.TEXT));
+            c.addView(Ui.label(this, "عد الخطوات بيحتاج إذن «النشاط البدني». كل العد بيصير على جوالك."));
+            TextView b = Ui.button(this, "افتح صفحة الإذن", true);
+            b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new android.content.Intent(MainActivity.this, StepsActivity.class)); } });
+            c.addView(b);
+            root.addView(c);
+        } else {
+            long steps = StepTracker.todaySteps(this);
+            LinearLayout c = Ui.card(this);
+            TextView big = Ui.title(this, String.valueOf(steps), 40, Ui.PRIMARY); big.setGravity(Gravity.CENTER); c.addView(big);
+            TextView cap = Ui.label(this, "خطوة اليوم"); cap.setGravity(Gravity.CENTER); c.addView(cap);
+            long m = StepTracker.meters(steps);
+            String dist = m >= 1000 ? String.format(Locale.ENGLISH, "%.2f كم", m / 1000.0) : m + " متر";
+            TextView stats = Ui.title(this, dist + "  ·  " + StepTracker.kcal(this, steps) + " سعرة حركة", 16, Ui.TEXT); stats.setGravity(Gravity.CENTER); c.addView(stats);
+            org.json.JSONArray hh = StepTracker.history(this);
+            for (int i = hh.length() - 1; i >= 0; i--) { org.json.JSONObject o = hh.optJSONObject(i); if (o == null) continue; long sv = o.optLong("s"); c.addView(Ui.label(this, o.optString("d") + "  —  " + sv + " خطوة · " + StepTracker.meters(sv) + " متر · " + StepTracker.kcal(this, sv) + " سعرة")); }
+            root.addView(c);
+        }
+
+        root.addView(Ui.sectionTitle(this, "الوزن (اختياري)"));
+        LinearLayout wc = Ui.card(this);
+        wc.addView(Ui.label(this, "بتحسّن حساب السعرات. بينحفظ على جوالك بس."));
+        final EditText w = new EditText(this); w.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL); w.setHint("مثال 85");
+        float cw = StepTracker.weight(this); if (cw > 0) w.setText(String.format(Locale.ENGLISH, "%.0f", cw));
+        wc.addView(w);
+        TextView ws = Ui.button(this, "احفظ الوزن", true);
+        ws.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            try { float kg = Float.parseFloat(w.getText().toString().trim()); if (kg > 20 && kg < 400) { StepTracker.setWeight(MainActivity.this, kg); Toast.makeText(MainActivity.this, "انحفظ", Toast.LENGTH_SHORT).show(); show("health"); } else Toast.makeText(MainActivity.this, "رقم غير منطقي", Toast.LENGTH_SHORT).show(); } catch (Throwable t) { Toast.makeText(MainActivity.this, "اكتب رقم", Toast.LENGTH_SHORT).show(); }
+        } });
+        wc.addView(ws);
+        root.addView(wc);
+
+        root.addView(Ui.sectionTitle(this, "الأكل"));
+        LinearLayout fc = Ui.card(this);
+        fc.addView(Ui.title(this, FoodLog.todayTotal(this) + " سعرة أكل اليوم", 17, Ui.PRIMARY_DARK));
+        org.json.JSONArray fi = FoodLog.todayItems(this);
+        for (int i = 0; i < fi.length(); i++) { final int idx = i; org.json.JSONObject o = fi.optJSONObject(i); if (o == null) continue;
+            LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView t = Ui.label(this, o.optString("t") + " — " + o.optInt("k") + " سعرة");
+            row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            row.addView(link("حذف", Ui.DANGER, new View.OnClickListener() { @Override public void onClick(View v) { FoodLog.delete(MainActivity.this, idx); show("health"); } }));
+            fc.addView(row);
+        }
+        TextView fa = Ui.button(this, "سجّل أكل", true);
+        fa.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            final EditText nm = new EditText(MainActivity.this); nm.setHint("شو أكلت؟"); nm.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            final EditText kc = new EditText(MainActivity.this); kc.setHint("السعرات (رقم)"); kc.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            LinearLayout bx = new LinearLayout(MainActivity.this); bx.setOrientation(LinearLayout.VERTICAL); bx.addView(nm); bx.addView(kc);
+            int pd = Ui.dp(MainActivity.this, 16); bx.setPadding(pd, 0, pd, 0);
+            new android.app.AlertDialog.Builder(MainActivity.this).setTitle("سجّل أكل").setView(bx)
+                .setPositiveButton("حفظ", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w2) {
+                    try { int k = Integer.parseInt(kc.getText().toString().trim()); String n = nm.getText().toString().trim(); if (n.length() > 0 && k > 0) { FoodLog.add(MainActivity.this, n, k); show("health"); } } catch (Throwable ignored) {}
+                } }).setNegativeButton("إلغاء", null).show();
+        } });
+        fc.addView(fa);
+        org.json.JSONArray fh = FoodLog.history(this);
+        if (fh.length() > 0) {
+            fc.addView(Ui.label(this, "آخر ٧ أيام:"));
+            for (int i = fh.length() - 1; i >= 0; i--) { org.json.JSONObject o = fh.optJSONObject(i); if (o == null) continue; fc.addView(Ui.label(this, o.optString("d") + "  —  " + o.optInt("k") + " سعرة")); }
+        }
+        TextView fnote = Ui.label(this, "الأكل بتسجله بإيدك بالسعرات، والمسافة وسعرات الحركة تقديرية.");
+        fnote.setTextSize(12); fnote.setTextColor(Ui.TEXT_DIM); fc.addView(fnote);
+        root.addView(fc);
+    }
+
+    // AI system section: everything about the assistant and the models in one hub.
+    private void buildAi() {
+        final LinearLayout root = page("نظام الذكاء", "فينكس والموديلات والأوفلاين بمكان واحد", true);
+        LinearLayout card = Ui.card(this);
+        card.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        card.addView(listRow(R.drawable.ic_s_phoenix, "#107056", "#E4F3EC", "نبض (المساعد الصوتي)", "المفتاح والصوت والإعدادات", true,
+            new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, PhoenixActivity.class)); } }, null));
+        listDivider(card);
+        card.addView(listRow(R.drawable.ic_s_offline, "#2F6BD7", "#E6EEFB", "الذكاء بدون إنترنت", "أونلاين أو أوفلاين وتنزيل الموديلات", true,
+            new View.OnClickListener() { @Override public void onClick(View v) { settingsSection = "offline"; show("settings"); } }, null));
+        listDivider(card);
+        card.addView(listRow(R.drawable.ic_s_voice, "#8A4FD0", "#F0E8FA", "الصوت والنطق", "اللغة والسرعة والأصوات المحلية", true,
+            new View.OnClickListener() { @Override public void onClick(View v) { settingsSection = "voice"; show("settings"); } }, null));
+        listDivider(card);
+        card.addView(listRow(R.drawable.ic_s_offline, "#1A8F4C", "#E3F4EA", "مكتبة الموديلات", "نزّل أو احذف موديل محلي", true,
+            new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, ModelsActivity.class)); } }, null));
+        listDivider(card);
+        card.addView(listRow(R.drawable.ic_nav_chat, "#0E8C8C", "#DEF3F3", "محادثة أوفلاين", "دردشة نصية بالموديل المحلي", true,
+            new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OfflineChatActivity.class)); } }, null));
+        root.addView(card);
     }
 
     // ---------------- Reminders ----------------
@@ -1708,6 +1897,18 @@ public class MainActivity extends Activity {
                 new OnPick() { @Override public void pick(int i) { s.edit().putLong("poll_ms", i == 0 ? 15000L : i == 1 ? 30000L : i == 2 ? 60000L : 120000L).apply(); } });
         conn.setTag("calls"); root.addView(conn);
 
+        LinearLayout secs = Ui.card(this);
+        secs.addView(Ui.title(this, "أقسام التطبيق", 17, Ui.PRIMARY_DARK));
+        secs.addView(Ui.label(this, "فعّل الأقسام اللي بتستعملها وطفي الباقي. القسم المطفي بينخبى من الرئيسية ومن الشريط السفلي."));
+        for (final String[] sec : APP_SECTIONS) {
+            secs.addView(Ui.label(this, sec[1] + " — " + sec[2]));
+            addOptions(secs, new String[]{"مطفي", "شغال"}, secOn(sec[0]) ? 1 : 0, new OnPick() { @Override public void pick(int i) {
+                getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("sec_" + sec[0], i == 1).apply();
+                renderNavigation(screen);
+            } });
+        }
+        secs.setTag("sections"); root.addView(secs);
+
         LinearLayout alarm = Ui.card(this);
         alarm.addView(Ui.title(this, "المنبه", 17, Ui.PRIMARY_DARK));
         alarm.addView(Ui.label(this, "مدة الرنين"));
@@ -1849,7 +2050,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.71");
+        ver.setText("الإصدار 2.72");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
@@ -1876,12 +2077,13 @@ public class MainActivity extends Activity {
         {"focus", "التركيز والعادات", "وقت الدوام وتذكير العادات", "تركيز دوام عادات تذكير", "#D4503E", "#FBE8E5"},
         {"screen", "وضع الشاشة", "فقاعة فنك فوق التطبيقات", "شاشة فقاعة فنك overlay", "#4E5BD6", "#E8EAFB"},
         {"privacy", "الخصوصية والنسخ الاحتياطي", "قفل التطبيق، نسخة مشفرة", "خصوصية قفل بصمة نسخة احتياطية تصدير استيراد", "#6A4B2F", "#F3EBE3"},
-        {"system", "النظام والحالة", "الحالة، البطارية، سجل الأخطاء، الإصدار", "نظام بطارية سجل أخطاء حالة إصدار", "#4A5A52", "#E9EEEB"}};
+        {"system", "النظام والحالة", "الحالة، البطارية، سجل الأخطاء، الإصدار", "نظام بطارية سجل أخطاء حالة إصدار", "#4A5A52", "#E9EEEB"},
+        {"sections", "الأقسام", "شغّل أو طفي أقسام التطبيق", "اقسام تفعيل تعطيل اخفاء تبويبات", "#5A6BD0", "#E9ECFB"}};
 
     private static final String[][] GROUPS = {
         {"المساعد والصوت", "phoenix", "offline", "voice"},
         {"الجوال والتنبيهات", "calls", "alarm", "prayer"},
-        {"الحياة اليومية", "focus", "screen"},
+        {"الحياة اليومية", "focus", "screen", "sections"},
         {"الأمان والنظام", "privacy", "system"}};
 
     private String sectionTitle(String key) {
@@ -2160,7 +2362,7 @@ public class MainActivity extends Activity {
         if (!StepTracker.hasSensor(this)) { stepsSummary.setText("الجوال ما عنده حساس عدّ خطوات"); return; }
         if (!StepTracker.permitted(this)) { stepsSummary.setText("اضغط هون واسمح بتتبع النشاط لبدء العد"); return; }
         long st = StepTracker.todaySteps(this);
-        stepsSummary.setText(st + " خطوة · " + StepTracker.meters(st) + " متر · " + StepTracker.kcal(st) + " سعرة");
+        stepsSummary.setText(st + " خطوة · " + StepTracker.meters(st) + " متر · " + StepTracker.kcal(this, st) + " سعرة");
     }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(refresher); }
     @Override protected void onStop() { super.onStop(); if (!authBusy) leftAt = System.currentTimeMillis(); }

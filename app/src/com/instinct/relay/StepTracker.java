@@ -75,5 +75,13 @@ public class StepTracker {
     static long todaySteps(Context c) { return day().equals(sp(c).getString("day", "")) ? sp(c).getLong("today", 0) : 0; }
     static long meters(long steps) { return Math.round(steps * 0.7); }
     static long kcal(long steps) { return Math.round(steps * 0.04); }
+
+    /** Optional weight (kg) for better calorie math: ~0.53 kcal per kg per walked km. Falls back to the fixed average. */
+    static void setWeight(Context c, float kg) { sp(c).edit().putFloat("weight_kg", kg).apply(); }
+    static float weight(Context c) { return sp(c).getFloat("weight_kg", 0f); }
+    static long kcal(Context c, long steps) {
+        float w = weight(c);
+        return w > 0 ? Math.round(steps * 0.7 / 1000.0 * 0.53 * w) : kcal(steps);
+    }
     static org.json.JSONArray history(Context c) { try { return new org.json.JSONArray(sp(c).getString("hist", "[]")); } catch (Throwable t) { return new org.json.JSONArray(); } }
 }
