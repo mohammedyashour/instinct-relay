@@ -592,6 +592,7 @@ public class MainActivity extends Activity {
         }
         LinearLayout.LayoutParams pcLp = new LinearLayout.LayoutParams(-1, -2);
         pcLp.bottomMargin = Ui.dp(this, 16);
+        pc.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new android.content.Intent(MainActivity.this, PrayerActivity.class)); } });
         root.addView(pc, pcLp);
 
         LinearLayout q = new LinearLayout(this);
@@ -1814,7 +1815,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.56");
+        ver.setText("الإصدار 2.57");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
