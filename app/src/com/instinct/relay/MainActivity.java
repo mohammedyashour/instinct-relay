@@ -955,7 +955,7 @@ public class MainActivity extends Activity {
         et.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); et.setGravity(Gravity.RIGHT | Gravity.TOP);
         new android.app.AlertDialog.Builder(this).setTitle(id == null ? "أضف للذاكرة" : "عدّل").setView(et)
             .setPositiveButton("حفظ", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
-                if (!LocalMemory.put(MainActivity.this, id, et.getText().toString())) Toast.makeText(MainActivity.this, "ما انحفظ (فاضي أو الذاكرة ممتلئة)", Toast.LENGTH_LONG).show();
+                if (!LocalMemory.put(MainActivity.this, id, et.getText().toString())) { String lf = LocalMemory.lastFail; Toast.makeText(MainActivity.this, lf.equals("empty") ? "ما انحفظ: النص فاضي" : lf.equals("full") ? "ما انحفظ: الذاكرة ممتلئة" : lf.equals("unreadable") ? "الذاكرة المشفّرة غير مقروءة هلأ، جرّب مرة تانية (ما انكتب فوقها شي)" : "ما انحفظ: تعذر التشفير على هالجهاز", Toast.LENGTH_LONG).show(); }
                 fillLocalMemory(box); } })
             .setNegativeButton("إلغاء", null).show();
     }
@@ -967,6 +967,13 @@ public class MainActivity extends Activity {
         card.addView(Ui.title(this, "ذاكرة الجوال (للذكاء)", 17, Ui.PRIMARY_DARK));
         card.addView(Ui.label(this, "اللي بتكتبه هون بيقراه الذكاء الأوفلاين بالمحادثة (آخر العناصر اللي بتساع بحوالي 400 حرف). فينكس/Nabd ما بيقراها لسا. مشفّرة على جوالك (مفتاح الجهاز)، ما بتنرفع لأي مكان، وبتنمسح إذا حذفت التطبيق. العناصر اللي إنت بتكتبها بتنكتب بإيدك بس، وإذا شغّلت المزامنة بتنضاف عناصر مسحوبة من إنستينكت."));
         java.util.ArrayList<LocalMemory.Item> items = LocalMemory.list(this);
+        if (LocalMemory.unreadable(this)) {
+            card.addView(Ui.label(this, "الذاكرة المشفّرة ما قدرت أفكها هلأ (مفتاح الجهاز). ما بنكتب فوقها شي. جرّب تفتح الصفحة مرة تانية، وإذا ضلت هيك بتقدر تصفّرها."));
+            TextView rs = Ui.button(this, "صفّر الذاكرة (بيمسح المشفّر اللي ما انفك)", false); rs.setTextColor(Ui.DANGER);
+            rs.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                new android.app.AlertDialog.Builder(MainActivity.this).setTitle("تصفير الذاكرة؟").setMessage("بينمسح المخزّن المشفّر اللي ما انفك وما في رجعة.").setPositiveButton("صفّر", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { LocalMemory.clear(MainActivity.this); fillLocalMemory(box); } }).setNegativeButton("إلغاء", null).show(); } });
+            card.addView(rs);
+        }
         for (final LocalMemory.Item it : items) {
             LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.VERTICAL); row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
             TextView t = new TextView(this); t.setText(it.text); t.setTextSize(15); t.setTextColor(Ui.TEXT); row.addView(t);
@@ -1831,7 +1838,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.66");
+        ver.setText("الإصدار 2.67");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);

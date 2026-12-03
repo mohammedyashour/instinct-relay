@@ -26,7 +26,7 @@ public class Memory {
     static boolean syncEnabled(Context c) { return Store.sp(c).getBoolean("mem_sync", false); }
     static void setSync(Context c, boolean on) {
         Store.sp(c).edit().putBoolean("mem_sync", on).apply();
-        if (!on) { Store.sp(c).edit().remove("mem").remove("mem_status").apply(); LocalMemory.dropSynced(c); }
+        if (!on) { Store.sp(c).edit().remove("mem").remove("mem_status").remove("sync_at").apply(); LocalMemory.dropSynced(c); }
     }
     static String statusText(Context c) {
         if (!syncEnabled(c)) return "المزامنة مطفية";
@@ -39,6 +39,9 @@ public class Memory {
             case "ok": return "آخر مزامنة ناجحة" + when + ": " + Store.sp(c).getInt("mem_count", 0) + " عنصر";
             case "offline": return "بانتظار الاتصال: الأوفلاين أو ما في إنترنت، ما في أي طلب انبعت";
             case "network": return "فشل الاتصال" + when;
+            case "empty": return "اللقطة فاضية فتجاهلتها (ما بنمسح شي)" + when;
+            case "stale": return "اللقطة أقدم من اللي انقبلت قبل، تجاهلتها" + when;
+            case "unreadable": return "الذاكرة المحلية غير مقروءة، ما انكتب فوقها شي" + when;
             case "decrypt": return "الملف ما انفك (مفتاح أو ملف غلط)" + when;
             default: return "فشلت المزامنة" + when;
         }
@@ -54,6 +57,7 @@ public class Memory {
      *  Does nothing unless the user turned sync on, and never in offline mode or without internet. Returns null on success or a short code (never any content). */
     static String fetch(Context c) {
         if (!syncEnabled(c)) return "off";
+        LocalMemory.purgeExpired(c);
         if (OfflineAi.offlineMode(c) || !OfflineVoice.online(c)) return done(c, "offline", 0);
         byte[] raw;
         try {
@@ -78,11 +82,16 @@ public class Memory {
         try {
             JSONObject snap = new JSONObject(pt);
             JSONArray items = snap.optJSONArray("items");
-            if (items == null) return done(c, "format", 0);
+            long at = snap.optLong("at"), exp = snap.optLong("exp");
+            if (items == null || exp <= 0 || at <= 0) return done(c, "format", 0); // no expiry or time: rejected, expiry is the privacy limit
+            if (items.length() == 0) return done(c, "empty", 0); // an empty list is never trusted (it would wipe everything); remove items with "del"
+            if (at < Store.sp(c).getLong("sync_at", 0)) return done(c, "stale", 0); // older than what was already accepted
+            if (LocalMemory.unreadable(c)) return done(c, "unreadable", 0);
             snap.put("fetched", System.currentTimeMillis());
             Store.sp(c).edit().putString("mem", SecureStore.enc("mem", snap.toString())).apply();
-            int k = LocalMemory.mergeRemote(c, items, snap.optLong("at"), snap.optLong("exp"));
-            if (k < 0) return done(c, "format", 0);
+            int k = LocalMemory.mergeRemote(c, items, at, exp);
+            if (k < 0) return done(c, LocalMemory.lastFail.equals("unreadable") ? "unreadable" : "format", 0);
+            Store.sp(c).edit().putLong("sync_at", at).apply();
             return done(c, "ok", k);
         } catch (Throwable e) { return done(c, "format", 0); }
     }

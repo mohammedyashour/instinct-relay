@@ -91,7 +91,7 @@ public class ProfileActivity extends Activity {
         boolean ok = LocalMemory.putPinned(this, "profile_name", n.length() > 0 ? "اسم المستخدم: " + n : "");
         ok &= LocalMemory.putPinned(this, "profile_birth", bs.length() > 0 ? "تاريخ ميلاد المستخدم: " + bs : "");
         ok &= LocalMemory.putPinned(this, "profile_country", c.length() > 0 ? "دولة المستخدم: " + c : "");
-        if (!ok) { Toast.makeText(this, "تعذر حفظ الذاكرة مشفّرة", Toast.LENGTH_LONG).show(); return; }
+        if (!ok) { Toast.makeText(this, LocalMemory.lastFail.equals("unreadable") ? "الذاكرة المشفّرة غير مقروءة هلأ، جرّب لاحقاً" : "تعذر حفظ الذاكرة مشفّرة", Toast.LENGTH_LONG).show(); return; }
         getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("profile_done", true).apply();
         Toast.makeText(this, "انحفظ على جوالك", Toast.LENGTH_SHORT).show();
         finish();

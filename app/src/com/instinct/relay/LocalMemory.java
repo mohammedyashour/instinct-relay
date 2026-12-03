@@ -15,6 +15,10 @@ public class LocalMemory {
     static final int MAX_ITEMS = 60, MAX_CHARS = 300, MAX_SYNC = 100;
     private static final String LBL = "local_mem", LBL_T = "local_mem_del";
 
+    /** Why the last write was refused: "empty", "full", "enc" (could not encrypt), "unreadable" (stored memory cannot be decrypted, so nothing is written over it). */
+    static volatile String lastFail = "";
+
+    /** The stored list, or null when a value exists but cannot be decrypted (then no writer may overwrite it). */
     private static ArrayList<Item> readAll(Context c) {
         ArrayList<Item> out = new ArrayList<Item>();
         String raw = Store.sp(c).getString("local_mem", "");
@@ -27,15 +31,18 @@ public class LocalMemory {
                 it.src = o.optString("src"); it.cat = o.optString("s"); it.ed = o.optBoolean("ed");
                 if (it.id.length() > 0 && it.text.length() > 0) out.add(it);
             }
-        } catch (Throwable bad) { // unreadable list: keep a copy so the next add cannot silently overwrite it
-            try { if (raw.length() > 0) Store.sp(c).edit().putString("local_mem_bak", raw).apply(); } catch (Throwable ignored) {}
+        } catch (Throwable bad) { // unreadable (e.g. the device key is gone): keep one copy and refuse to write over it
+            try { if (Store.sp(c).getString("local_mem_bak", "").length() == 0) Store.sp(c).edit().putString("local_mem_bak", raw).apply(); } catch (Throwable ignored) {}
+            return null;
         }
         return out;
     }
+    static boolean unreadable(Context c) { return readAll(c) == null; }
 
     /** Items to show and use. Synced items are hidden once the snapshot they came from has expired (they do not live on without a refresh). */
     static synchronized ArrayList<Item> list(Context c) {
         ArrayList<Item> all = readAll(c), out = new ArrayList<Item>();
+        if (all == null) return out;
         long exp = Store.sp(c).getLong("sync_exp", 0);
         boolean expired = exp > 0 && exp * 1000L < System.currentTimeMillis();
         for (Item it : all) { if ("sync".equals(it.src) && !it.ed && expired) continue; out.add(it); }
@@ -72,26 +79,30 @@ public class LocalMemory {
     /** Adds (id null) or edits an item. Returns false when empty, the list is full or the text could not be stored encrypted. */
     static synchronized boolean put(Context c, String id, String text) {
         text = text == null ? "" : text.trim();
-        if (text.length() == 0) return false;
+        if (text.length() == 0) { lastFail = "empty"; return false; }
         if (text.length() > MAX_CHARS) text = text.substring(0, MAX_CHARS);
         ArrayList<Item> l = readAll(c);
-        if (id != null) { for (Item it : l) if (it.id.equals(id)) { it.text = text; it.ts = System.currentTimeMillis(); if ("sync".equals(it.src)) it.ed = true; return save(c, l); } }
+        if (l == null) { lastFail = "unreadable"; return false; }
+        if (id != null) { for (Item it : l) if (it.id.equals(id)) { it.text = text; it.ts = System.currentTimeMillis(); if ("sync".equals(it.src)) it.ed = true; return saveOrFail(c, l); } }
         int own = 0; for (Item it : l) if (!"sync".equals(it.src) && !"profile".equals(it.src)) own++;
-        if (own >= MAX_ITEMS) return false;
+        if (own >= MAX_ITEMS) { lastFail = "full"; return false; }
         Item n = new Item(); n.id = "m" + System.currentTimeMillis() + "_" + (int) (Math.random() * 1000); n.text = text; n.ts = System.currentTimeMillis();
-        l.add(n); return save(c, l);
+        l.add(n); return saveOrFail(c, l);
     }
+    private static boolean saveOrFail(Context c, ArrayList<Item> l) { boolean ok = save(c, l); if (!ok) lastFail = "enc"; return ok; }
 
     /** Fixed-id pinned item (first-run profile). Empty text removes it. */
     static synchronized boolean putPinned(Context c, String id, String text) {
         ArrayList<Item> l = readAll(c);
+        if (l == null) { lastFail = "unreadable"; return false; }
         for (int i = 0; i < l.size(); i++) if (l.get(i).id.equals(id)) l.remove(i--);
         if (text != null && text.trim().length() > 0) { Item n = new Item(); n.id = id; n.text = text.trim(); n.src = "profile"; n.ts = System.currentTimeMillis(); l.add(n); }
-        return save(c, l);
+        return saveOrFail(c, l);
     }
 
     static synchronized void delete(Context c, String id) {
         ArrayList<Item> l = readAll(c);
+        if (l == null) { lastFail = "unreadable"; return; }
         for (int i = 0; i < l.size(); i++) if (l.get(i).id.equals(id)) {
             if ("sync".equals(l.get(i).src)) { HashMap<String, Long> t = tombs(c); t.put(id, System.currentTimeMillis()); saveTombs(c, t); } // so the next pull does not bring it back
             l.remove(i); break;
@@ -104,6 +115,7 @@ public class LocalMemory {
     /** Sync turned off: remove everything that came from Instinct (typed and profile items stay). */
     static synchronized void dropSynced(Context c) {
         ArrayList<Item> l = readAll(c);
+        if (l == null) { Store.sp(c).edit().remove("sync_exp").apply(); return; }
         for (int i = 0; i < l.size(); i++) if ("sync".equals(l.get(i).src)) l.remove(i--);
         save(c, l);
         Store.sp(c).edit().remove("local_mem_del").remove("sync_exp").apply();
@@ -118,6 +130,7 @@ public class LocalMemory {
     static synchronized int mergeRemote(Context c, JSONArray items, long atSec, long expSec) {
         try {
             ArrayList<Item> l = readAll(c);
+            if (l == null) { lastFail = "unreadable"; return -1; }
             HashMap<String, Long> tomb = tombs(c);
             HashSet<String> remoteIds = new HashSet<String>();
             for (int i = 0; items != null && i < items.length(); i++) {
@@ -125,7 +138,7 @@ public class LocalMemory {
                 String cat = o.optString("s"), t = o.optString("t").trim();
                 String rid = o.optString("id"); String id = "r:" + (rid.length() > 0 ? rid : sha12(cat + "|" + t));
                 long u = o.optLong("u") * 1000L;
-                if (o.optBoolean("del")) { for (int k = 0; k < l.size(); k++) if (l.get(k).id.equals(id)) l.remove(k--); remoteIds.add(id); continue; }
+                if (o.optBoolean("del")) { for (int k = 0; k < l.size(); k++) if (l.get(k).id.equals(id) && (!l.get(k).ed || u > l.get(k).ts)) l.remove(k--); remoteIds.add(id); continue; } // a delete does not beat a newer local edit
                 if (t.length() == 0) continue;
                 if (t.length() > MAX_CHARS) t = t.substring(0, MAX_CHARS);
                 remoteIds.add(id);
@@ -133,7 +146,10 @@ public class LocalMemory {
                 if (tt != null && (u == 0 || u <= tt)) continue;
                 if (tt != null) tomb.remove(id);
                 Item have = null; for (Item it : l) if (it.id.equals(id)) { have = it; break; }
-                if (have != null) { if (!have.text.equals(t) && u > have.ts) { have.text = t; have.ts = u; have.ed = false; } have.cat = cat; }
+                if (have != null) {
+                    // not edited here: Instinct's text always wins. Edited here: only an explicitly newer update wins.
+                    if (!have.text.equals(t) && (!have.ed || u > have.ts)) { have.text = t; have.ts = u > 0 ? u : atSec * 1000L; have.ed = false; }
+                    have.cat = cat; }
                 else { Item n = new Item(); n.id = id; n.text = t; n.src = "sync"; n.cat = cat; n.ts = u > 0 ? u : atSec * 1000L; l.add(n); }
             }
             for (int k = 0; k < l.size(); k++) { Item it = l.get(k); if ("sync".equals(it.src) && !it.ed && !remoteIds.contains(it.id)) l.remove(k--); }
@@ -147,6 +163,33 @@ public class LocalMemory {
             return n;
         } catch (Throwable e) { return -1; }
     }
+
+    /** Removes synced items whose snapshot has expired (list() only hides them). */
+    static synchronized void purgeExpired(Context c) {
+        long exp = Store.sp(c).getLong("sync_exp", 0);
+        if (exp <= 0 || exp * 1000L >= System.currentTimeMillis()) return;
+        ArrayList<Item> l = readAll(c); if (l == null) return;
+        boolean ch = false;
+        for (int i = 0; i < l.size(); i++) if ("sync".equals(l.get(i).src) && !l.get(i).ed) { l.remove(i--); ch = true; }
+        if (ch) save(c, l);
+        Store.sp(c).edit().remove("local_mem_del").remove("sync_exp").apply();
+    }
+
+    /** One pass at the first start of this version: re-saves older plain-text values encrypted (list, backup copy, snapshot) and sets a flag only if all succeeded. */
+    static synchronized void migrate(Context c) {
+        android.content.SharedPreferences sp = Store.sp(c);
+        if (sp.getBoolean("enc_migrated", false)) return;
+        try {
+            String raw = sp.getString("local_mem", "");
+            if (raw.length() > 0 && !SecureStore.isEnc(raw)) { ArrayList<Item> l = readAll(c); if (l == null || !save(c, l)) return; }
+            String bak = sp.getString("local_mem_bak", "");
+            if (bak.length() > 0 && !SecureStore.isEnc(bak)) sp.edit().putString("local_mem_bak", SecureStore.enc("local_mem", bak)).apply();
+            String mem = sp.getString("mem", "");
+            if (mem.length() > 0 && !SecureStore.isEnc(mem)) sp.edit().putString("mem", SecureStore.enc("mem", mem)).apply();
+            sp.edit().putBoolean("enc_migrated", true).apply();
+        } catch (Throwable ignored) { } // Keystore not usable: try again next start, nothing is claimed as encrypted
+    }
+    static boolean migrated(Context c) { return Store.sp(c).getBoolean("enc_migrated", false); }
 
     static boolean useInAi(Context c) { return Store.sp(c).getBoolean("local_mem_ai", true); }
 
