@@ -113,10 +113,10 @@ public class AccountActivity extends Activity {
             return new PairApi.Result(200, blob);
         }, r -> {
             refresh();
-            if (r.code == 200 && (isFinishing() || isDestroyed())) { toast("الربط تم بس الرمز ما انعرض لأنك طلعت من الشاشة. اضغط ربط مرة ثانية لرمز جديد"); return; }
+            if (r.code == 200 && (isFinishing() || isDestroyed())) { PollService.kick(getApplicationContext()); toast("الربط تم بس الرمز ما انعرض لأنك طلعت من الشاشة. اضغط ربط مرة ثانية لرمز جديد"); return; }
             if (r.code == 401) toast("رفض الخادم الطلب. تأكد أن وقت الهاتف مضبوط تلقائياً");
             else if (r.code == -2) toast("تعذّر حفظ المفتاح على الهاتف، تم إلغاء الربط");
-            else if (r.code == 200) showBlobOnce("instinct-assistant1:" + PairCrypto.b64u(r.json.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            else if (r.code == 200) { PollService.kick(AccountActivity.this); showBlobOnce("instinct-assistant1:" + PairCrypto.b64u(r.json.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))); }
             else if (r.code != 599) toast("تعذّر الربط (" + r.code + ")");
         });
     }

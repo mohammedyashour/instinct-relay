@@ -40,6 +40,17 @@ public class PollService extends Service {
     public static final String TOKEN = "YOUR_RELAY_TOKEN";
     public static volatile boolean running = false;
 
+    private static volatile PollService inst;
+    /** Right after linking (or any time cloud turns on): poll now and open the socket, no app restart needed. */
+    static void kick(Context c) {
+        try {
+            c.getSharedPreferences("settings", MODE_PRIVATE).edit().putLong("fast_until", System.currentTimeMillis() + 120000L).apply();
+            PollService p = inst;
+            if (p != null && p.worker != null) { p.worker.removeCallbacks(p.pollLoop); p.worker.post(p.pollLoop); }
+            else { Intent i = new Intent(c, PollService.class); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); }
+        } catch (Throwable ignored) {}
+    }
+
     private HandlerThread thread;
     private Handler worker;
     private Handler main;
@@ -207,6 +218,7 @@ public class PollService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        inst = this;
         if (!alarmActive) restoreAlarmVol(this); // a process killed during an alarm left the alarm volume raised
         main = new Handler(Looper.getMainLooper());
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
@@ -250,6 +262,7 @@ public class PollService extends Service {
 
     @Override public void onDestroy() {
         running = false;
+        if (inst == this) inst = null;
         PhoneSocket.stop();
         if (worker != null) { worker.removeCallbacks(pollLoop); worker.removeCallbacks(tickLoop); }
         if (thread != null) thread.quitSafely();
