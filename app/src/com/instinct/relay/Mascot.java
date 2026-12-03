@@ -12,6 +12,7 @@ import android.view.View;
 public class Mascot extends View {
     static final int HAPPY = 0, CHEER = 1, SAD = 2, SLEEPY = 3;
     private int mood = 0, level = 1;
+    private boolean hero = false;
     public Mascot(Context c) {
         super(c);
         setFocusable(true);
@@ -30,6 +31,8 @@ public class Mascot extends View {
     static final String[] LEVEL_NAMES = {"فنك صغير", "فنك بالكوفية", "فنك رياضي", "فنك بطل", "فنك الفارس", "أمير الصحرا"};
     static final String[] UNLOCK = {"البداية", "كوفية", "رباط راس أخضر", "ميدالية", "عباءة حمرا", "تاج ذهبي"};
 
+    void setHero(boolean h) { hero = h; invalidate(); }
+
     static int levelOf(int pts) { int l = 1; for (int i = 1; i < TH.length; i++) if (pts >= TH[i]) l = i + 1; return l; }
 
     private static Paint fill(int c) { Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); p.setColor(c); p.setStyle(Paint.Style.FILL); return p; }
@@ -40,10 +43,12 @@ public class Mascot extends View {
         float s = Math.min(getWidth(), getHeight()) / 200f;
         cv.translate((getWidth() - 200 * s) / 2f, 0);
         cv.scale(s, s);
-        draw(cv, mood, level);
+        draw(cv, mood, level, hero);
     }
 
-    static void draw(Canvas cv, int mood, int level) {
+    static void draw(Canvas cv, int mood, int level) { draw(cv, mood, level, false); }
+
+    static void draw(Canvas cv, int mood, int level, boolean hero) {
         final int OR = Color.rgb(232, 140, 60), DK = Color.rgb(196, 100, 34), CR = Color.rgb(253, 235, 208), PK = Color.rgb(240, 170, 160), EY = Color.rgb(40, 30, 30);
         final int GOLD = Color.rgb(240, 190, 40);
         // cape (behind)
@@ -56,6 +61,24 @@ public class Mascot extends View {
         cv.drawOval(new RectF(80, 128, 120, 186), fill(CR));
         cv.drawOval(new RectF(70, 180, 96, 196), fill(DK));
         cv.drawOval(new RectF(104, 180, 130, 196), fill(DK));
+        // hero look (home screen): teal hoodie + a thumbs-up arm, like the design mascot
+        if (hero) {
+            final int HOOD = Color.rgb(14, 94, 78), HOOD_D = Color.rgb(9, 66, 55);
+            cv.save();
+            cv.rotate(-38, 66, 132);
+            cv.drawRoundRect(new RectF(44, 120, 84, 140), 9, 9, fill(HOOD));
+            cv.drawCircle(46, 130, 10, fill(OR));
+            cv.drawRoundRect(new RectF(40, 112, 52, 126), 5, 5, fill(OR)); // thumb
+            cv.restore();
+            Paint spark = line(Color.rgb(255, 240, 200), 3f);
+            cv.drawLine(24, 100, 16, 92, spark);
+            cv.drawLine(34, 92, 30, 82, spark);
+            cv.drawRoundRect(new RectF(60, 118, 140, 156), 16, 16, fill(HOOD));
+            cv.drawOval(new RectF(72, 108, 128, 132), fill(HOOD_D));
+            cv.drawLine(90, 134, 87, 150, line(Color.WHITE, 3f));
+            cv.drawLine(110, 134, 113, 150, line(Color.WHITE, 3f));
+            cv.drawRoundRect(new RectF(84, 158, 116, 176), 8, 8, fill(HOOD_D));
+        }
         // ears
         cv.drawPath(poly(48, 74, 58, 6, 96, 52), fill(OR));
         cv.drawPath(poly(152, 74, 142, 6, 104, 52), fill(OR));

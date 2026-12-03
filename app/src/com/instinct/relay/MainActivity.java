@@ -68,6 +68,26 @@ public class MainActivity extends Activity {
     private String screen = "home";
     private Runnable screenRefresh;
     private TextView stService, stContact, stCmd, toggleBtn;
+    private TextView prayerCd;
+    private long prayerNextAt = -1;
+    private String prayerDayStamp = "";
+    private final Runnable prayerTick = new Runnable() {
+        @Override public void run() {
+            if (prayerCd == null || !"home".equals(screen)) return;
+            if (prayerNextAt <= 0) { // after Isha: keep a slow tick so the card re-renders at midnight
+                if (!prayerDayStamp.equals(new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH).format(new java.util.Date()))) { show("home"); return; }
+                h.postDelayed(this, 30000);
+                return;
+            }
+            long rem = prayerNextAt - System.currentTimeMillis();
+            if (rem <= 0) { show("home"); return; }
+            long sec = rem / 1000;
+            prayerCd.setText("المتبقي من الأذان:  " + (sec >= 3600
+                ? String.format(java.util.Locale.ENGLISH, "%02d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60)
+                : String.format(java.util.Locale.ENGLISH, "%02d:%02d", sec / 60, sec % 60)));
+            h.postDelayed(this, 1000);
+        }
+    };
     private TextView stepsSummary;
     private TextView profileSummary;
     private EditText input;
@@ -395,11 +415,14 @@ public class MainActivity extends Activity {
         LinearLayout copy = new LinearLayout(this);
         copy.setOrientation(LinearLayout.VERTICAL);
         TextView eyebrow = new TextView(this);
-        eyebrow.setText("مساعدك الشخصي");
-        eyebrow.setTextSize(12);
-        eyebrow.setTextColor(Color.rgb(195, 229, 211));
+        eyebrow.setText("✦  مساعدك الشخصي");
+        eyebrow.setTextSize(11);
+        eyebrow.setTextColor(Color.rgb(157, 205, 169));
         eyebrow.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        copy.addView(eyebrow);
+        eyebrow.setBackground(Ui.rounded(Color.rgb(9, 60, 48), 14, this));
+        eyebrow.setPadding(Ui.dp(this, 10), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5));
+        LinearLayout.LayoutParams eb = new LinearLayout.LayoutParams(-2, -2);
+        copy.addView(eyebrow, eb);
         TextView heading = Ui.title(this, "كل يومك\nبمكان واحد", 20, Color.WHITE);
         heading.setGravity(Gravity.RIGHT);
         heading.setLineSpacing(Ui.dp(this, 1), 1f);
@@ -417,15 +440,19 @@ public class MainActivity extends Activity {
         copy.addView(detail, dp);
         TextView link = new TextView(this);
         link.setText("تابع تقدّمك  ←");
-        link.setTextSize(11);
+        link.setTextSize(12);
         link.setTextColor(Color.WHITE);
         link.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        link.setPadding(0, Ui.dp(this, 8), 0, 0);
-        copy.addView(link);
+        link.setBackground(Ui.rounded(Color.rgb(43, 160, 116), 18, this));
+        link.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
+        LinearLayout.LayoutParams cta = new LinearLayout.LayoutParams(-2, -2);
+        cta.topMargin = Ui.dp(this, 10);
+        copy.addView(link, cta);
         hero.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
         Mascot fox = new Mascot(this);
         fox.set(mood, level);
-        LinearLayout.LayoutParams foxLp = new LinearLayout.LayoutParams(Ui.dp(this, 92), Ui.dp(this, 108));
+        fox.setHero(true);
+        LinearLayout.LayoutParams foxLp = new LinearLayout.LayoutParams(Ui.dp(this, 106), Ui.dp(this, 124));
         foxLp.setMargins(Ui.dp(this, 8), 0, 0, 0);
         hero.addView(fox, foxLp);
         hero.setClickable(true);
@@ -491,69 +518,90 @@ public class MainActivity extends Activity {
         return c;
     }
 
-    // two equal status cards: Instinct connection and the floating bubble
+    // two equal status cards per the design: the family list (placeholder until the feature is defined) and the Instinct connection
     private void statusRow(LinearLayout root) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        row.setGravity(Gravity.TOP);
+
+        // family list: not built yet, shown as a visible "قريباً" placeholder per the approved plan
+        LinearLayout fam = miniCard();
+        fam.setMinimumHeight(Ui.dp(this, 118));
+        LinearLayout fh = new LinearLayout(this);
+        fh.setOrientation(LinearLayout.HORIZONTAL);
+        fh.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        fh.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout ft = new LinearLayout(this);
+        ft.setOrientation(LinearLayout.VERTICAL);
+        ft.setGravity(Gravity.RIGHT);
+        ft.addView(Ui.title(this, "القائمة العائلية", 14, Ui.TEXT));
+        TextView fsub = new TextView(this);
+        fsub.setText("مراقبة");
+        fsub.setTextSize(11);
+        fsub.setTextColor(Ui.TEXT_DIM);
+        fsub.setGravity(Gravity.RIGHT);
+        fsub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        ft.addView(fsub);
+        fh.addView(ft, new LinearLayout.LayoutParams(0, -2, 1f));
+        FrameLayout fsh = new FrameLayout(this);
+        fsh.setBackground(Ui.rounded(Ui.SOFT, 18, this));
+        fsh.addView(Ui.iconView(this, R.drawable.ic_s_privacy, Ui.PRIMARY, 19),
+                new FrameLayout.LayoutParams(Ui.dp(this, 19), Ui.dp(this, 19), Gravity.CENTER));
+        fh.addView(fsh, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38)));
+        fam.addView(fh);
+        TextView soon = Ui.badge(this, "قريباً", Ui.TEXT_DIM, Color.rgb(241, 243, 241));
+        soon.setTextSize(11);
+        LinearLayout.LayoutParams soonLp = new LinearLayout.LayoutParams(-2, -2);
+        soonLp.topMargin = Ui.dp(this, 8);
+        fam.addView(soon, soonLp);
+        TextView open = Ui.button(this, "عرض القائمة  ←", true);
+        open.setMinHeight(Ui.dp(this, 40)); open.setMinimumHeight(Ui.dp(this, 40));
+        open.setTextSize(12);
+        LinearLayout.LayoutParams openLp = new LinearLayout.LayoutParams(-1, -2);
+        openLp.topMargin = Ui.dp(this, 8);
+        fam.addView(open, openLp);
+        open.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            android.widget.Toast.makeText(MainActivity.this, "قريباً: القائمة العائلية لسا تحت التطوير", android.widget.Toast.LENGTH_SHORT).show();
+        } });
+
+        // connection card (live data, refreshed by refreshHome)
         LinearLayout st = miniCard();
-        st.setMinimumHeight(Ui.dp(this, 112));
+        st.setMinimumHeight(Ui.dp(this, 118));
+        LinearLayout ch = new LinearLayout(this);
+        ch.setOrientation(LinearLayout.HORIZONTAL);
+        ch.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        ch.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout ct = new LinearLayout(this);
+        ct.setOrientation(LinearLayout.VERTICAL);
+        ct.setGravity(Gravity.RIGHT);
+        ct.addView(Ui.title(this, "اتصال إنستينكت", 14, Ui.TEXT));
         stService = Ui.badge(this, "", Ui.PRIMARY_DARK, Ui.SOFT);
         stService.setTextSize(11);
-        LinearLayout h1 = new LinearLayout(this);
-        h1.setOrientation(LinearLayout.VERTICAL);
-        h1.setGravity(Gravity.RIGHT);
-        TextView t1 = Ui.title(this, "اتصال إنستينكت", 14, Ui.TEXT);
-        h1.addView(t1);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
-        bl.topMargin = Ui.dp(this, 8);
-        h1.addView(stService, bl);
-        st.addView(h1);
+        bl.topMargin = Ui.dp(this, 4);
+        ct.addView(stService, bl);
+        ch.addView(ct, new LinearLayout.LayoutParams(0, -2, 1f));
+        FrameLayout csh = new FrameLayout(this);
+        csh.setBackground(Ui.rounded(Color.rgb(231, 238, 255), 18, this));
+        csh.addView(Ui.iconView(this, R.drawable.ic_s_phoenix, Color.rgb(47, 107, 215), 19),
+                new FrameLayout.LayoutParams(Ui.dp(this, 19), Ui.dp(this, 19), Gravity.CENTER));
+        ch.addView(csh, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38)));
+        st.addView(ch);
         stContact = Ui.value(this, "");
-        stContact.setTextSize(13);
+        stContact.setTextSize(12.5f);
         stContact.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 2));
         stCmd = Ui.label(this, "");
         stCmd.setTextSize(11);
-        stCmd.setPadding(0, 0, 0, 0);
         st.addView(stContact);
         st.addView(stCmd);
 
-        LinearLayout bc = miniCard();
-        bc.setMinimumHeight(Ui.dp(this, 112));
-        boolean on = screenModeOn();
-        LinearLayout h2 = new LinearLayout(this);
-        h2.setOrientation(LinearLayout.VERTICAL);
-        h2.setGravity(Gravity.RIGHT);
-        h2.addView(Ui.title(this, "الفقاعة العائمة", 14, Ui.TEXT));
-        LinearLayout.LayoutParams bl2 = new LinearLayout.LayoutParams(-2, -2);
-        bl2.topMargin = Ui.dp(this, 8);
-        h2.addView(Ui.badge(this, on ? "مفعّلة" : "متوقفة", on ? Ui.PRIMARY_DARK : Ui.TEXT_DIM, on ? Ui.SOFT : Color.rgb(241, 243, 241)), bl2);
-        bc.addView(h2);
-        TextView desc = Ui.label(this, "فنك معك بكل تطبيق");
-        desc.setTextSize(11);
-        desc.setPadding(0, Ui.dp(this, 10), 0, 0);
-        bc.addView(desc);
-        if (!on) {
-            TextView b = Ui.button(this, "تفعيل الفقاعة", true);
-            b.setMinHeight(Ui.dp(this, 44)); b.setMinimumHeight(Ui.dp(this, 44));
-            b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { enableScreenMode(); } });
-            bc.addView(b);
-        } else {
-            TextView open = Ui.button(this, "اسأل فنك الآن", true);
-            open.setMinHeight(Ui.dp(this, 44)); open.setMinimumHeight(Ui.dp(this, 44));
-            open.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, AskActivity.class)); } });
-            bc.addView(open);
-            TextView off = Ui.button(this, "إيقاف", false);
-            off.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { disableScreenMode(); } });
-            bc.addView(off);
-        }
         LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, -2, 1f);
         a.setMargins(Ui.dp(this, 6), 0, 0, 0);
-        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, -1, 1f);
+        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, -2, 1f);
         b2.setMargins(0, 0, Ui.dp(this, 6), 0);
-        row.setGravity(Gravity.TOP);
-        row.addView(st, a);
-        row.addView(bc, b2);
+        row.addView(fam, a);
+        row.addView(st, b2);
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
         rowParams.bottomMargin = Ui.dp(this, 12);
         root.addView(row, rowParams);
@@ -586,6 +634,31 @@ public class MainActivity extends Activity {
     private void buildHome() {
         LinearLayout root = page("أهلاً فيك", "مساحة واحدة ليومك واتصالك مع فنك", true);
         compactHomeHeader(root);
+        { // header row per the design: brand on the left, a notifications bell on the right (opens the command log until the notifications screen lands)
+            View brandV = root.getChildAt(0);
+            root.removeViewAt(0);
+            if (brandV instanceof TextView) ((TextView) brandV).setText("●  INSTINCT  /  RELAY");
+            LinearLayout hdr = new LinearLayout(this);
+            hdr.setOrientation(LinearLayout.HORIZONTAL);
+            hdr.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            hdr.setGravity(Gravity.CENTER_VERTICAL);
+            hdr.addView(brandV, new LinearLayout.LayoutParams(0, -2, 1f));
+            FrameLayout bell = new FrameLayout(this);
+            bell.setBackground(Ui.rounded(Color.WHITE, 20, this));
+            bell.addView(Ui.iconView(this, R.drawable.ic_nav_reminders, Ui.TEXT_DIM, 18),
+                    new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.CENTER));
+            View dot = new View(this);
+            dot.setBackground(Ui.rounded(Ui.DANGER, 4, this));
+            FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(Ui.dp(this, 7), Ui.dp(this, 7), Gravity.TOP | Gravity.RIGHT);
+            dotLp.setMargins(0, Ui.dp(this, 9), Ui.dp(this, 10), 0);
+            bell.addView(dot, dotLp);
+            bell.setContentDescription("الإشعارات وسجل الأوامر");
+            bell.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("log"); } });
+            hdr.addView(bell, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+            LinearLayout.LayoutParams hdrLp = new LinearLayout.LayoutParams(-1, -2);
+            hdrLp.bottomMargin = Ui.dp(this, 6);
+            root.addView(hdr, 0, hdrLp);
+        }
         LinearLayout hero = homeHeroCard();
         LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, -2);
         heroLp.bottomMargin = Ui.dp(this, 9);
@@ -601,55 +674,99 @@ public class MainActivity extends Activity {
         int next = -1;
         int[] idx = {0, 2, 3, 4, 5};
         for (int k = 0; k < 5; k++) if (Prayer.toMillis(day, t[idx[k]]) > now) { next = k; break; }
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        left.setGravity(Gravity.RIGHT);
-        TextView eyebrow = new TextView(this);
-        eyebrow.setText("مواقيت الصلاة  ·  " + Prayer.CITY_NAMES[city]);
-        eyebrow.setTextSize(12);
-        eyebrow.setTextColor(Color.rgb(203, 231, 215));
-        left.addView(eyebrow);
-        TextView nxName = Ui.title(this, next >= 0 ? Prayer.NAMES[idx[next]] : "اكتملت صلوات اليوم", 19, Color.WHITE);
-        nxName.setPadding(0, Ui.dp(this, 4), 0, 0);
-        left.addView(nxName);
-        top.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
-        if (next >= 0) {
-            TextView nxTime = Ui.title(this, Prayer.fmt(t[idx[next]]), 22, Color.WHITE);
-            nxTime.setTextDirection(View.TEXT_DIRECTION_LTR);
-            top.addView(nxTime);
-        }
-        pc.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 13));
-        pc.addView(top);
-        if (next >= 0) {
-            TextView lab = new TextView(this);
-            lab.setText("الصلاة القادمة");
-            lab.setTextSize(11);
-            lab.setTextColor(Color.rgb(170, 214, 191));
-            lab.setGravity(Gravity.RIGHT);
-            pc.addView(lab);
-        }
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
-        rowLp.topMargin = Ui.dp(this, 9);
-        for (int k = 0; k < 5; k++) {
+        pc.setOrientation(LinearLayout.HORIZONTAL);
+        pc.setGravity(Gravity.CENTER_VERTICAL);
+        {
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
-            col.setGravity(Gravity.CENTER);
-            col.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
-            col.setBackground(k == next ? Ui.rounded(0x4478C99C, 12, this) : null);
-            TextView n = new TextView(this); n.setText(Prayer.NAMES[idx[k]]); n.setTextSize(10); n.setTextColor(Color.rgb(200, 226, 211)); n.setGravity(Gravity.CENTER);
-            TextView v = new TextView(this); v.setText(Prayer.fmt(t[idx[k]])); v.setTextSize(12); v.setTextColor(Color.WHITE); v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); v.setGravity(Gravity.CENTER);
-            v.setTextDirection(View.TEXT_DIRECTION_LTR);
-            col.addView(n); col.addView(v);
-            row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView eyebrow = new TextView(this);
+            eyebrow.setText("مواقيت الصلاة  ·  " + Prayer.CITY_NAMES[city]);
+            eyebrow.setTextSize(12);
+            eyebrow.setTextColor(Color.rgb(203, 231, 215));
+            eyebrow.setGravity(Gravity.RIGHT);
+            col.addView(eyebrow);
+            LinearLayout nx = new LinearLayout(this);
+            nx.setOrientation(LinearLayout.HORIZONTAL);
+            nx.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            nx.setGravity(Gravity.BOTTOM);
+            LinearLayout.LayoutParams nxLp = new LinearLayout.LayoutParams(-1, -2);
+            nxLp.topMargin = Ui.dp(this, 6);
+            LinearLayout nameCol = new LinearLayout(this);
+            nameCol.setOrientation(LinearLayout.VERTICAL);
+            nameCol.setGravity(Gravity.RIGHT);
+            TextView nxName = Ui.title(this, next >= 0 ? Prayer.NAMES[idx[next]] : "اكتملت صلوات اليوم", 19, Color.WHITE);
+            nxName.setGravity(Gravity.RIGHT);
+            nameCol.addView(nxName);
+            TextView rem = new TextView(this);
+            rem.setText(next >= 0 ? "التوقيت المتبقي" : "ما في صلوات تبقت اليوم");
+            rem.setTextSize(10.5f);
+            rem.setTextColor(Color.rgb(170, 214, 191));
+            rem.setGravity(Gravity.RIGHT);
+            nameCol.addView(rem);
+            nx.addView(nameCol, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (next >= 0) {
+                TextView nxTime = Ui.title(this, Prayer.fmt(t[idx[next]]), 26, Color.WHITE);
+                nxTime.setTextDirection(View.TEXT_DIRECTION_LTR);
+                nx.addView(nxTime);
+            }
+            col.addView(nx, nxLp);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+            rowLp.topMargin = Ui.dp(this, 10);
+            for (int k = 0; k < 5; k++) {
+                LinearLayout cell = new LinearLayout(this);
+                cell.setOrientation(LinearLayout.VERTICAL);
+                cell.setGravity(Gravity.CENTER);
+                cell.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+                cell.setBackground(Ui.rounded(k == next ? Color.rgb(43, 160, 116) : 0x22FFFFFF, 12, this));
+                TextView n = new TextView(this); n.setText(Prayer.NAMES[idx[k]]); n.setTextSize(10); n.setTextColor(k == next ? Color.WHITE : Color.rgb(200, 226, 211)); n.setGravity(Gravity.CENTER);
+                TextView v = new TextView(this); v.setText(Prayer.fmt(t[idx[k]])); v.setTextSize(12); v.setTextColor(Color.WHITE); v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); v.setGravity(Gravity.CENTER);
+                v.setTextDirection(View.TEXT_DIRECTION_LTR);
+                cell.addView(n); cell.addView(v);
+                LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (k > 0) cellLp.setMargins(Ui.dp(this, 4), 0, 0, 0);
+                row.addView(cell, cellLp);
+            }
+            col.addView(row, rowLp);
+            LinearLayout foot = new LinearLayout(this);
+            foot.setOrientation(LinearLayout.HORIZONTAL);
+            foot.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            foot.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(-1, -2);
+            footLp.topMargin = Ui.dp(this, 10);
+            prayerCd = new TextView(this);
+            prayerCd.setTextSize(12);
+            prayerCd.setTextColor(Color.WHITE);
+            prayerCd.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            prayerCd.setGravity(Gravity.RIGHT);
+            foot.addView(prayerCd, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView dt = new TextView(this);
+            dt.setText(new java.text.SimpleDateFormat("EEEE، dd-MM-yyyy", new java.util.Locale("ar")).format(day.getTime()));
+            dt.setTextSize(11);
+            dt.setTextColor(Color.rgb(203, 231, 215));
+            foot.addView(dt);
+            col.addView(foot, footLp);
+            pc.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+            MosqueArt mosque = new MosqueArt(this);
+            LinearLayout.LayoutParams mq = new LinearLayout.LayoutParams(Ui.dp(this, 92), Ui.dp(this, 150));
+            mq.setMargins(Ui.dp(this, 10), 0, 0, 0);
+            pc.addView(mosque, mq);
+            pc.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 13));
+            if (next >= 0) {
+                prayerNextAt = Prayer.toMillis(day, t[idx[next]]);
+                prayerDayStamp = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH).format(day.getTime());
+                h.removeCallbacks(prayerTick);
+                h.postDelayed(prayerTick, 300);
+            } else {
+                prayerNextAt = -1;
+                prayerDayStamp = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH).format(day.getTime());
+                prayerCd.setText("مواقيت بكرة بتظهر بعد منتصف الليل");
+                h.removeCallbacks(prayerTick);
+                h.postDelayed(prayerTick, 30000);
+            }
         }
-        pc.addView(row, rowLp);
         {
             final double[] fts = t; final int fcity = city; final Calendar fday = day;
             final TextView extra = new TextView(this); extra.setTextSize(10.5f); extra.setTextColor(Color.rgb(203, 231, 215)); extra.setGravity(Gravity.RIGHT);
@@ -657,7 +774,7 @@ public class MainActivity extends Activity {
             double[] nt = Prayer.nightThirds(fts[4], fts[0]);
             final String base = "الشروق " + Prayer.fmt(fts[1]) + "  ·  الثلث الأخير ~" + Prayer.fmt(nt[0]) + "  ·  " + Prayer.METHOD_NAMES[Prayer.method(this)];
             extra.setText(base + "\nحساب على الجوال (تقريبي، قارن مع مسجدك)");
-            pc.addView(extra);
+            ((LinearLayout) pc.getChildAt(0)).addView(extra);
             final android.content.Context fctx = getApplicationContext();
             new Thread(new Runnable() { @Override public void run() {
                 try {
@@ -676,16 +793,31 @@ public class MainActivity extends Activity {
 
         if (secOn("health")) {
             LinearLayout stc = Ui.card(this);
-            stc.addView(Ui.title(this, "الخطوات اليوم", 16, Ui.TEXT));
+            LinearLayout stcTop = new LinearLayout(this);
+            stcTop.setOrientation(LinearLayout.HORIZONTAL);
+            stcTop.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            stcTop.setGravity(Gravity.CENTER_VERTICAL);
+            stcTop.addView(Ui.title(this, "الخطوات اليوم", 15, Ui.TEXT), new LinearLayout.LayoutParams(0, -2, 1f));
+            FrameLayout ok = new FrameLayout(this);
+            ok.setBackground(Ui.rounded(Ui.PRIMARY, 14, this));
+            ok.addView(Ui.iconView(this, R.drawable.ic_check, Color.WHITE, 14),
+                    new FrameLayout.LayoutParams(Ui.dp(this, 14), Ui.dp(this, 14), Gravity.CENTER));
+            stcTop.addView(ok, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
+            stc.addView(stcTop);
             stepsSummary = Ui.label(this, "");
             stepsSummary.setTextSize(13);
-            stepsSummary.setTextColor(Ui.TEXT_DIM);
+            stepsSummary.setTextColor(Ui.TEXT);
             stepsSummary.setPadding(0, Ui.dp(this, 5), 0, 0);
             stc.setBackground(Ui.rounded(Color.rgb(237, 245, 242), 22, this));
             stc.setElevation(Ui.dp(this, 1));
             stc.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 10));
             stc.setMinimumHeight(Ui.dp(this, 64));
             stc.addView(stepsSummary);
+            if (Build.VERSION.SDK_INT >= 29 && StepTracker.hasSensor(this) && !StepTracker.permitted(this)
+                    && !ss.getBoolean("steps_perm_asked", false)) { // he approved enabling the step counter: ask once, the card keeps a tap-to-allow hint if denied
+                ss.edit().putBoolean("steps_perm_asked", true).apply();
+                requestPermissions(new String[]{"android.permission.ACTIVITY_RECOGNITION"}, 9);
+            }
             LinearLayout.LayoutParams stcLp = new LinearLayout.LayoutParams(-1, -2);
             stcLp.bottomMargin = Ui.dp(this, 12);
             stc.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { openSection("health"); } });
@@ -696,13 +828,60 @@ public class MainActivity extends Activity {
         root.addView(homeSectionTitle("الأقسام"));
         LinearLayout dash = new LinearLayout(this);
         dash.setOrientation(LinearLayout.VERTICAL);
+        // fixed 2x3 grid per the approved design; التخزين ونظم الأذكار are "قريباً" placeholders until he defines them
+        final String[][] DASH = {
+            {"health", "الصحة", "معلومات ونصائح وأكثر", "sec_health", "go"},
+            {"chat", "المحادثة", "محادثتك مع المساعد", "sec_chat", "go"},
+            {"storage", "التخزين", "تنظيم ممتد على جوالك", "sec_sync", "soon"},
+            {"settings", "الإعدادات", "مهمة البرنامج", "nav_settings", "go"},
+            {"athkar", "نظم الأذكار", "أذكارك والوردات والأوقات", "s_prayer", "soon"},
+            {"me", "حسابي", "بياناتك وذاكرتك وخصوصيتك", "sec_me", "go"},
+        };
         LinearLayout dashRow = null;
         int dcnt = 0;
-        for (final String[] sec : APP_SECTIONS) {
-            if (!secOn(sec[0])) continue;
+        for (final String[] sec : DASH) {
+            if ("health".equals(sec[0]) && !secOn("health")) continue;
+            if ("me".equals(sec[0]) && !secOn("me")) continue;
             if (dcnt % 2 == 0) { dashRow = new LinearLayout(this); dashRow.setOrientation(LinearLayout.HORIZONTAL); dashRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); dash.addView(dashRow); }
-            LinearLayout dtile = Ui.actionTile(this, secIcon(sec[0]), sec[1], sec[2], Ui.PRIMARY, Ui.SOFT);
-            dtile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { openSection(sec[0]); } });
+            final boolean soon = "soon".equals(sec[4]);
+            int iconRes = getResources().getIdentifier("ic_" + sec[3], "drawable", getPackageName());
+            if (iconRes == 0) iconRes = R.drawable.ic_star;
+            LinearLayout dtile = Ui.card(this);
+            dtile.setOrientation(LinearLayout.VERTICAL);
+            dtile.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+            dtile.setMinimumHeight(Ui.dp(this, 104));
+            dtile.setGravity(Gravity.RIGHT);
+            LinearLayout dtop = new LinearLayout(this);
+            dtop.setOrientation(LinearLayout.HORIZONTAL);
+            dtop.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            dtop.setGravity(Gravity.CENTER_VERTICAL);
+            TextView dtitle = Ui.title(this, sec[1], 14.5f, Ui.TEXT);
+            dtitle.setGravity(Gravity.RIGHT);
+            dtop.addView(dtitle, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (soon) dtop.addView(Ui.badge(this, "قريباً", Ui.TEXT_DIM, Color.rgb(241, 243, 241)));
+            dtile.addView(dtop);
+            TextView dsub = new TextView(this);
+            dsub.setText(sec[2]); dsub.setTextSize(11); dsub.setTextColor(Ui.TEXT_DIM);
+            dsub.setGravity(Gravity.RIGHT); dsub.setLineSpacing(Ui.dp(this, 2), 1f);
+            LinearLayout.LayoutParams dsubLp = new LinearLayout.LayoutParams(-1, -2);
+            dsubLp.topMargin = Ui.dp(this, 3);
+            dtile.addView(dsub, dsubLp);
+            android.widget.ImageView dicon = Ui.iconView(this, iconRes, Ui.PRIMARY, 26);
+            LinearLayout.LayoutParams diconLp = new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28));
+            diconLp.gravity = Gravity.BOTTOM | Gravity.LEFT;
+            diconLp.topMargin = Ui.dp(this, 8);
+            dtile.addView(dicon, diconLp);
+            if (soon) dtile.setAlpha(0.8f);
+            dtile.setClickable(true);
+            dtile.setFocusable(true);
+            dtile.setForeground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.rgb(220, 240, 229)), null, null));
+            dtile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                if (soon) { android.widget.Toast.makeText(MainActivity.this, "قريباً: " + sec[1] + " لسا تحت التطوير", android.widget.Toast.LENGTH_SHORT).show(); return; }
+                if ("chat".equals(sec[0])) show("chat");
+                else if ("settings".equals(sec[0])) show("settings");
+                else if ("me".equals(sec[0])) show("mem");
+                else openSection(sec[0]);
+            } });
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(0, -2, 1f);
             if (dcnt % 2 == 0) dlp.setMargins(Ui.dp(this, 6), 0, 0, Ui.dp(this, 10)); else dlp.setMargins(0, 0, Ui.dp(this, 6), Ui.dp(this, 10));
             dashRow.addView(dtile, dlp);
@@ -728,14 +907,14 @@ public class MainActivity extends Activity {
         chatTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("chat"); } });
         LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -2, 1f); l1.setMargins(Ui.dp(this, 6), 0, 0, 0);
         LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, -2, 1f); l2.setMargins(0, 0, Ui.dp(this, 6), 0);
-        actions.addView(tile, l1); actions.addView(stopTile, l2);
+        actions.addView(tile, l1); actions.addView(tile2, l2);
         q.addView(actions);
         LinearLayout more = new LinearLayout(this);
         more.setOrientation(LinearLayout.HORIZONTAL);
         more.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout.LayoutParams m1 = new LinearLayout.LayoutParams(0, -2, 1f); m1.setMargins(Ui.dp(this, 6), Ui.dp(this, 12), 0, 0);
         LinearLayout.LayoutParams m2 = new LinearLayout.LayoutParams(0, -2, 1f); m2.setMargins(0, Ui.dp(this, 12), Ui.dp(this, 6), 0);
-        more.addView(tile2, m1); more.addView(chatTile, m2);
+        more.addView(stopTile, m1); more.addView(chatTile, m2);
         q.addView(more);
         LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-1, -2);
         qlp.bottomMargin = Ui.dp(this, 10);
@@ -2176,6 +2355,16 @@ public class MainActivity extends Activity {
             acctTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, AccountActivity.class)); } });
             root.addView(acctTile, linkLp);
         }
+        { // floating bubble controls moved here from the home status row (home now follows his design)
+            boolean bubOn = screenModeOn();
+            LinearLayout bubTile = Ui.actionTile(this, R.drawable.ic_s_screen, "الفقاعة العائمة",
+                    bubOn ? "مفعّلة: فنك معك بكل تطبيق — اضغط للإيقاف" : "متوقفة: فعّلها ليصير فنك معك بكل تطبيق", Ui.PRIMARY, Ui.SOFT);
+            bubTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                if (screenModeOn()) disableScreenMode(); else enableScreenMode();
+                show("settings");
+            } });
+            root.addView(bubTile, linkLp);
+        }
         final java.util.ArrayList<View[]> groups = new java.util.ArrayList<View[]>();
         for (String[] g : GROUPS) {
             TextView gt = Ui.title(this, g[0], 13, Ui.PRIMARY);
@@ -2410,6 +2599,7 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         if (code == 21 && wizIndex >= 0) { wizIndex++; wizNext(); }
+        else if (code == 9) { StepTracker.sample(this, true); updateStepsCard(); }
     }
 
     @Override protected void onResume() {
@@ -2426,6 +2616,7 @@ public class MainActivity extends Activity {
         if (CrashLog.unseen(this)) { CrashLog.seen(this); showCrashLog(); }
         StepTracker.sample(this, false);
         h.postDelayed(new Runnable() { @Override public void run() { updateStepsCard(); } }, 400);
+        if ("home".equals(screen) && prayerCd != null) { h.removeCallbacks(prayerTick); h.postDelayed(prayerTick, 300); }
     }
 
     private void updateStepsCard() {
@@ -2435,7 +2626,7 @@ public class MainActivity extends Activity {
         long st = StepTracker.todaySteps(this);
         stepsSummary.setText(st + " خطوة · " + StepTracker.meters(st) + " متر · " + StepTracker.kcal(this, st) + " سعرة");
     }
-    @Override protected void onPause() { super.onPause(); h.removeCallbacks(refresher); }
+    @Override protected void onPause() { super.onPause(); h.removeCallbacks(refresher); h.removeCallbacks(prayerTick); }
     @Override protected void onStop() { super.onStop(); if (!authBusy) leftAt = System.currentTimeMillis(); }
     @Override protected void onStart() {
         super.onStart();
