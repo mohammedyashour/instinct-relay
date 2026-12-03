@@ -194,14 +194,14 @@ public class OfflineChatActivity extends Activity {
         decoding = true;
         try {
             if (!OfflineAi.asrReady(this)) { toastUi("نزّل نموذج فهم الكلام أول (إعدادات الذكاء الأوفلاين)"); return; }
-            toastUi("عم أحوّل الصوت لنص على الجوال... ممكن ياخد وقت");
+            runOnUiThread(new Runnable() { @Override public void run() { input.setHint("عم أحوّل الصوت لنص على الجوال... ممكن ياخد وقت"); } });
             float[] pcm = AudioFile.decode16k(this, u);
             if (pcm == null || pcm.length < 1600) { toastUi("ما لقيت صوت بالملف"); return; }
             StringBuilder sb = new StringBuilder(); int piece = 16000 * 20;
             int total = (pcm.length + piece - 1) / piece, done = 0;
             for (int off = 0; off < pcm.length; off += piece) {
                 if (isFinishing()) return;
-                toastUi("تحويل الصوت: " + (++done) + " من " + total);
+                final String prog = "عم أحوّل الصوت: " + (++done) + " من " + total + "..."; runOnUiThread(new Runnable() { @Override public void run() { input.setHint(prog); } });
                 float[] part = java.util.Arrays.copyOfRange(pcm, off, Math.min(pcm.length, off + piece));
                 String t = OfflineAi.transcribe(this, part);
                 if (t.length() > 0) { if (sb.length() > 0) sb.append(' '); sb.append(t); }
@@ -215,7 +215,7 @@ public class OfflineChatActivity extends Activity {
                 input.setHint("مرفق صوتي: \u2068" + nm + "\u2069 - اكتب سؤالك (الدقة باللهجة غير مضمونة)");
                 android.widget.Toast.makeText(OfflineChatActivity.this, (longClip ? "قرأت أول " + AudioFile.MAX_SECONDS + " ثانية بس. " : "") + (cut ? "النص طويل، الموديل بيقرأ أول " + ATTACH_CHARS + " حرف. " : "") + "تم التحويل", android.widget.Toast.LENGTH_LONG).show(); } });
         } catch (Throwable t) { android.util.Log.w("relay", "audio attach failed: " + t); toastUi("تعذر تحويل الصوت. جرّب ملف أقصر أو صيغة ثانية."); }
-        finally { decoding = false; }
+        finally { decoding = false; runOnUiThread(new Runnable() { @Override public void run() { if (attachText == null) input.setHint("اكتب رسالتك..."); } }); }
     }
 
     private void toastUi(final String m) { runOnUiThread(new Runnable() { @Override public void run() { android.widget.Toast.makeText(OfflineChatActivity.this, m, android.widget.Toast.LENGTH_LONG).show(); } }); }
