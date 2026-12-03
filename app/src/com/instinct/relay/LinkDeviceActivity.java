@@ -225,6 +225,12 @@ public class LinkDeviceActivity extends Activity {
             if (r.code == 401) { list.addView(Ui.label(this, CLOCK_MSG)); return; }
             if (r.code != 200 || r.json == null) { list.addView(Ui.label(this, "تعذّر تحميل الأجهزة")); addLocalOnly(); return; }
             JSONArray a = r.json.optJSONArray("devices");
+            // a browser this phone still holds a key for, but the server no longer lists: it was cancelled or signed out on the site
+            java.util.Set<String> onServer = new java.util.HashSet<>();
+            if (a != null) for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null) onServer.add(o.optString("id")); }
+            int cancelled = 0;
+            for (String lid : PairChannel.localIds(this)) if (!onServer.contains(lid)) { PairCrypto.dropDataKey(this, lid); PairChannel.forget(this, lid); cancelled++; }
+            if (cancelled > 0) toast(cancelled == 1 ? "تم إلغاء ربط متصفح، أُزيل من الهاتف" : "تم إلغاء ربط " + cancelled + " متصفحات، أُزيلت من الهاتف");
             if (a == null || a.length() == 0) { list.addView(Ui.label(this, "لا توجد أجهزة مرتبطة")); return; }
             for (int i = 0; i < a.length(); i++) list.addView(deviceRow(a.optJSONObject(i)));
         });

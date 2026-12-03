@@ -2088,6 +2088,14 @@ public class MainActivity extends Activity {
         bk.addView(im);
         bk.setTag("privacy"); root.addView(bk);
 
+        LinearLayout lnk = Ui.card(this);
+        lnk.addView(Ui.title(this, "ربط المتصفح", 17, Ui.PRIMARY_DARK));
+        lnk.addView(Ui.label(this, "تسجيل دخول بمسح رمز QR، بدون كلمة سر ولا روابط. بتوافق انت على كل ربط من الهاتف، وبتقدر تفصل أي متصفح بأي وقت."));
+        TextView lnkBtn = Ui.button(this, "ربط المتصفح", true);
+        lnkBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, LinkDeviceActivity.class)); } });
+        lnk.addView(lnkBtn);
+        lnk.setTag("privacy"); root.addView(lnk);
+
         LinearLayout hc = Ui.card(this);
         hc.addView(Ui.title(this, "العادات: التذكير المسائي", 17, Ui.PRIMARY_DARK));
         hc.addView(Ui.label(this, "إشعار لطيف الساعة 9 بالليل إذا في عادات ناقصة، وملخص الأسبوع يوم الجمعة"));
@@ -2106,7 +2114,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.82");
+        ver.setText("الإصدار 2.83");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
