@@ -43,42 +43,130 @@ public class AccountActivity extends Activity {
         sv.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int p = Ui.dp(this, 16);
-        root.setPadding(p, p * 2, p, p);
+        int p = Ui.dp(this, 18);
+        root.setPadding(p, Ui.dp(this, 20), p, p);
         sv.addView(root);
         setContentView(sv);
-        root.addView(Ui.title(this, "تسجيل الدخول والربط", 22, Ui.TEXT));
-        root.addView(Ui.label(this, "سجّل دخولك بحساب Google أو بالبريد وكلمة السر، واربط جوالك بمساعدك Instinct. الأوامر والردود بتنتقل مشفّرة، والخادم ما بيشوف محتواها."));
-        status = Ui.label(this, "");
-        root.addView(status);
+
+        // brand, same as the v2.91 home header
+        TextView brand = new TextView(this);
+        brand.setText("●  INSTINCT  /  RELAY");
+        brand.setTextSize(9);
+        brand.setLetterSpacing(0.08f);
+        brand.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        brand.setTextColor(Ui.PRIMARY);
+        LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(-1, -2);
+        brandLp.bottomMargin = Ui.dp(this, 10);
+        root.addView(brand, brandLp);
+
+        // hero card: title, explanation and live link status, with Fanak
+        LinearLayout hero = Ui.heroCard(this);
+        hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        hero.setPadding(Ui.dp(this, 15), Ui.dp(this, 13), Ui.dp(this, 15), Ui.dp(this, 13));
+        LinearLayout copy = new LinearLayout(this);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        TextView heading = Ui.title(this, "تسجيل الدخول\nوالربط", 20, Color.WHITE);
+        heading.setGravity(android.view.Gravity.RIGHT);
+        heading.setLineSpacing(Ui.dp(this, 1), 1f);
+        copy.addView(heading);
+        TextView detail = new TextView(this);
+        detail.setText("سجّل دخولك بحساب Google أو بالبريد وكلمة السر، واربط جوالك بمساعدك Instinct. الأوامر والردود بتنتقل مشفّرة، والخادم ما بيشوف محتواها.");
+        detail.setGravity(android.view.Gravity.RIGHT);
+        detail.setTextSize(11);
+        detail.setTextColor(Color.rgb(220, 239, 228));
+        detail.setLineSpacing(Ui.dp(this, 3), 1f);
+        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, -2);
+        dp.topMargin = Ui.dp(this, 5);
+        copy.addView(detail, dp);
+        status = new TextView(this);
+        status.setTextSize(11);
+        status.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        status.setTextColor(Color.rgb(157, 205, 169));
+        status.setBackground(Ui.rounded(Color.rgb(9, 60, 48), 14, this));
+        status.setPadding(Ui.dp(this, 10), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5));
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(-2, -2);
+        stLp.topMargin = Ui.dp(this, 8);
+        copy.addView(status, stLp);
+        hero.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
+        Mascot fox = new Mascot(this);
+        fox.set(0, 1);
+        fox.setHero(true);
+        LinearLayout.LayoutParams foxLp = new LinearLayout.LayoutParams(Ui.dp(this, 82), Ui.dp(this, 98));
+        foxLp.setMargins(Ui.dp(this, 8), 0, 0, 0);
+        hero.addView(fox, foxLp);
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, -2);
+        heroLp.bottomMargin = Ui.dp(this, 14);
+        root.addView(hero, heroLp);
+
         if (!PairApi.enabled() || Account.baked()) {
             status.setText(Account.baked() ? "هاي النسخة الخاصة، مربوطة بطريقتها القديمة." : "الربط غير مفعّل.");
             return;
         }
+
+        // card 1: linking
+        root.addView(sectionTitle("الربط"));
+        LinearLayout linkCard = Ui.card(this);
+        linkCard.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         TextView link = Ui.button(this, "ربط الحساب / إصدار رمز جديد", true);
+        link.setMinHeight(Ui.dp(this, 48)); link.setMinimumHeight(Ui.dp(this, 48));
         link.setOnClickListener(v -> askLock("link"));
-        root.addView(link);
+        linkCard.addView(link);
         TextView dc = Ui.button(this, "تأكد إن الأوامر بتوصل والتطبيق مسكّر", false);
+        dc.setMinHeight(Ui.dp(this, 46)); dc.setMinimumHeight(Ui.dp(this, 46));
+        LinearLayout.LayoutParams dcLp = new LinearLayout.LayoutParams(-1, -2);
+        dcLp.topMargin = Ui.dp(this, 8);
+        linkCard.addView(dc, dcLp);
         dc.setOnClickListener(v -> startActivity(new Intent(this, DeliveryCheckActivity.class)));
-        root.addView(dc);
+        root.addView(linkCard);
+
+        // card 2: account
+        root.addView(sectionTitle("الحساب"));
+        LinearLayout acctCard = Ui.card(this);
+        acctCard.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         TextView rec = Ui.button(this, "استرجاع حسابي على هالجوال", false);
+        rec.setMinHeight(Ui.dp(this, 46)); rec.setMinimumHeight(Ui.dp(this, 46));
         rec.setOnClickListener(v -> startActivityForResult(new Intent(this, AuthActivity.class).putExtra("mode", "recover"), REQ_RECOVER));
-        root.addView(rec);
+        acctCard.addView(rec);
         TextView so = Ui.button(this, "تسجيل الخروج من الحساب", false);
+        so.setMinHeight(Ui.dp(this, 46)); so.setMinimumHeight(Ui.dp(this, 46));
+        LinearLayout.LayoutParams soLp = new LinearLayout.LayoutParams(-1, -2);
+        soLp.topMargin = Ui.dp(this, 8);
+        acctCard.addView(so, soLp);
         so.setOnClickListener(v -> { try { if (FirebaseBoot.init(this)) com.google.firebase.auth.FirebaseAuth.getInstance().signOut(); } catch (Throwable ignored) { } toast("تم تسجيل الخروج. ربط المساعد بيضل شغال"); });
-        root.addView(so);
+        root.addView(acctCard);
+
+        // card 3: danger zone
+        TextView dz = sectionTitle("منطقة الخطر");
+        dz.setTextColor(Ui.DANGER);
+        root.addView(dz);
+        LinearLayout dangerCard = Ui.card(this);
+        dangerCard.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         TextView unlink = Ui.button(this, "فصل المساعد", false);
+        unlink.setMinHeight(Ui.dp(this, 46)); unlink.setMinimumHeight(Ui.dp(this, 46));
+        unlink.setTextColor(Ui.DANGER);
         unlink.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("فصل المساعد؟ بيتوقف عن إرسال الأوامر فوراً.")
                 .setPositiveButton("فصل", (d, w) -> {
                     Mailbox.forgetLocal(this); // local first
                     bg(PairApi::revokeAssistantToken, r -> { toast(r.code < 300 ? "تم الفصل" : "فُصل على الهاتف، والخادم لم يؤكد"); refresh(); });
                 }).setNegativeButton("إلغاء", null).show());
-        root.addView(unlink);
+        dangerCard.addView(unlink);
         TextView del = Ui.button(this, "حذف كل بياناتي من الخادم", false);
+        del.setMinHeight(Ui.dp(this, 46)); del.setMinimumHeight(Ui.dp(this, 46));
+        del.setTextColor(Ui.DANGER);
+        LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(-1, -2);
+        delLp.topMargin = Ui.dp(this, 8);
+        dangerCard.addView(del, delLp);
         del.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("بيتم حذف كل شي عالخادم: الأجهزة المرتبطة، الأوامر، الردود والذاكرة. ما في رجعة.")
                 .setPositiveButton("حذف", (d, w) -> askLock("delete")).setNegativeButton("إلغاء", null).show());
-        root.addView(del);
-        refresh();
+        root.addView(dangerCard);
+                refresh();
+    }
+
+    private TextView sectionTitle(String t) {
+        TextView v = Ui.title(this, t, 13, Ui.PRIMARY);
+        v.setPadding(Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 8));
+        return v;
     }
 
     @Override protected void onResume() { super.onResume(); if (status != null) refresh(); }
