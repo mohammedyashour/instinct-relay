@@ -39,12 +39,13 @@ final class ModelDl {
     }
     /** Feeds the whole file into md (one pass) and returns the hex of a copy, so md can keep going if more bytes follow. */
     private static String hashInto(File f, MessageDigest md, S st) throws Exception {
+        MessageDigest chk = MessageDigest.getInstance("SHA-256"); // second digest in the same pass: no clone() needed
         InputStream pi = new java.io.BufferedInputStream(new FileInputStream(f), 1 << 16);
         byte[] hb = new byte[1 << 16]; int hn;
-        while ((hn = pi.read(hb)) > 0) { md.update(hb, 0, hn); if (st.stop) { pi.close(); throw new java.io.IOException("STOP"); } }
+        while ((hn = pi.read(hb)) > 0) { md.update(hb, 0, hn); chk.update(hb, 0, hn); if (st.stop) { pi.close(); throw new java.io.IOException("STOP"); } }
         pi.close();
         StringBuilder hex = new StringBuilder();
-        for (byte b : ((MessageDigest) md.clone()).digest()) hex.append(String.format("%02x", b));
+        for (byte b : chk.digest()) hex.append(String.format("%02x", b));
         return hex.toString();
     }
 
