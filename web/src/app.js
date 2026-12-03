@@ -59,7 +59,7 @@ if(CFG.mock){
   {id:"d2",name:"جوال قديم",sections:["relay"],created_at:new Date(Date.now()-864e5*40).toISOString(),last_seen:null,expires_at:null}]};
  mock.devs=sc==="empty"?[]:mdevs();
  if(sc==="error")mock.fail=true;
- if(sc==="approved"||sc==="empty"||sc==="mismatch"||sc==="verify"||sc==="401")setTimeout(function(){mock.approve="جوالي"},2500);
+ if(sc==="approved"||sc==="empty"||sc==="mismatch"||sc==="verify"||sc==="401"||sc==="badkey")setTimeout(function(){mock.approve="جوالي"},2500);
  if(sc==="approved"||sc==="401"||sc==="empty")setTimeout(function(){var b=$("vyes");if(b&&$("vfy").classList.contains("show"))b.click()},4800);
  if(sc==="mismatch")setTimeout(function(){var b=$("vno");if(b&&$("vfy").classList.contains("show"))b.click()},4800);
  if(sc==="expired")setTimeout(function(){mock.expire=true},2500);
@@ -74,7 +74,7 @@ if(CFG.mock){
  api.wait=async function(sid,waitSecret,sig){for(var i=0;i<25;i++){await sleep(1000,sig);
    if(mock.approve){var eph=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
     var bp=await crypto.subtle.importKey("raw",unb64u(mock.pubs[sid]),{name:"ECDH",namedCurve:"P-256"},false,[]);
-    var sh=await crypto.subtle.deriveBits({name:"ECDH",public:bp},eph.privateKey,256);var k=await hkdfKey(sh,sid);
+    var sh=await crypto.subtle.deriveBits({name:"ECDH",public:bp},eph.privateKey,256);var k=await hkdfKey(sh,sc==="badkey"?"wrong-sid":sid);
     var dk=crypto.getRandomValues(new Uint8Array(32));var iv=crypto.getRandomValues(new Uint8Array(12));
     var ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:iv,additionalData:enc.encode(sid)},k,dk));
     var ep=new Uint8Array(await crypto.subtle.exportKey("raw",eph.publicKey));var all=new Uint8Array(65+12+ct.length);all.set(ep,0);all.set(iv,65);all.set(ct,77);
@@ -139,7 +139,8 @@ async function cancelLink(msg){clearConfirm();approved=false;
  try{await api.signOut()}catch(e){}
  await wipe()}
 async function onApproved(r,sid,k){approved=true;stopAll();
- var dk;try{dk=await unwrap(r.wrapped_key,k.priv,sid)}catch(e){approved=false;dead();overlay([el("div",null,"فشل فك مفتاح الربط. جرّب رمز جديد."),btn("رمز جديد",newPair)]);setStatus("bad","فشل الربط");return}
+ var dk;try{dk=await unwrap(r.wrapped_key,k.priv,sid)}catch(e){S.token=r.device_token;S.phone=r.phone_id;S.deviceId=r.device&&r.device.id; /* revoke so a failed unwrap never leaves a live device+token */
+  await cancelLink("فشل فك مفتاح الربط. ألغينا الربط.");return}
  var vcode="",localOk=false;
  try{vcode=await verifyCode(k.pub,r.phone_pub);localOk=true}catch(e){}
  keys=null;waitSec=null;

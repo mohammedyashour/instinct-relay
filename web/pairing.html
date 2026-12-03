@@ -2526,7 +2526,8 @@ async function cancelLink(msg){clearConfirm();approved=false;
  try{await api.signOut()}catch(e){}
  await wipe()}
 async function onApproved(r,sid,k){approved=true;stopAll();
- var dk;try{dk=await unwrap(r.wrapped_key,k.priv,sid)}catch(e){approved=false;dead();overlay([el("div",null,"فشل فك مفتاح الربط. جرّب رمز جديد."),btn("رمز جديد",newPair)]);setStatus("bad","فشل الربط");return}
+ var dk;try{dk=await unwrap(r.wrapped_key,k.priv,sid)}catch(e){S.token=r.device_token;S.phone=r.phone_id;S.deviceId=r.device&&r.device.id; /* revoke so a failed unwrap never leaves a live device+token */
+  await cancelLink("فشل فك مفتاح الربط. ألغينا الربط.");return}
  var vcode="",localOk=false;
  try{vcode=await verifyCode(k.pub,r.phone_pub);localOk=true}catch(e){}
  keys=null;waitSec=null;
