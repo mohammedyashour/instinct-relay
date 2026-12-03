@@ -526,10 +526,12 @@ public class MainActivity extends Activity {
         bc.addView(desc);
         if (!on) {
             TextView b = Ui.button(this, "تفعيل الفقاعة", true);
+            b.setMinHeight(Ui.dp(this, 44)); b.setMinimumHeight(Ui.dp(this, 44));
             b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { enableScreenMode(); } });
             bc.addView(b);
         } else {
             TextView open = Ui.button(this, "اسأل فنك الآن", true);
+            open.setMinHeight(Ui.dp(this, 44)); open.setMinimumHeight(Ui.dp(this, 44));
             open.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, AskActivity.class)); } });
             bc.addView(open);
             TextView off = Ui.button(this, "إيقاف", false);
@@ -543,7 +545,9 @@ public class MainActivity extends Activity {
         row.setGravity(Gravity.TOP);
         row.addView(st, a);
         row.addView(bc, b2);
-        root.addView(row);
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+        rowParams.bottomMargin = Ui.dp(this, 12);
+        root.addView(row, rowParams);
     }
 
     private void compactHomeHeader(LinearLayout root) {
@@ -573,7 +577,10 @@ public class MainActivity extends Activity {
     private void buildHome() {
         LinearLayout root = page("أهلاً فيك", "مساحة واحدة ليومك واتصالك مع فنك", true);
         compactHomeHeader(root);
-        root.addView(homeHeroCard());
+        LinearLayout hero = homeHeroCard();
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, -2);
+        heroLp.bottomMargin = Ui.dp(this, 9);
+        root.addView(hero, heroLp);
         statusRow(root);
 
         SharedPreferences ss = getSharedPreferences("settings", MODE_PRIVATE);
