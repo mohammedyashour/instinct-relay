@@ -97,89 +97,41 @@ public class OfflineAi {
         return llmLib;
     }
 
-    // ---------- download ----------
-    static volatile boolean stopReq = false; static volatile String busyId = ""; static volatile int progress = 0; static volatile String note = "";
+    // ---------- download (ModelDl does the work: parallel, pause/resume, hash check) ----------
+    static volatile String note = "";
+    static File partOf(Context c, M m) { return new File(root(c), m.id + ".dl"); }
+    static String busyId() { for (M m : MODELS) if (ModelDl.active("ai:" + m.id)) return m.id; return ""; }
+    static int progress() { ModelDl.S s = ModelDl.state("ai:" + busyId()); return s == null ? 0 : s.progress; }
 
     static void download(final Context ctx0, final String id) {
         final Context ctx = ctx0.getApplicationContext();
         final M m = byId(id);
-        if (m == null || busyId.length() > 0) return;
-        busyId = id; progress = 0; stopReq = false; note = "عم ينزل...";
-        new Thread(new Runnable() { @Override public void run() {
-            File part = new File(root(ctx), fileOf(ctx, m).getName() + ".part");
-            try {
-                root(ctx).mkdirs();
-                boolean resume = m.kind.equals("gguf") && part.isFile() && part.length() > 0;
-                if (!resume) OfflineVoice.deleteAll(part);
-                MessageDigest md = MessageDigest.getInstance("SHA-256");
-                long off = 0;
-                HttpURLConnection c = (HttpURLConnection) new URL(m.url).openConnection();
-                c.setConnectTimeout(20000); c.setReadTimeout(40000); c.setInstanceFollowRedirects(true);
-                if (resume) { off = part.length(); c.setRequestProperty("Range", "bytes=" + off + "-"); }
-                int code = c.getResponseCode();
-                if (resume && code == 200) { resume = false; off = 0; OfflineVoice.deleteAll(part); }
-                else if (resume && code != 206) throw new Exception("HTTP " + code);
-                else if (!resume && code != 200) throw new Exception("HTTP " + code);
-                if (resume) { note = "عم يفحص الجزء المنزّل قبل ما يكمل..."; InputStream pi = new java.io.BufferedInputStream(new java.io.FileInputStream(part), 1 << 16); byte[] hb = new byte[1 << 16]; int hn; while ((hn = pi.read(hb)) > 0) md.update(hb, 0, hn); pi.close(); }
-                final long total = c.getContentLengthLong() > 0 ? off + c.getContentLengthLong() : m.mb * 1000000L;
-                final long[] got = new long[1]; got[0] = off;
-                InputStream counted = new java.io.FilterInputStream(new DigestInputStream(c.getInputStream(), md)) {
-                    @Override public int read() throws java.io.IOException { if (stopReq) throw new java.io.IOException("STOP"); int b = super.read(); if (b >= 0) got[0]++; return b; }
-                    @Override public int read(byte[] b, int o, int l) throws java.io.IOException {
-                        if (stopReq) throw new java.io.IOException("STOP");
-                        int n = super.read(b, o, l); if (n > 0) { got[0] += n; progress = (int) Math.min(99, got[0] * 100 / total); } return n; }
-                };
-                byte[] buf = new byte[1 << 16];
-                if (m.kind.equals("tar")) {
-                    TarArchiveInputStream tar = new TarArchiveInputStream(new BZip2CompressorInputStream(new java.io.BufferedInputStream(counted, 1 << 16)));
-                    TarArchiveEntry e;
-                    while ((e = tar.getNextTarEntry()) != null) {
-                        String name = e.getName(); int slash = name.indexOf('/');
-                        if (slash < 0) continue;
-                        String rel = name.substring(slash + 1);
-                        if (rel.length() == 0) continue;
-                        File out = new File(part, rel);
-                        if (!out.getCanonicalPath().startsWith(part.getCanonicalPath() + File.separator)) continue;
-                        if (e.isDirectory()) { out.mkdirs(); continue; }
-                        if (!e.isFile()) continue;
-                        out.getParentFile().mkdirs();
-                        FileOutputStream fo = new FileOutputStream(out);
-                        int n; while ((n = tar.read(buf)) > 0) fo.write(buf, 0, n);
-                        fo.close();
-                    }
-                    while (counted.read(buf) > 0) { }
-                    tar.close();
-                } else {
-                    FileOutputStream fo = new FileOutputStream(part, resume);
-                    int n; while ((n = counted.read(buf)) > 0) fo.write(buf, 0, n);
-                    fo.close(); counted.close();
-                }
-                StringBuilder hex = new StringBuilder();
-                for (byte b : md.digest()) hex.append(String.format("%02x", b));
-                if (!hex.toString().equals(m.sha)) throw new Exception("الملف ما طابق التحقق، انحذف");
-                if (m.kind.equals("tar")) {
-                    if (!new File(part, "tokens.txt").exists() || !new File(part, "encoder_model.ort").exists() || !new File(part, "decoder_model_merged.ort").exists()) throw new Exception("ملفات النموذج ناقصة");
-                    new File(part, ".ok").createNewFile();
-                }
-                File dst = fileOf(ctx, m);
+        if (m == null) return;
+        ModelDl.start(ctx, "ai:" + id, m.url, m.sha, m.mb, partOf(ctx, m), new ModelDl.Finisher() { @Override public void finish(File arch) throws Exception {
+            File dst = fileOf(ctx, m);
+            if (m.kind.equals("tar")) {
+                File dir = new File(root(ctx), dst.getName() + ".part");
+                OfflineVoice.deleteAll(dir);
+                try {
+                    ModelDl.extractTar(arch, dir);
+                    if (!new File(dir, "tokens.txt").exists() || !new File(dir, "encoder_model.ort").exists() || !new File(dir, "decoder_model_merged.ort").exists()) throw new Exception("ملفات النموذج ناقصة");
+                    new File(dir, ".ok").createNewFile();
+                    OfflineVoice.deleteAll(dst);
+                    if (!dir.renameTo(dst)) throw new Exception("تعذر حفظ النموذج");
+                } catch (Exception e) { OfflineVoice.deleteAll(dir); throw e; }
+            } else {
                 OfflineVoice.deleteAll(dst);
-                if (!part.renameTo(dst)) throw new Exception("تعذر حفظ النموذج");
-                if (m.kind.equals("gguf") && !prefs(ctx).contains("off_llm")) prefs(ctx).edit().putString("off_llm", m.id).apply();
-                note = "تم التنزيل";
-            } catch (Throwable t) {
-                boolean stopped = stopReq && "STOP".equals(String.valueOf(t.getMessage()));
-                if (stopped && m.kind.equals("gguf") && part.isFile()) { note = "تنزيل متوقف (بتقدر تكمل)"; }
-                else if (stopped) { OfflineVoice.deleteAll(part); note = "انلغى التنزيل (هالنوع بيبدأ من الأول)"; }
-                else { OfflineVoice.deleteAll(part); note = "فشل التنزيل: " + String.valueOf(t.getMessage()); }
-            } finally { busyId = ""; progress = 0; }
-        } }).start();
+                if (!arch.renameTo(dst)) throw new Exception("تعذر حفظ النموذج");
+                if (!prefs(ctx).contains("off_llm")) prefs(ctx).edit().putString("off_llm", m.id).apply();
+            }
+        } }, m.label);
     }
 
     static void delete(Context c, String id) {
         M m = byId(id); if (m == null) return;
         release();
         OfflineVoice.deleteAll(fileOf(c, m));
-        OfflineVoice.deleteAll(new File(root(c), fileOf(c, m).getName() + ".part"));
+        OfflineVoice.deleteAll(partOf(c, m));
     }
 
     // ---------- models in memory ----------

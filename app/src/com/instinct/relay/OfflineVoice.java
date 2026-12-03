@@ -97,79 +97,36 @@ public class OfflineVoice {
         } catch (Throwable t) { return true; } // unknown: let the online voice try, it falls back by itself
     }
 
-    // ---------- download ----------
-    static volatile boolean stopReq = false;
-    static volatile String busyId = "";
-    static volatile int progress = 0;      // percent
-    static volatile String note = "";      // last message for the settings page
+    // ---------- download (ModelDl does the work: parallel, pause/resume, hash check) ----------
+    static volatile String note = "";
+    static File partOf(Context c, M m) { return new File(root(c), m.id + ".dl"); }
+    static String busyId() { for (M m : MODELS) if (ModelDl.active("tts:" + m.id)) return m.id; return ""; }
+    static int progress() { ModelDl.S s = ModelDl.state("tts:" + busyId()); return s == null ? 0 : s.progress; }
 
     static void download(final Context ctx0, final String id) {
         final Context ctx = ctx0.getApplicationContext();
         final M m = byId(id);
-        if (m == null || busyId.length() > 0) return;
-        busyId = id; progress = 0; stopReq = false; note = "عم ينزل...";
-        new Thread(new Runnable() {
-            @Override public void run() {
-                File part = new File(root(ctx), m.dir + ".part");
-                try {
-                    root(ctx).mkdirs();
-                    deleteAll(part);
-                    HttpURLConnection c = (HttpURLConnection) new URL(m.url).openConnection();
-                    c.setConnectTimeout(20000); c.setReadTimeout(40000); c.setInstanceFollowRedirects(true);
-                    if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
-                    final long total = c.getContentLengthLong() > 0 ? c.getContentLengthLong() : m.mb * 1000000L;
-                    MessageDigest md = MessageDigest.getInstance("SHA-256");
-                    final long[] got = new long[1];
-                    InputStream raw = c.getInputStream();
-                    InputStream counted = new java.io.FilterInputStream(new DigestInputStream(raw, md)) {
-                        @Override public int read() throws java.io.IOException { if (stopReq) throw new java.io.IOException("STOP"); int b = super.read(); if (b >= 0) got[0]++; return b; }
-                        @Override public int read(byte[] b, int o, int l) throws java.io.IOException {
-                            if (stopReq) throw new java.io.IOException("STOP");
-                            int n = super.read(b, o, l); if (n > 0) { got[0] += n; progress = (int) Math.min(99, got[0] * 100 / total); } return n; }
-                    };
-                    TarArchiveInputStream tar = new TarArchiveInputStream(new BZip2CompressorInputStream(new java.io.BufferedInputStream(counted, 1 << 16)));
-                    TarArchiveEntry e;
-                    byte[] buf = new byte[1 << 16];
-                    while ((e = tar.getNextTarEntry()) != null) {
-                        String name = e.getName();
-                        int slash = name.indexOf('/');
-                        if (slash < 0) continue;
-                        String rel = name.substring(slash + 1);
-                        if (rel.length() == 0) continue;
-                        File out = new File(part, rel);
-                        if (!out.getCanonicalPath().startsWith(part.getCanonicalPath() + File.separator)) continue; // never write outside our folder
-                        if (e.isDirectory()) { out.mkdirs(); continue; }
-                        if (!e.isFile()) continue;
-                        out.getParentFile().mkdirs();
-                        FileOutputStream fo = new FileOutputStream(out);
-                        int n; while ((n = tar.read(buf)) > 0) fo.write(buf, 0, n);
-                        fo.close();
-                    }
-                    while (counted.read(buf) > 0) { /* drain so the hash covers the whole file */ }
-                    tar.close();
-                    StringBuilder hex = new StringBuilder();
-                    for (byte b : md.digest()) hex.append(String.format("%02x", b));
-                    if (!hex.toString().equals(m.sha)) throw new Exception("الملف ما طابق التحقق، انحذف");
-                    if (!new File(part, m.file).exists()) throw new Exception("ملف النموذج ناقص");
-                    new File(part, ".ok").createNewFile();
-                    File dst = dirOf(ctx, m);
-                    deleteAll(dst);
-                    if (!part.renameTo(dst)) throw new Exception("تعذر حفظ النموذج");
-                    if (selected(ctx).length() == 0 || "nabra".equals(m.id)) select(ctx, m.id);
-                    note = "تم التنزيل";
-                    PollService.speechStatus(ctx, "نُزّل الصوت المحلي: " + m.id);
-                } catch (Throwable t) {
-                    deleteAll(part);
-                    note = stopReq && "STOP".equals(String.valueOf(t.getMessage())) ? "انلغى التنزيل (بيبدأ من الأول)" : "فشل التنزيل: " + String.valueOf(t.getMessage());
-                } finally { busyId = ""; progress = 0; }
-            }
-        }).start();
+        if (m == null) return;
+        ModelDl.start(ctx, "tts:" + id, m.url, m.sha, m.mb, partOf(ctx, m), new ModelDl.Finisher() { @Override public void finish(File arch) throws Exception {
+            File dir = new File(root(ctx), m.dir + ".part");
+            deleteAll(dir);
+            try {
+                ModelDl.extractTar(arch, dir);
+                if (!new File(dir, m.file).exists()) throw new Exception("ملف النموذج ناقص");
+                new File(dir, ".ok").createNewFile();
+                File dst = dirOf(ctx, m);
+                deleteAll(dst);
+                if (!dir.renameTo(dst)) throw new Exception("تعذر حفظ النموذج");
+            } catch (Exception e) { deleteAll(dir); throw e; }
+            if (selected(ctx).length() == 0 || "nabra".equals(m.id)) select(ctx, m.id);
+            PollService.speechStatus(ctx, "نُزّل الصوت المحلي: " + m.id);
+        } }, m.label);
     }
 
     static void delete(Context c, String id) {
         M m = byId(id); if (m == null) return;
         release();
-        deleteAll(dirOf(c, m));
+        deleteAll(dirOf(c, m)); deleteAll(partOf(c, m));
         if (id.equals(selected(c))) select(c, "");
     }
 

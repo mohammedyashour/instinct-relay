@@ -21,7 +21,7 @@ public class OfflineVoiceUi {
         final Runnable fill = new Runnable() { @Override public void run() { fill(a, box); } };
         tick[0] = new Runnable() { @Override public void run() {
             if (!box.isAttachedToWindow()) return;
-            if (OfflineVoice.busyId.length() > 0 || !OfflineVoice.note.equals(box.getTag(0x7f0a0001))) { box.setTag(0x7f0a0001, OfflineVoice.note); fill.run(); }
+            if (OfflineVoice.busyId().length() > 0 || !OfflineVoice.note.equals(box.getTag(0x7f0a0001))) { box.setTag(0x7f0a0001, OfflineVoice.note); fill.run(); }
             h.postDelayed(tick[0], 1000);
         } };
         box.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
@@ -53,15 +53,15 @@ public class OfflineVoiceUi {
         for (final OfflineVoice.M m : OfflineVoice.MODELS) {
             LinearLayout c = Ui.card(a);
             boolean inst = OfflineVoice.installed(a, m);
-            boolean busy = m.id.equals(OfflineVoice.busyId);
+            boolean busy = m.id.equals(OfflineVoice.busyId());
             c.addView(Ui.title(a, m.label + (m.id.equals(sel) && inst ? "  ✓ مختار" : ""), 16, Ui.PRIMARY_DARK));
             c.addView(Ui.label(a, m.desc + " (حوالي " + m.mb + " ميغا)"));
             if (busy) {
-                c.addView(Ui.label(a, "عم ينزل ويفك الضغط... " + OfflineVoice.progress + "٪ (لا تقفل الاتصال)"));
+                c.addView(Ui.label(a, "عم ينزل ويفك الضغط... " + OfflineVoice.progress() + "٪ (لا تقفل الاتصال)"));
             } else if (!inst) {
                 TextView dl = Ui.button(a, "تنزيل (" + m.mb + " ميغا)", true);
                 dl.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-                    if (OfflineVoice.busyId.length() > 0) { Toast.makeText(a, "في تنزيل شغال، استنى يخلص", Toast.LENGTH_SHORT).show(); return; }
+                    if (OfflineVoice.busyId().length() > 0) { Toast.makeText(a, "في تنزيل شغال، استنى يخلص", Toast.LENGTH_SHORT).show(); return; }
                     if (!OfflineVoice.online(a)) { Toast.makeText(a, "ما في إنترنت للتنزيل", Toast.LENGTH_SHORT).show(); return; }
                     OfflineVoice.download(a, m.id); fill(a, box);
                 } });

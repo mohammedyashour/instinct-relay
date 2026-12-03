@@ -21,12 +21,12 @@ import java.io.File;
 // Models page: tabs by model type (chat, voices, speech recognition, images). Downloads only on an explicit tap, size shown first,
 // pinned SHA-256 check (in OfflineAi / OfflineVoice). Sizes and licenses are the real ones recorded for each model, never placeholders.
 public class ModelsActivity extends Activity {
-    private int tab = 0;
+    private int tab = 0; private boolean sawActive = false;
     private LinearLayout body, tabs, storage;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() { @Override public void run() {
         if (isFinishing()) return;
-        if (OfflineAi.busyId.length() > 0 || OfflineVoice.busyId.length() > 0) refresh();
+        if (ModelDl.activeCount() > 0 || sawActive) { sawActive = ModelDl.activeCount() > 0; refresh(); }
         h.postDelayed(this, 1000);
     } };
 
@@ -169,83 +169,79 @@ public class ModelsActivity extends Activity {
             .setNegativeButton("إلغاء", null).show();
     }
 
-    private LinearLayout aiCard(final OfflineAi.M m) {
-        boolean inst = OfflineAi.installed(this, m);
-        boolean busy = m.id.equals(OfflineAi.busyId);
-        boolean llm = m.kind.equals("gguf");
-        File part = new File(OfflineAi.root(this), OfflineAi.fileOf(this, m).getName() + ".part");
-        boolean paused = !busy && !inst && llm && part.isFile() && part.length() > 0;
-        boolean sel = llm && inst && m.id.equals(OfflineAi.chosenLlm(this));
-        LinearLayout c = card(m.label, m.desc, license(m.id), m.mb, busy ? "ينزّل" : inst ? (sel ? "منزّل · مختار" : "منزّل") : paused ? "متوقف" : "غير منزّل");
-        if (busy) bar(c, OfflineAi.progress, OfflineAi.progress == 0 && OfflineAi.note.length() > 0 ? OfflineAi.note : OfflineAi.progress + "٪ · ينزّل الآن");
-        else if (paused) bar(c, (int) Math.min(99, part.length() * 100 / (m.mb * 1000000L)), "متوقف · بتقدر تكمل من وين وقف");
-        LinearLayout acts = new LinearLayout(this); acts.setOrientation(LinearLayout.HORIZONTAL);
-        TextView main;
+    private TextView act(String text, boolean primary, final Runnable r) {
+        TextView b = Ui.button(this, text, primary);
+        b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { r.run(); refresh(); } });
+        return b;
+    }
+    private void small(TextView b, int w) { b.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, w), -2)); }
+
+    /** One card for any model: downloads run in parallel and in the background (DownloadService); pause keeps the partial file, cancel throws it away. */
+    private LinearLayout modelCard(final String key, String label, String desc, String lic, final int mb, boolean inst, boolean sel, boolean canSelect,
+                                   File part, final Runnable download, final Runnable select, final Runnable delete, final String extraWarn, final Runnable test) {
+        ModelDl.S st = ModelDl.state(key);
+        boolean busy = st != null;
+        boolean paused = !busy && !inst && part.isFile() && part.length() > 0;
+        String status = busy ? (st.phase.equals("fin") ? "يجهّز" : "ينزّل") : inst ? (sel ? "منزّل · مختار" : "منزّل") : paused ? "متوقف" : "غير منزّل";
+        LinearLayout c = card(label, desc, lic, mb, status);
         if (busy) {
-            main = Ui.button(this, llm ? "إيقاف مؤقت" : "إلغاء التنزيل", false);
-            main.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { OfflineAi.stopReq = true; } });
+            String t = st.note.length() > 0 ? st.note : (st.progress + "٪ · " + (st.got / 1000000) + " من " + (st.total / 1000000) + " MB");
+            bar(c, st.progress, t);
+        } else if (paused) {
+            bar(c, (int) Math.min(99, part.length() * 100 / (mb * 1000000L)), "متوقف · " + (part.length() / 1000000) + " MB منزّلة، بتقدر تكمل من وين وقف");
         } else if (!inst) {
-            main = Ui.button(this, (paused ? "استكمال" : "تنزيل") + " (" + m.mb + " MB)", true);
-            main.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-                if (OfflineAi.busyId.length() > 0 || OfflineVoice.busyId.length() > 0) { Toast.makeText(ModelsActivity.this, "في تنزيل شغال، استنى يخلص", Toast.LENGTH_SHORT).show(); return; }
+            String last = ModelDl.lastNotes.get(key);
+            if (last != null && last.length() > 0) c.addView(Ui.label(this, last));
+        }
+        LinearLayout acts = new LinearLayout(this); acts.setOrientation(LinearLayout.HORIZONTAL);
+        if (busy) {
+            TextView p = act("إيقاف مؤقت", false, new Runnable() { @Override public void run() { ModelDl.pause(key); } });
+            TextView x = act("إلغاء", false, new Runnable() { @Override public void run() { ModelDl.cancel(key); } }); x.setTextColor(Ui.DANGER);
+            acts.addView(p, new LinearLayout.LayoutParams(0, -2, 1)); small(x, 100); acts.addView(x);
+        } else if (!inst) {
+            TextView d = act((paused ? "استكمال" : "تنزيل") + " (" + mb + " MB)", true, new Runnable() { @Override public void run() {
                 if (!OfflineVoice.online(ModelsActivity.this)) { Toast.makeText(ModelsActivity.this, "ما في إنترنت للتنزيل", Toast.LENGTH_SHORT).show(); return; }
-                OfflineAi.download(ModelsActivity.this, m.id); refresh(); } });
-        } else if (llm && !sel) {
-            main = Ui.button(this, "استخدام", false);
-            main.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { OfflineAi.prefs(ModelsActivity.this).edit().putString("off_llm", m.id).apply(); refresh(); } });
-        } else { main = Ui.button(this, llm ? "مفعّل حالياً" : "جاهز", false); main.setEnabled(false); }
-        acts.addView(main, new LinearLayout.LayoutParams(0, -2, 1));
-        if (inst || paused) {
-            TextView del = Ui.button(this, "حذف", false); del.setTextColor(Ui.DANGER);
-            del.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 90), -2));
-            del.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-                if (OfflineAi.busyId.length() > 0) { Toast.makeText(ModelsActivity.this, "استنى التنزيل يخلص أو أوقفه", Toast.LENGTH_SHORT).show(); return; }
-                confirmDelete(m.label, new Runnable() { @Override public void run() { OfflineAi.delete(ModelsActivity.this, m.id); } },
-                    llm && m.id.equals(OfflineAi.chosenLlm(ModelsActivity.this)) ? "إذا في نموذج محادثة تاني منزّل بيصير هو المستخدم، وإذا لا بالأوفلاين ما بيرد (ما بيتحول للأونلاين)." : ""); } });
+                ModelDl.lastNotes.remove(key); download.run(); } });
+            acts.addView(d, new LinearLayout.LayoutParams(0, -2, 1));
+            if (paused) { TextView x = act("إلغاء", false, new Runnable() { @Override public void run() { delete.run(); } }); x.setTextColor(Ui.DANGER); small(x, 100); acts.addView(x); }
+        } else {
+            TextView m;
+            if (canSelect && !sel) m = act("استخدام", false, select); else { m = Ui.button(this, sel ? "مفعّل حالياً" : "جاهز", false); m.setEnabled(false); }
+            acts.addView(m, new LinearLayout.LayoutParams(0, -2, 1));
+            if (test != null) { TextView t = act("تجربة", false, test); small(t, 90); acts.addView(t); }
+            TextView del = Ui.button(this, "حذف", false); del.setTextColor(Ui.DANGER); small(del, 90);
+            del.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { confirmDelete(label2(key), delete, extraWarn); } });
             acts.addView(del);
         }
         Ui.rtl(acts); c.addView(acts);
         return c;
     }
+    private String label2(String key) {
+        if (key.startsWith("ai:")) { OfflineAi.M m = OfflineAi.byId(key.substring(3)); return m == null ? "النموذج" : m.label; }
+        OfflineVoice.M v = OfflineVoice.byId(key.substring(4)); return v == null ? "الصوت" : v.label;
+    }
+
+    private LinearLayout aiCard(final OfflineAi.M m) {
+        boolean inst = OfflineAi.installed(this, m);
+        boolean llm = m.kind.equals("gguf");
+        boolean sel = llm && inst && m.id.equals(OfflineAi.chosenLlm(this));
+        return modelCard("ai:" + m.id, m.label, m.desc, license(m.id), m.mb, inst, sel, llm, OfflineAi.partOf(this, m),
+            new Runnable() { @Override public void run() { OfflineAi.download(ModelsActivity.this, m.id); } },
+            new Runnable() { @Override public void run() { OfflineAi.prefs(ModelsActivity.this).edit().putString("off_llm", m.id).apply(); } },
+            new Runnable() { @Override public void run() { OfflineAi.delete(ModelsActivity.this, m.id); } },
+            llm && m.id.equals(OfflineAi.chosenLlm(this)) ? "إذا في نموذج محادثة تاني منزّل بيصير هو المستخدم، وإذا لا بالأوفلاين ما بيرد (ما بيتحول للأونلاين)." : "", null);
+    }
 
     private LinearLayout voiceCard(final OfflineVoice.M m) {
         boolean inst = OfflineVoice.installed(this, m);
-        boolean busy = m.id.equals(OfflineVoice.busyId);
         boolean sel = inst && m.id.equals(OfflineVoice.selected(this));
-        LinearLayout c = card(m.label, m.desc, license(m.id), m.mb, busy ? "ينزّل" : inst ? (sel ? "منزّل · مختار" : "منزّل") : "غير منزّل");
-        if (busy) bar(c, OfflineVoice.progress, OfflineVoice.progress == 0 && OfflineVoice.note.length() > 0 ? OfflineVoice.note : OfflineVoice.progress + "٪ · ينزّل الآن");
-        LinearLayout acts = new LinearLayout(this); acts.setOrientation(LinearLayout.HORIZONTAL);
-        TextView main;
-        if (busy) {
-            main = Ui.button(this, "إلغاء التنزيل", false);
-            main.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { OfflineVoice.stopReq = true; } });
-        } else if (!inst) {
-            main = Ui.button(this, "تنزيل (" + m.mb + " MB)", true);
-            main.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-                if (OfflineAi.busyId.length() > 0 || OfflineVoice.busyId.length() > 0) { Toast.makeText(ModelsActivity.this, "في تنزيل شغال، استنى يخلص", Toast.LENGTH_SHORT).show(); return; }
-                if (!OfflineVoice.online(ModelsActivity.this)) { Toast.makeText(ModelsActivity.this, "ما في إنترنت للتنزيل", Toast.LENGTH_SHORT).show(); return; }
-                OfflineVoice.download(ModelsActivity.this, m.id); refresh(); } });
-        } else if (!sel) {
-            main = Ui.button(this, "استخدام", false);
-            main.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { OfflineVoice.select(ModelsActivity.this, m.id); refresh(); } });
-        } else { main = Ui.button(this, "مفعّل حالياً", false); main.setEnabled(false); }
-        acts.addView(main, new LinearLayout.LayoutParams(0, -2, 1));
-        if (inst) {
-            TextView test = Ui.button(this, "تجربة", false);
-            test.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 90), -2));
-            test.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+        return modelCard("tts:" + m.id, m.label, m.desc, license(m.id), m.mb, inst, sel, true, OfflineVoice.partOf(this, m),
+            new Runnable() { @Override public void run() { OfflineVoice.download(ModelsActivity.this, m.id); } },
+            new Runnable() { @Override public void run() { OfflineVoice.select(ModelsActivity.this, m.id); } },
+            new Runnable() { @Override public void run() { OfflineVoice.delete(ModelsActivity.this, m.id); } },
+            m.id.equals(OfflineVoice.selected(this)) ? "هاد الصوت المختار: بعد الحذف لازم تختار صوت منزّل تاني، وبالأوفلاين ما بيحكي بصوت النظام ولا بصوت أونلاين." : "",
+            new Runnable() { @Override public void run() {
                 Toast.makeText(ModelsActivity.this, "عم يجهّز الصوت... أول مرة بتأخذ ثواني", Toast.LENGTH_SHORT).show();
                 OfflineVoice.speakWith(ModelsActivity.this, m.id, OfflineVoiceUi.SAMPLE, null, null); } });
-            acts.addView(test);
-            TextView del = Ui.button(this, "حذف", false); del.setTextColor(Ui.DANGER);
-            del.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 90), -2));
-            del.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-                if (OfflineVoice.busyId.length() > 0) { Toast.makeText(ModelsActivity.this, "استنى التنزيل يخلص أو الغيه", Toast.LENGTH_SHORT).show(); return; }
-                confirmDelete(m.label, new Runnable() { @Override public void run() { OfflineVoice.delete(ModelsActivity.this, m.id); } },
-                    m.id.equals(OfflineVoice.selected(ModelsActivity.this)) ? "هاد الصوت المختار: بعد الحذف لازم تختار صوت منزّل تاني، وبالأوفلاين ما بيحكي بصوت النظام ولا بصوت أونلاين." : ""); } });
-            acts.addView(del);
-        }
-        Ui.rtl(acts); c.addView(acts);
-        return c;
     }
 }

@@ -20,7 +20,7 @@ public class OfflineAiUi {
         final Runnable[] tick = new Runnable[1];
         tick[0] = new Runnable() { @Override public void run() {
             if (!box.isAttachedToWindow()) return;
-            if (OfflineAi.busyId.length() > 0 || !OfflineAi.note.equals(box.getTag(0x7f0a0002))) { box.setTag(0x7f0a0002, OfflineAi.note); fill(a, box); }
+            if (OfflineAi.busyId().length() > 0 || !OfflineAi.note.equals(box.getTag(0x7f0a0002))) { box.setTag(0x7f0a0002, OfflineAi.note); fill(a, box); }
             h.postDelayed(tick[0], 1000);
         } };
         box.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
@@ -73,16 +73,16 @@ public class OfflineAiUi {
         for (final OfflineAi.M m : OfflineAi.MODELS) {
             LinearLayout c = Ui.card(a);
             boolean inst = OfflineAi.installed(a, m);
-            boolean busy = m.id.equals(OfflineAi.busyId);
+            boolean busy = m.id.equals(OfflineAi.busyId());
             boolean isLlm = m.kind.equals("gguf");
             c.addView(Ui.title(a, m.label + (isLlm && m.id.equals(sel) && inst ? "  ✓ مختار" : ""), 16, Ui.PRIMARY_DARK));
             c.addView(Ui.label(a, m.desc + " (حوالي " + m.mb + " ميغا)"));
             if (busy) {
-                c.addView(Ui.label(a, "عم ينزل... " + OfflineAi.progress + "٪ (لا تقفل الاتصال)"));
+                c.addView(Ui.label(a, "عم ينزل... " + OfflineAi.progress() + "٪ (لا تقفل الاتصال)"));
             } else if (!inst) {
                 TextView dl = Ui.button(a, "تنزيل (" + m.mb + " ميغا)", true);
                 dl.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-                    if (OfflineAi.busyId.length() > 0) { Toast.makeText(a, "في تنزيل شغال، استنى يخلص", Toast.LENGTH_SHORT).show(); return; }
+                    if (OfflineAi.busyId().length() > 0) { Toast.makeText(a, "في تنزيل شغال، استنى يخلص", Toast.LENGTH_SHORT).show(); return; }
                     if (!OfflineVoice.online(a)) { Toast.makeText(a, "ما في إنترنت للتنزيل", Toast.LENGTH_SHORT).show(); return; }
                     OfflineAi.download(a, m.id); fill(a, box);
                 } });
