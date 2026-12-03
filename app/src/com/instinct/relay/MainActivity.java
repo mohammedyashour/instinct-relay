@@ -2170,7 +2170,7 @@ public class MainActivity extends Activity {
             root.addView(memoryTile, linkLp);
         }
         if (Account.isPublic()) {
-            LinearLayout acctTile = Ui.actionTile(this, R.drawable.ic_sec_sync, "ربط المساعد", "اربط جوالك بمساعدك Instinct (الحساب هو جوالك)", Ui.PRIMARY, Ui.SOFT);
+            LinearLayout acctTile = Ui.actionTile(this, R.drawable.ic_sec_sync, "تسجيل الدخول وربط المساعد", "سجّل دخول بحسابك واربط جوالك بمساعدك Instinct", Ui.PRIMARY, Ui.SOFT);
             acctTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, AccountActivity.class)); } });
             root.addView(acctTile, linkLp);
         }
