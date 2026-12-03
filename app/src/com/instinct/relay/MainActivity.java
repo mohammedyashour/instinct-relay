@@ -380,9 +380,9 @@ public class MainActivity extends Activity {
         final int pts = Points.total(this), level = Mascot.levelOf(pts), mood = Points.mood(this);
         LinearLayout hero = Ui.heroCard(this);
         hero.setOrientation(LinearLayout.HORIZONTAL);
-        hero.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18));
+        hero.setPadding(Ui.dp(this, 15), Ui.dp(this, 13), Ui.dp(this, 15), Ui.dp(this, 13));
         hero.setGravity(Gravity.CENTER_VERTICAL);
-        hero.setMinimumHeight(Ui.dp(this, 176));
+        hero.setMinimumHeight(Ui.dp(this, 144));
         LinearLayout copy = new LinearLayout(this);
         copy.setOrientation(LinearLayout.VERTICAL);
         TextView eyebrow = new TextView(this);
@@ -391,32 +391,32 @@ public class MainActivity extends Activity {
         eyebrow.setTextColor(Color.rgb(195, 229, 211));
         eyebrow.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         copy.addView(eyebrow);
-        TextView heading = Ui.title(this, "كل يومك\nبمكان واحد", 23, Color.WHITE);
+        TextView heading = Ui.title(this, "كل يومك\nبمكان واحد", 20, Color.WHITE);
         heading.setGravity(Gravity.RIGHT);
         heading.setLineSpacing(Ui.dp(this, 1), 1f);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
-        hp.topMargin = Ui.dp(this, 8);
+        hp.topMargin = Ui.dp(this, 5);
         copy.addView(heading, hp);
         TextView detail = new TextView(this);
         detail.setText("عاداتك، تذكيراتك، وفنك قريب منك.");
         detail.setGravity(Gravity.RIGHT);
-        detail.setTextSize(12);
+        detail.setTextSize(11);
         detail.setTextColor(Color.rgb(220, 239, 228));
         detail.setLineSpacing(Ui.dp(this, 3), 1f);
         LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, -2);
-        dp.topMargin = Ui.dp(this, 6);
+        dp.topMargin = Ui.dp(this, 4);
         copy.addView(detail, dp);
         TextView link = new TextView(this);
         link.setText("تابع تقدّمك  ←");
-        link.setTextSize(12);
+        link.setTextSize(11);
         link.setTextColor(Color.WHITE);
         link.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        link.setPadding(0, Ui.dp(this, 13), 0, 0);
+        link.setPadding(0, Ui.dp(this, 8), 0, 0);
         copy.addView(link);
         hero.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
         Mascot fox = new Mascot(this);
         fox.set(mood, level);
-        LinearLayout.LayoutParams foxLp = new LinearLayout.LayoutParams(Ui.dp(this, 112), Ui.dp(this, 132));
+        LinearLayout.LayoutParams foxLp = new LinearLayout.LayoutParams(Ui.dp(this, 92), Ui.dp(this, 108));
         foxLp.setMargins(Ui.dp(this, 8), 0, 0, 0);
         hero.addView(fox, foxLp);
         hero.setClickable(true);
@@ -488,7 +488,7 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout st = miniCard();
-        st.setMinimumHeight(Ui.dp(this, 138));
+        st.setMinimumHeight(Ui.dp(this, 112));
         stService = Ui.badge(this, "", Ui.PRIMARY_DARK, Ui.SOFT);
         stService.setTextSize(11);
         LinearLayout h1 = new LinearLayout(this);
@@ -510,7 +510,7 @@ public class MainActivity extends Activity {
         st.addView(stCmd);
 
         LinearLayout bc = miniCard();
-        bc.setMinimumHeight(Ui.dp(this, 138));
+        bc.setMinimumHeight(Ui.dp(this, 112));
         boolean on = screenModeOn();
         LinearLayout h2 = new LinearLayout(this);
         h2.setOrientation(LinearLayout.VERTICAL);
@@ -536,17 +536,43 @@ public class MainActivity extends Activity {
             off.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { disableScreenMode(); } });
             bc.addView(off);
         }
-        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, -1, 1f);
+        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, -2, 1f);
         a.setMargins(Ui.dp(this, 6), 0, 0, 0);
         LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, -1, 1f);
         b2.setMargins(0, 0, Ui.dp(this, 6), 0);
+        row.setGravity(Gravity.TOP);
         row.addView(st, a);
         row.addView(bc, b2);
         root.addView(row);
     }
 
+    private void compactHomeHeader(LinearLayout root) {
+        root.setPadding(Ui.dp(this, 14), Ui.dp(this, 5), Ui.dp(this, 14), Ui.dp(this, 20));
+        if (root.getChildCount() < 3) return;
+        View brand = root.getChildAt(0);
+        View heading = root.getChildAt(1);
+        View subtitle = root.getChildAt(2);
+        if (brand instanceof TextView) {
+            ((TextView) brand).setTextSize(9);
+            ((TextView) brand).setLetterSpacing(0.12f);
+        }
+        if (heading instanceof TextView) ((TextView) heading).setTextSize(24);
+        if (subtitle instanceof TextView) {
+            ((TextView) subtitle).setTextSize(12);
+            subtitle.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 14));
+        }
+    }
+
+    private TextView homeSectionTitle(String text) {
+        TextView t = Ui.title(this, text, 16, Ui.TEXT);
+        t.setGravity(Gravity.RIGHT);
+        t.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 8));
+        return t;
+    }
+
     private void buildHome() {
         LinearLayout root = page("أهلاً فيك", "مساحة واحدة ليومك واتصالك مع فنك", true);
+        compactHomeHeader(root);
         root.addView(homeHeroCard());
         statusRow(root);
 
@@ -571,15 +597,16 @@ public class MainActivity extends Activity {
         eyebrow.setTextSize(12);
         eyebrow.setTextColor(Color.rgb(203, 231, 215));
         left.addView(eyebrow);
-        TextView nxName = Ui.title(this, next >= 0 ? Prayer.NAMES[idx[next]] : "اكتملت صلوات اليوم", 22, Color.WHITE);
+        TextView nxName = Ui.title(this, next >= 0 ? Prayer.NAMES[idx[next]] : "اكتملت صلوات اليوم", 19, Color.WHITE);
         nxName.setPadding(0, Ui.dp(this, 4), 0, 0);
         left.addView(nxName);
         top.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
         if (next >= 0) {
-            TextView nxTime = Ui.title(this, Prayer.fmt(t[idx[next]]), 26, Color.WHITE);
+            TextView nxTime = Ui.title(this, Prayer.fmt(t[idx[next]]), 22, Color.WHITE);
             nxTime.setTextDirection(View.TEXT_DIRECTION_LTR);
             top.addView(nxTime);
         }
+        pc.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 13));
         pc.addView(top);
         if (next >= 0) {
             TextView lab = new TextView(this);
@@ -593,15 +620,15 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
-        rowLp.topMargin = Ui.dp(this, 14);
+        rowLp.topMargin = Ui.dp(this, 9);
         for (int k = 0; k < 5; k++) {
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             col.setGravity(Gravity.CENTER);
-            col.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+            col.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
             col.setBackground(k == next ? Ui.rounded(0x4478C99C, 12, this) : null);
-            TextView n = new TextView(this); n.setText(Prayer.NAMES[idx[k]]); n.setTextSize(11); n.setTextColor(Color.rgb(200, 226, 211)); n.setGravity(Gravity.CENTER);
-            TextView v = new TextView(this); v.setText(Prayer.fmt(t[idx[k]])); v.setTextSize(13); v.setTextColor(Color.WHITE); v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); v.setGravity(Gravity.CENTER);
+            TextView n = new TextView(this); n.setText(Prayer.NAMES[idx[k]]); n.setTextSize(10); n.setTextColor(Color.rgb(200, 226, 211)); n.setGravity(Gravity.CENTER);
+            TextView v = new TextView(this); v.setText(Prayer.fmt(t[idx[k]])); v.setTextSize(12); v.setTextColor(Color.WHITE); v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); v.setGravity(Gravity.CENTER);
             v.setTextDirection(View.TEXT_DIRECTION_LTR);
             col.addView(n); col.addView(v);
             row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -609,8 +636,8 @@ public class MainActivity extends Activity {
         pc.addView(row, rowLp);
         {
             final double[] fts = t; final int fcity = city; final Calendar fday = day;
-            final TextView extra = new TextView(this); extra.setTextSize(11.5f); extra.setTextColor(Color.rgb(203, 231, 215)); extra.setGravity(Gravity.RIGHT);
-            extra.setPadding(0, Ui.dp(this, 10), 0, 0);
+            final TextView extra = new TextView(this); extra.setTextSize(10.5f); extra.setTextColor(Color.rgb(203, 231, 215)); extra.setGravity(Gravity.RIGHT);
+            extra.setPadding(0, Ui.dp(this, 7), 0, 0);
             double[] nt = Prayer.nightThirds(fts[4], fts[0]);
             final String base = "الشروق " + Prayer.fmt(fts[1]) + "  ·  الثلث الأخير ~" + Prayer.fmt(nt[0]) + "  ·  " + Prayer.METHOD_NAMES[Prayer.method(this)];
             extra.setText(base + "\nحساب على الجوال (تقريبي، قارن مع مسجدك)");
@@ -627,7 +654,7 @@ public class MainActivity extends Activity {
             } }).start();
         }
         LinearLayout.LayoutParams pcLp = new LinearLayout.LayoutParams(-1, -2);
-        pcLp.bottomMargin = Ui.dp(this, 16);
+        pcLp.bottomMargin = Ui.dp(this, 12);
         pc.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new android.content.Intent(MainActivity.this, PrayerActivity.class)); } });
         root.addView(pc, pcLp);
 
@@ -640,17 +667,17 @@ public class MainActivity extends Activity {
             stepsSummary.setPadding(0, Ui.dp(this, 5), 0, 0);
             stc.setBackground(Ui.rounded(Color.rgb(237, 245, 242), 22, this));
             stc.setElevation(Ui.dp(this, 1));
-            stc.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 14));
-            stc.setMinimumHeight(Ui.dp(this, 76));
+            stc.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 10));
+            stc.setMinimumHeight(Ui.dp(this, 64));
             stc.addView(stepsSummary);
             LinearLayout.LayoutParams stcLp = new LinearLayout.LayoutParams(-1, -2);
-            stcLp.bottomMargin = Ui.dp(this, 16);
+            stcLp.bottomMargin = Ui.dp(this, 12);
             stc.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { openSection("health"); } });
             root.addView(stc, stcLp);
             updateStepsCard();
         }
 
-        root.addView(Ui.sectionTitle(this, "الأقسام"));
+        root.addView(homeSectionTitle("الأقسام"));
         LinearLayout dash = new LinearLayout(this);
         dash.setOrientation(LinearLayout.VERTICAL);
         LinearLayout dashRow = null;
@@ -666,12 +693,12 @@ public class MainActivity extends Activity {
             dcnt++;
         }
         LinearLayout.LayoutParams dashLp = new LinearLayout.LayoutParams(-1, -2);
-        dashLp.bottomMargin = Ui.dp(this, 14);
+        dashLp.bottomMargin = Ui.dp(this, 10);
         root.addView(dash, dashLp);
 
         LinearLayout q = new LinearLayout(this);
         q.setOrientation(LinearLayout.VERTICAL);
-        q.addView(Ui.sectionTitle(this, "اختصارات"));
+        q.addView(homeSectionTitle("اختصارات"));
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -695,7 +722,7 @@ public class MainActivity extends Activity {
         more.addView(tile2, m1); more.addView(chatTile, m2);
         q.addView(more);
         LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-1, -2);
-        qlp.bottomMargin = Ui.dp(this, 14);
+        qlp.bottomMargin = Ui.dp(this, 10);
         root.addView(q, qlp);
         if (Build.VERSION.SDK_INT >= 23 && (checkSelfPermission("android.permission.CALL_PHONE") != android.content.pm.PackageManager.PERMISSION_GRANTED
                 || checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED)) {
