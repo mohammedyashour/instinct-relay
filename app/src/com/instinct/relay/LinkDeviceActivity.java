@@ -80,7 +80,10 @@ public class LinkDeviceActivity extends Activity {
         root.addView(list);
         TextView all = Ui.button(this, "فصل كل الأجهزة", false);
         all.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("فصل كل المتصفحات المرتبطة؟")
-                .setPositiveButton("فصل الكل", (d, w) -> bg(() -> { PairApi.Result r = PairApi.revokeAll(); if (r.code == 204 || r.code == 200) { PairCrypto.dropAllDataKeys(this); PairChannel.forgetAll(this); } return r; }, r -> { toast(r.code < 300 ? "تم الفصل" : "تعذّر الفصل"); loadDevices(); }))
+                .setPositiveButton("فصل الكل", (d, w) -> {
+                    PairCrypto.dropAllDataKeys(this); PairChannel.forgetAll(this); // local first: this phone stops trusting every browser right now
+                    bg(PairApi::revokeAll, r -> { toast(r.code < 300 ? "تم الفصل" : "فُصلت الأجهزة على هذا الهاتف، لكن الخادم لم يؤكد. افتح هذه الشاشة عند توفر الاتصال وأعد المحاولة"); loadDevices(); });
+                })
                 .setNegativeButton("إلغاء", null).show());
         root.addView(all);
         loadDevices();
@@ -147,16 +150,16 @@ public class LinkDeviceActivity extends Activity {
             big.setGravity(Gravity.CENTER);
             box.addView(big);
             EditText name = new EditText(this);
-            name.setHint("اسم الجهاز"); name.setText("المتصفح");
+            name.setHint("اسم الجهاز"); name.setText("المتصفح"); name.setSingleLine(true); name.setInputType(InputType.TYPE_CLASS_TEXT);
             box.addView(name);
-            box.addView(Ui.label(this, "ماذا يُسمح للمتصفح؟ (الأوامر دائماً مفعّلة)"));
+            box.addView(Ui.label(this, "ماذا يُسمح للمتصفح؟ (الحالة والاتصال دائماً مفعّلان. المكالمات والرسائل لا تُرسل من المتصفح أبداً)"));
             CheckBox cChat = new CheckBox(this); cChat.setText("المحادثة");
             CheckBox cHealth = new CheckBox(this); cHealth.setText("الصحة (بيانات حساسة)");
             CheckBox cMem = new CheckBox(this); cMem.setText("الذاكرة (بيانات حساسة)");
             box.addView(cChat); box.addView(cHealth); box.addView(cMem);
             new AlertDialog.Builder(this).setTitle("ربط متصفح جديد").setView(box)
                     .setPositiveButton("موافقة", (d, w) -> {
-                        String n = name.getText().toString().trim();
+                        String n = name.getText().toString().replaceAll("[\\p{Cntrl}\\r\\n]+", " ").trim();
                         if (n.isEmpty()) n = "المتصفح";
                         if (n.length() > 64) n = n.substring(0, 64);
                         pName = n;
@@ -182,24 +185,36 @@ public class LinkDeviceActivity extends Activity {
 
     private void doApprove() {
         final String sid = pSid, bpub = pBrowserPub, name = pName; final byte[] braw = pBrowserRaw; final List<String> secs = pSections;
-        if (sid == null || braw == null || secs == null) return;
+        if (sid == null || braw == null || secs == null) { toast("انقطعت العملية، ابدأ الربط من جديد"); return; }
         status.setText("جاري الربط...");
         bg(() -> {
             byte[] dataKey = PairCrypto.rand(32);
             String wrapped = PairCrypto.wrap(braw, sid, dataKey);
             PairApi.Result r = PairApi.approve(sid, bpub, wrapped, name, secs);
-            if (r.code == 200 && r.json != null && r.json.optBoolean("ok")) { String did = r.json.getString("device_id"); PairCrypto.saveDataKey(this, did, dataKey); PairChannel.setSections(this, did, secs); }
+            if (r.code == 200 && r.json != null && r.json.optBoolean("ok")) {
+                String did = r.json.getString("device_id");
+                try { PairCrypto.saveDataKey(this, did, dataKey); PairChannel.setSections(this, did, secs); }
+                catch (Throwable e) { // the server linked a browser but this phone has no key for it: undo it right away
+                    PairCrypto.dropDataKey(this, did); PairChannel.forget(this, did);
+                    try { PairApi.revoke(did); } catch (Throwable ignored) {}
+                    java.util.Arrays.fill(dataKey, (byte) 0);
+                    return new PairApi.Result(-2, null);
+                }
+            }
             java.util.Arrays.fill(dataKey, (byte) 0);
             return r;
         }, r -> {
             clearPending();
             status.setText("");
-            if (r.code == 200) { toast("تم الربط، اطابق الأرقام في المتصفح وأكّد"); loadDevices(); }
+            if (r.code == -2) toast("تعذّر حفظ المفتاح على الهاتف، تم إلغاء الربط");
+            else if (r.code == 401) toast(CLOCK_MSG);
+            else if (r.code == 200) { toast("تم الربط، اطابق الأرقام في المتصفح وأكّد"); loadDevices(); }
             else if (r.code == 404) toast("فشل الربط: الرمز انتهى أو تمت الموافقة عليه من جهاز آخر");
             else toast("تعذّر الربط (" + r.code + ")");
         });
     }
 
+    private static final String CLOCK_MSG = "رفض الخادم الطلب. تأكد أن وقت الهاتف مضبوط تلقائياً ثم جرّب من جديد";
     private void clearPending() { pSid = null; pBrowserPub = null; pBrowserRaw = null; pName = null; pSections = null; }
 
     // ---------- linked devices ----------
@@ -207,11 +222,21 @@ public class LinkDeviceActivity extends Activity {
         if (list == null) return;
         bg(PairApi::devices, r -> {
             list.removeAllViews();
-            if (r.code != 200 || r.json == null) { list.addView(Ui.label(this, "تعذّر تحميل الأجهزة")); return; }
+            if (r.code == 401) { list.addView(Ui.label(this, CLOCK_MSG)); return; }
+            if (r.code != 200 || r.json == null) { list.addView(Ui.label(this, "تعذّر تحميل الأجهزة")); addLocalOnly(); return; }
             JSONArray a = r.json.optJSONArray("devices");
             if (a == null || a.length() == 0) { list.addView(Ui.label(this, "لا توجد أجهزة مرتبطة")); return; }
             for (int i = 0; i < a.length(); i++) list.addView(deviceRow(a.optJSONObject(i)));
         });
+    }
+
+    /** Server unreachable: still let the user remove a browser from this phone. */
+    private void addLocalOnly() {
+        for (String id : PairChannel.localIds(this)) {
+            TextView b = Ui.button(this, "إزالة جهاز مرتبط من هذا الهاتف فقط (" + id.substring(0, Math.min(6, id.length())) + ")", false);
+            b.setOnClickListener(v -> { PairCrypto.dropDataKey(this, id); PairChannel.forget(this, id); toast("أُزيل من الهاتف، افصله من الخادم عند توفر الاتصال"); loadDevices(); });
+            list.addView(b);
+        }
     }
 
     private View deviceRow(JSONObject d) {
@@ -233,13 +258,14 @@ public class LinkDeviceActivity extends Activity {
                 List<String> next = new ArrayList<>(cur);
                 next.remove(o[0]); if (on) next.add(o[0]);
                 if (!next.contains("relay")) next.add(0, "relay");
-                bg(() -> { PairApi.Result r = PairApi.setSections(id, next); if (r.code == 200) PairChannel.setSections(this, id, next); return r; }, r -> { toast(r.code == 200 ? "تم الحفظ" : "تعذّر الحفظ"); loadDevices(); });
+                if (!on) PairChannel.setSections(this, id, next); // turning something OFF applies on the phone first
+                bg(() -> { PairApi.Result r = PairApi.setSections(id, next); if (r.code == 200 && on) PairChannel.setSections(this, id, next); return r; }, r -> { toast(r.code == 200 ? "تم الحفظ" : "تعذّر الحفظ مع الخادم" + (on ? "" : " (أُغلق محلياً على الهاتف)")); loadDevices(); });
             });
             row.addView(sw);
         }
         TextView rev = Ui.button(this, "فصل هذا الجهاز", false);
-        rev.setOnClickListener(v -> bg(() -> { PairApi.Result r = PairApi.revoke(id); if (r.code == 204 || r.code == 200) { PairCrypto.dropDataKey(this, id); PairChannel.forget(this, id); } return r; },
-                r -> { toast(r.code < 300 ? "تم الفصل" : "تعذّر الفصل"); loadDevices(); }));
+        rev.setOnClickListener(v -> { PairCrypto.dropDataKey(this, id); PairChannel.forget(this, id); // local first
+            bg(() -> PairApi.revoke(id), r -> { toast(r.code < 300 ? "تم الفصل" : "فُصل محلياً على الهاتف، لكن الخادم لم يؤكد"); loadDevices(); }); });
         row.addView(rev);
         return row;
     }
@@ -250,9 +276,9 @@ public class LinkDeviceActivity extends Activity {
     private void bg(Job j, Done d) {
         new Thread(() -> {
             PairApi.Result r;
-            try { r = j.run(); } catch (Throwable e) { r = new PairApi.Result(-1, null); }
+            try { r = j.run(); } catch (Throwable e) { r = new PairApi.Result(599, null); } // 599 = could not reach the server
             final PairApi.Result rr = r;
-            runOnUiThread(() -> { if (!isFinishing()) { if (rr.code == -1) toast("تعذّر الاتصال بالخادم"); else d.ok(rr); } });
+            runOnUiThread(() -> { if (!isFinishing()) { if (rr.code == 599) toast("تعذّر الاتصال بالخادم"); d.ok(rr); } });
         }).start();
     }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }

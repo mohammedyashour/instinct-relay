@@ -33,6 +33,25 @@ final class PairChannel {
         sp(c).edit().remove("sec_" + deviceId).remove("rx_" + deviceId).remove("tx_" + deviceId).apply();
     }
     static void forgetAll(Context c) { sp(c).edit().clear().apply(); }
+    /** Device ids this phone still holds a key for (so a device can be removed locally when the server cannot be reached). */
+    static java.util.List<String> localIds(Context c) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String k : sp(c).getAll().keySet()) if (k.startsWith("sec_")) out.add(k.substring(4));
+        return out;
+    }
+
+    /**
+     * Commands a linked browser may send over the "relay" section. Whitelist only: anything not listed is dropped.
+     * Calls and SMS are never accepted from browser frames; they would need a fresh on-phone confirmation, which does not exist yet.
+     */
+    private static final Set<String> RELAY_WHITELIST = new HashSet<>(Arrays.asList("ping", "status"));
+    static boolean relayCommandAllowed(String cmd) {
+        if (cmd == null) return false;
+        String k = cmd.trim().toLowerCase(java.util.Locale.US);
+        if (k.equals("call") || k.equals("sms") || k.startsWith("call_") || k.startsWith("sms_")) return false;
+        return RELAY_WHITELIST.contains(k);
+    }
+
     static boolean allowed(Context c, String deviceId, String section) {
         if ("relay".equals(section)) return sp(c).getStringSet("sec_" + deviceId, null) != null;
         Set<String> s = sp(c).getStringSet("sec_" + deviceId, null);
