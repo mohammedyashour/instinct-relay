@@ -206,6 +206,8 @@ public class LinkDeviceActivity extends Activity {
         }, r -> {
             clearPending();
             status.setText("");
+            if (r.code == 599) return; // bg() already told the user the server was unreachable
+            if (r.code == 200) lastApprovalMs = System.currentTimeMillis();
             if (r.code == -2) toast("تعذّر حفظ المفتاح على الهاتف، تم إلغاء الربط");
             else if (r.code == 401) toast(CLOCK_MSG);
             else if (r.code == 200) { toast("تم الربط، اطابق الأرقام في المتصفح وأكّد"); loadDevices(); }
@@ -214,6 +216,7 @@ public class LinkDeviceActivity extends Activity {
         });
     }
 
+    private long lastApprovalMs = 0;
     private static final String CLOCK_MSG = "رفض الخادم الطلب. تأكد أن وقت الهاتف مضبوط تلقائياً ثم جرّب من جديد";
     private void clearPending() { pSid = null; pBrowserPub = null; pBrowserRaw = null; pName = null; pSections = null; }
 
@@ -229,7 +232,9 @@ public class LinkDeviceActivity extends Activity {
             java.util.Set<String> onServer = new java.util.HashSet<>();
             if (a != null) for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null) onServer.add(o.optString("id")); }
             int cancelled = 0;
-            for (String lid : PairChannel.localIds(this)) if (!onServer.contains(lid)) { PairCrypto.dropDataKey(this, lid); PairChannel.forget(this, lid); cancelled++; }
+            boolean listValid = a != null; // never purge unless the server really sent a devices array
+            boolean justApproved = System.currentTimeMillis() - lastApprovalMs < 15000; // the list may predate a fresh approval
+            if (listValid && !justApproved) for (String lid : PairChannel.localIds(this)) if (!onServer.contains(lid)) { PairCrypto.dropDataKey(this, lid); PairChannel.forget(this, lid); cancelled++; }
             if (cancelled > 0) toast(cancelled == 1 ? "تم إلغاء ربط متصفح، أُزيل من الهاتف" : "تم إلغاء ربط " + cancelled + " متصفحات، أُزيلت من الهاتف");
             if (a == null || a.length() == 0) { list.addView(Ui.label(this, "لا توجد أجهزة مرتبطة")); return; }
             for (int i = 0; i < a.length(); i++) list.addView(deviceRow(a.optJSONObject(i)));
