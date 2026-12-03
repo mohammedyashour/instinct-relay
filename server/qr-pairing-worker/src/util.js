@@ -21,16 +21,30 @@ export async function verifyP256(pubB64u, message, sigB64u) {
 }
 export const phoneIdOf = (pubB64u) => sha256(b64u.dec(pubB64u)).then((h) => h.slice(0, 22));
 export function ctEq(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
-export async function readJson(req, max = 8192) {
-  const t = await req.text(); if (t.length > max) throw new Error("big"); return t ? JSON.parse(t) : {};
+// Bounded body read: Content-Length pre-check, then a streaming cap (chunked bodies too).
+export async function readText(req, max = 8192) {
+  const cl = req.headers.get("content-length"); if (cl && Number(cl) > max) throw new Error("big");
+  if (!req.body) return "";
+  const rd = req.body.getReader(); const parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > max) { try { rd.cancel(); } catch {} throw new Error("big"); } parts.push(value); }
+  const all = new Uint8Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+  return new TextDecoder().decode(all);
 }
-// Signed request: phone signs "METHOD\nPATH\nTS\nSHA256(body)" with its ECDSA P-256 key.
+export async function readJson(req, max = 8192) { const t = await readText(req, max); return t ? JSON.parse(t) : {}; }
+export const PHONE_ID = /^[A-Za-z0-9_-]{22}$/;
+export const isTs = (v) => /^\d{12,14}$/.test(String(v)) && Number.isSafeInteger(Number(v));
+export async function verifyCode(browserPub, phonePub) { // 6 digits shown on site AND phone
+  const a = b64u.dec(browserPub), b = b64u.dec(phonePub); const m = new Uint8Array(a.length + b.length); m.set(a); m.set(b, a.length);
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", m)); const n = ((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0;
+  return String(n % 1000000).padStart(6, "0");
+}
+// Signed request: phone signs "METHOD\nHOST\nPATH\nTS\nSHA256(body)" with its ECDSA P-256 key.
 // Headers: x-phone-pub, x-ts (ms), x-sig. Window 60 s. Returns {phoneId, pub} or null.
 export async function authPhone(req, bodyText, url) {
   const pub = req.headers.get("x-phone-pub"), ts = req.headers.get("x-ts"), sig = req.headers.get("x-sig");
   if (!pub || !ts || !sig) return null;
-  if (Math.abs(Date.now() - Number(ts)) > 60000) return null;
-  const msg = `${req.method}\n${url.pathname}\n${ts}\n${await sha256(bodyText)}`;
+  if (!isTs(ts) || Math.abs(Date.now() - Number(ts)) > 60000) return null;
+  const msg = `${req.method}\n${url.host}\n${url.pathname}\n${ts}\n${await sha256(bodyText)}`;
   if (!(await verifyP256(pub, msg, sig))) return null;
   return { pub, phoneId: await phoneIdOf(pub) };
 }

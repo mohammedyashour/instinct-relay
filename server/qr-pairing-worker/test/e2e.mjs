@@ -8,13 +8,15 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log("PASS", m); } else { fail++; console.log("FAIL", m); } };
 const kp = await C.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
 const pub = b64u(await C.subtle.exportKey("raw", kp.publicKey));
+const HOST = new URL(B).host;
 const sign = async (m) => b64u(await C.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, kp.privateKey, enc.encode(m)));
 const f = (path, o = {}) => fetch(B + path, o);
 async function signed(method, path, body = "") {
   const ts = String(Date.now());
-  const sig = await sign(`${method}\n${path}\n${ts}\n${await sha(body)}`);
+  const sig = await sign(`${method}\n${HOST}\n${path}\n${ts}\n${await sha(body)}`);
   return f(path, { method, body: body || undefined, headers: { "x-phone-pub": pub, "x-ts": ts, "x-sig": sig } });
 }
+const secret = b64u(C.getRandomValues(new Uint8Array(16))); const wh = await sha(secret); const WS = { "x-wait-secret": secret };
 async function newSession() {
   const r = await f("/pair/new", { method: "POST", body: JSON.stringify({ browser_pub: b64u(C.getRandomValues(new Uint8Array(65))) }) });
   return { r, j: await r.json() };
@@ -26,10 +28,12 @@ async function approveBody(sid, browser_pub, tamper) {
 }
 // 1. happy path
 const bpub = b64u(C.getRandomValues(new Uint8Array(65)));
-let r = await f("/pair/new", { method: "POST", body: JSON.stringify({ browser_pub: bpub, sections: ["relay","chat"] }) });
+let r = await f("/pair/new", { method: "POST", body: JSON.stringify({ browser_pub: bpub, wait_hash: wh, sections: ["relay","chat"] }) });
 const s1 = await r.json();
-ok(r.status === 200 && s1.sid.length === 22 && s1.ttl_seconds === 120 && s1.qr_payload.startsWith("instinctpair://v1?") && s1.expires_at.includes("T"), "pair/new returns sid+exp, no secret");
-const waitP = f(`/pair/${s1.sid}/wait`).then((x) => x.json());
+ok(r.status === 200 && s1.sid.length === 22 && s1.ttl_seconds === 120 && s1.qr_payload.startsWith("instinctpair://v1?") && s1.expires_at.includes("T") && s1.code.length === 8, "pair/new returns sid+exp, no secret");
+r = await f(`/pair/${s1.sid}/wait`); ok(r.status === 404, "wait WITHOUT secret (QR holder) rejected");
+r = await f(`/pair/${s1.sid}/wait`, { headers: { "x-wait-secret": "A".repeat(30) } }); ok(r.status === 404, "wait with wrong secret rejected");
+const waitP = f(`/pair/${s1.sid}/wait`, { headers: WS }).then((x) => x.json());
 await new Promise((x) => setTimeout(x, 300));
 r = await f(`/pair/${s1.sid}/approve`, { method: "POST", body: await approveBody(s1.sid, bpub, true) });
 ok(r.status === 401, "tampered approve body rejected (signature bound to wrapped key)");
@@ -37,7 +41,8 @@ r = await f(`/pair/${s1.sid}/approve`, { method: "POST", body: await approveBody
 ok(r.status === 200, "valid signed approve accepted");
 const got = await waitP;
 ok(got.status === "approved" && got.device_token?.length >= 40 && got.wrapped_key && got.device.name, "waiting site receives device token + wrapped key");
-r = await f(`/pair/${s1.sid}/wait`); ok(r.status === 404, "session consumed: second wait is uniform 404");
+const vc = got.verify_code; ok(/^\d{6}$/.test(vc) && got.phone_pub === pub, "verify_code 6 digits + phone_pub returned");
+r = await f(`/pair/${s1.sid}/wait`, { headers: WS }); ok(r.status === 404, "session consumed: second wait is uniform 404");
 r = await f(`/pair/${s1.sid}/approve`, { method: "POST", body: await approveBody(s1.sid, bpub) }); ok(r.status === 404, "single use: re-approve after burn is 404");
 // 2. devices
 r = await signed("GET", "/devices"); let dj = await r.json();
@@ -46,11 +51,11 @@ r = await f("/devices"); ok(r.status === 401, "unsigned /devices is 401");
 // 3. relay: site + phone sockets, ciphertext only, sections gate
 const phoneId = got.phone_id, dev = got.device.id;
 const wsurl = B.replace("http", "ws");
-const open = (url, headers) => new Promise((res, rej) => { const w = new WebSocket(url, headers ? { headers } : undefined); w.onopen = () => res(w); w.onerror = rej; });
+const open = (url, headers, protos) => new Promise((res, rej) => { const w = new WebSocket(url, headers ? { headers } : protos); w.onopen = () => res(w); w.onerror = rej; });
 const ts = String(Date.now()); const rp = "/relay/phone";
-const psig = await sign(`GET\n${rp}\n${ts}\n${await sha("")}`);
+const psig = await sign(`GET\n${HOST}\n${rp}\n${ts}\n${await sha("")}`);
 const phoneWs = await open(wsurl + rp, { "x-phone-pub": pub, "x-ts": ts, "x-sig": psig });
-const siteWs = await open(`${wsurl}/relay/site/${phoneId}?t=${got.device_token}`);
+const siteWs = await open(`${wsurl}/relay/site/${phoneId}`, undefined, ["instinct.v1", "bearer." + got.device_token]);
 const inbox = (w) => { const a = []; w.onmessage = (e) => a.push(e.data); return a; };
 const pi = inbox(phoneWs), si = inbox(siteWs);
 siteWs.send("whoever:chat:CIPHERTEXT1");
@@ -69,16 +74,40 @@ const sd = await r.json(); ok(r.status === 200 && sd.self === dev && sd.devices[
 r = await f(`/site/devices/other?phone=${phoneId}`, { method: "DELETE", headers: { authorization: `Bearer ${got.device_token}` } }); ok(r.status === 404, "site cannot revoke other devices");
 r = await f("/pair/new", { method: "OPTIONS", headers: { origin: "https://evil.example" } }); ok(!r.headers.get("access-control-allow-origin"), "CORS not granted to unlisted origin");
 // 4. bad token + revoke
-try { await open(`${wsurl}/relay/site/${phoneId}?t=nope`); ok(false, "bad token rejected"); } catch { ok(true, "bad token rejected"); }
+try { await open(`${wsurl}/relay/site/${phoneId}`, undefined, ["instinct.v1", "bearer.nope"]); ok(false, "bad token rejected"); } catch { ok(true, "bad token rejected"); }
 const closed = new Promise((res) => (siteWs.onclose = (e) => res(e.code)));
 r = await signed("DELETE", `/devices/${dev}`); ok(r.status === 204, "DELETE /devices/{id} ok");
 ok((await Promise.race([closed, new Promise((x) => setTimeout(() => x(0), 2000))])) === 4001, "live site socket kicked on revoke");
-try { await open(`${wsurl}/relay/site/${phoneId}?t=${got.device_token}`); ok(false, "revoked token rejected"); } catch { ok(true, "revoked token rejected"); }
+try { await open(`${wsurl}/relay/site/${phoneId}`, undefined, ["instinct.v1", "bearer." + got.device_token]); ok(false, "revoked token rejected"); } catch { ok(true, "revoked token rejected"); }
 r = await signed("GET", "/devices"); ok((await r.json()).devices.length === 0, "device gone from list");
 // 5. uniform errors + rate limit
-const e1 = await (await f("/pair/AAAAAAAAAAAAAAAAAAAAAA/wait")).text();
-const e2 = await (await f(`/pair/${s1.sid}/wait`)).text();
+const e1 = await (await f("/pair/AAAAAAAAAAAAAAAAAAAAAA/wait", { headers: WS })).text();
+const e2 = await (await f(`/pair/${s1.sid}/wait`, { headers: WS })).text();
 ok(e1 === e2, "unknown vs consumed session: identical error body");
-let lim = 0; for (let i = 0; i < 14; i++) { const x = await f("/pair/new", { method: "POST", body: JSON.stringify({ browser_pub: bpub }) }); if (x.status === 429) lim++; }
+// extra: security fixes
+r = await f("/pair/new", { method: "POST", body: "x".repeat(5000) }); ok(r.status === 400, "oversized body rejected up front");
+{ const x = await (await f("/pair/new", { method: "POST", body: JSON.stringify({ browser_pub: bpub, wait_hash: wh }) })).json();
+  const bodies = await Promise.all([approveBody(x.sid, bpub), approveBody(x.sid, bpub), approveBody(x.sid, bpub)]);
+  // approveBody signs sections relay,chat but session requested relay only: fine, phone decides
+  const rs = await Promise.all(bodies.map((b) => f(`/pair/${x.sid}/approve`, { method: "POST", body: b })));
+  ok(rs.filter((q) => q.status === 200).length === 1, "3 concurrent approves: exactly one wins"); }
+{ const x = await (await f("/pair/new", { method: "POST", body: JSON.stringify({ browser_pub: bpub, wait_hash: wh }) })).json();
+  const b = JSON.parse(await approveBody(x.sid, bpub)); b.ts = "NaN";
+  r = await f(`/pair/${x.sid}/approve`, { method: "POST", body: JSON.stringify(b) }); ok(r.status === 401, "NaN ts rejected"); }
+r = await f("/relay/site/not-a-valid-id"); ok(r.status === 404 || r.status === 400, "malformed phone id rejected before DO lookup");
+{ // signature with wrong host must fail
+  const ts2 = String(Date.now()); const sg = await sign(`GET\nevil.example\n/devices\n${ts2}\n${await sha("")}`);
+  r = await f("/devices", { headers: { "x-phone-pub": pub, "x-ts": ts2, "x-sig": sg } }); ok(r.status === 401, "signature bound to Host"); }
+// revoke-all: pair a fresh device then DELETE /devices
+{ const x = await (await f("/pair/new", { method: "POST", body: JSON.stringify({ browser_pub: bpub, wait_hash: wh }) })).json();
+  await f(`/pair/${x.sid}/approve`, { method: "POST", body: await approveBody(x.sid, bpub) });
+  r = await signed("GET", "/devices"); ok((await r.json()).devices.length >= 1, "new device present");
+  r = await signed("DELETE", "/devices"); ok(r.status === 204, "revoke-all 204");
+  r = await signed("GET", "/devices"); ok((await r.json()).devices.length === 0, "revoke-all leaves none"); }
+{ const x = await (await f("/pair/new", { method: "POST", body: JSON.stringify({ browser_pub: bpub, wait_hash: wh }) })).json();
+  ok(/^[A-HJ-NP-Z2-9]{8}$/.test(x.code), "short 8-char manual code");
+  r = await f(`/pair/resolve/${x.code.toLowerCase()}`); const rj = await r.json(); ok(r.status === 200 && rj.sid === x.sid && rj.browser_pub === bpub, "phone resolves short code -> sid + browser_pub");
+  r = await f("/pair/resolve/AAAAAAAA"); ok(r.status === 404, "unknown code 404"); }
+let lim = 0; for (let i = 0; i < 14; i++) { const x = await f("/pair/new", { method: "POST", body: JSON.stringify({ browser_pub: bpub, wait_hash: wh }) }); if (x.status === 429) lim++; }
 ok(lim >= 3, `rate limit on /pair/new per IP (429 x${lim})`);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

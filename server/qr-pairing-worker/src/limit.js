@@ -11,3 +11,14 @@ export class RateLimiter extends DurableObject {
   }
   async alarm() { await this.ctx.storage.deleteAll(); }
 }
+
+// Short manual code -> sid (120 s). Alphabet avoids 0/O/1/I; 8 chars = 40 bits; lookups are IP rate-limited.
+export class CodeIndex extends DurableObject {
+  async fetch(req) {
+    const u = new URL(req.url);
+    if (req.method === "PUT") { await this.ctx.storage.put("sid", u.searchParams.get("sid")); await this.ctx.storage.setAlarm(Date.now() + 125000); return json({ ok: true }); }
+    const sid = await this.ctx.storage.get("sid");
+    return sid ? json({ sid }) : json({ error: "invalid" }, 404);
+  }
+  async alarm() { await this.ctx.storage.deleteAll(); }
+}

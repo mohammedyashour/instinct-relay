@@ -37,3 +37,16 @@ Browser (Bearer device token; no cookies, so no CSRF surface):
  401 {"error":"unauthorized"} on any token problem -> page must wipe stored key+token and return to the pairing screen.
 Relay WS: /relay/site/{phone_id}?t=<token> ; frames "<section>:<ciphertext>" site->server as "x:<section>:<ct>"; server->site "<section>:<ct>". Max 64 KB. Disabled sections dropped silently.
 CORS: allow-list via ALLOWED_ORIGIN var (comma list), no credentials. Deploy page and Worker with that origin set.
+
+# v1.1 CHANGES (supersede anything above that conflicts)
+1. POST /pair/new body now {browser_pub, wait_hash, sections?}. wait_hash = b64u(SHA-256(wait_secret)), wait_secret = 16+ random bytes b64u (>=22 chars), generated in the page, NEVER in the QR. Response `code` is now a SHORT 8-char manual code (alphabet A-H J-N P-Z 2-9, case-insensitive); `sid` is returned separately (QR carries sid). Old "code = sid" is gone.
+2. GET /pair/{sid}/wait REQUIRES header `x-wait-secret: <wait_secret>`; missing/wrong -> same 404 as unknown session.
+3. wait approved response adds `phone_pub` and `verify_code` (6 digits = uint32_be(SHA-256(browser_pub_raw || phone_pub_raw)[0..4]) mod 1e6, zero padded). Phone shows the same 6 digits. Site MUST show it and only use the token/data key after the user confirms the digits match; on "doesn't match" call DELETE /site/devices/{own id}?phone=<phone_id> and wipe.
+4. Phone entering the short code: GET /pair/resolve/{CODE} -> {sid, browser_pub, requested_sections} (20/min/IP, uniform 404). Then approve as usual.
+5. Relay WS auth for browsers: no ?t= any more. Open `new WebSocket(url, ["instinct.v1", "bearer."+token])`; server selects "instinct.v1". (Non-browser clients may use Authorization: Bearer.)
+6. Phone-signed string now includes host: "METHOD\nHOST\nPATH\nTS\nb64u(SHA-256(body))" (HOST = request Host header incl. port). Query string is not signed.
+7. ts must be a 12-14 digit integer string/number (NaN etc -> 401). Bodies capped (Content-Length check + streaming cap) -> 400. phone ids must be 22-char b64url (site routes).
+8. DELETE /devices (phone-signed, no id) = revoke ALL devices + close all site sockets -> 204.
+9. Frames are also rejected when a device token is expired (both directions). Approve is serialized (concurrent approves: exactly one wins).
+10. Q&A for the page: send `sections` in /pair/new? Optional and only a request; the phone decides, send ["relay"] or omit. /site/devices?phone= takes the plain 22-char id (URL-safe b64url, no encoding needed; encodeURIComponent is harmless).
+11. CORS: strict allowlist via ALLOWED_ORIGIN var, empty = none. Recommended: serve the page from the same origin (a route on the same Worker or its custom domain) so no CORS is needed at all; otherwise set ALLOWED_ORIGIN to the page origin.

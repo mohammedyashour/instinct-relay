@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { json, E404, E401, E400, rand, sha256, ctEq, readJson, b64u } from "./util.js";
+import { json, E404, E401, E400, rand, sha256, ctEq, readJson, b64u, PHONE_ID } from "./util.js";
 
 const TOKEN_TTL = 30 * 24 * 3600 * 1000;
 const MAX_DEVICES = 10;
@@ -32,6 +32,12 @@ export class PhoneAccount extends DurableObject {
   pub(d) { return { id: d.id, name: d.name, sections: d.sections, created_at: new Date(d.created).toISOString(), expires_at: new Date(d.exp).toISOString(), last_seen: d.last_seen ? new Date(d.last_seen).toISOString() : null }; }
   async devices(req, p) {
     const devs = await this.list();
+    if (req.method === "DELETE" && p.length === 1) { // revoke ALL (lost phone / panic)
+      for (const d of devs) { d.revoked = true; d.token_hash = ""; }
+      await this.ctx.storage.put("devs", devs);
+      for (const ws of this.ctx.getWebSockets()) { if (this.ctx.getTags(ws)[0] !== "phone") { try { ws.close(4001, "revoked"); } catch {} } }
+      return new Response(null, { status: 204 });
+    }
     if (req.method === "GET" && p.length === 1) return json({ devices: devs.filter((d) => !d.revoked && d.exp > Date.now()).map((d) => this.pub(d)) });
     const d = devs.find((x) => x.id === p[1]);
     if (!d || d.revoked) return E404();
@@ -51,7 +57,11 @@ export class PhoneAccount extends DurableObject {
   }
   async siteAuth(req, u) {
     const h = req.headers.get("authorization") || "";
-    const tok = h.startsWith("Bearer ") ? h.slice(7) : u.searchParams.get("t") || "";
+    let tok = h.startsWith("Bearer ") ? h.slice(7) : "";
+    if (!tok) { // browsers: Sec-WebSocket-Protocol "instinct.v1, bearer.<token>" (never in the URL, so never in access logs)
+      const pr = (req.headers.get("sec-websocket-protocol") || "").split(",").map((x) => x.trim()).find((x) => x.startsWith("bearer."));
+      tok = pr ? pr.slice(7) : "";
+    }
     if (!tok) return null;
     const th = await sha256(tok);
     const devs = await this.list();
@@ -80,7 +90,8 @@ export class PhoneAccount extends DurableObject {
       const d = await this.siteAuth(req, u); if (!d) return E401();
       this.ctx.acceptWebSocket(server, ["site:" + d.id]); await this.touch(d.id);
     }
-    return new Response(null, { status: 101, webSocket: client });
+    const hd = {}; if (req.headers.get("sec-websocket-protocol")) hd["sec-websocket-protocol"] = "instinct.v1";
+    return new Response(null, { status: 101, webSocket: client, headers: hd });
   }
   // Frame format (text): "<deviceId>:<section>:<ciphertext>". Site->phone: server rewrites the
   // deviceId to the authenticated socket's device (site cannot impersonate another device).
@@ -99,7 +110,7 @@ export class PhoneAccount extends DurableObject {
       for (const ph of this.ctx.getWebSockets("phone")) ph.send(`${id}:${section}:${body}`);
     } else {
       const id = msg.slice(0, i1); const d = devs.find((x) => x.id === id);
-      if (!d || d.revoked || !d.sections.includes(section)) return;
+      if (!d || d.revoked || d.exp < Date.now() || !d.sections.includes(section)) return;
       for (const s of this.ctx.getWebSockets("site:" + id)) s.send(`${section}:${body}`);
     }
   }
