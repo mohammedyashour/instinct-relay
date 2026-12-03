@@ -128,6 +128,7 @@ public class PhoenixActivity extends Activity {
             s.edit().putString("gem_key", key.getText().toString().trim()).putString("ai_base", base.getText().toString().trim())
                 .putString("ai_key", akey.getText().toString().trim()).putString("ai_model", model.getText().toString().trim())
                 .putString("gem_tts_model", tm.getText().toString().trim()).apply();
+            PhoenixScreen.setError(null);
             Toast.makeText(PhoenixActivity.this, "انحفظ", Toast.LENGTH_SHORT).show();
         } });
         ai.addView(save);

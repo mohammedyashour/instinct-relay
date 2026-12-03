@@ -330,9 +330,12 @@ public class PhoenixService extends Service {
                     hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", ans});
                     while (hist.size() > 12) hist.remove(0);
                     status("جاوبت");
+                    PhoenixScreen.setError(null);
                 } catch (Throwable e) {
-                    status("تعذر سؤال الذكاء الاصطناعي: " + String.valueOf(e.getMessage()).replaceAll("key=[^&\\s]+", ""));
-                    ans = OfflineAi.useOffline(ctx) ? "ما قدرت أجاوب بدون إنترنت. شوف إعدادات الأوفلاين." : "ما قدرت أوصل للذكاء الاصطناعي. شوف صفحة فينكس.";
+                    String why = String.valueOf(e.getMessage()).replaceAll("key=[^&\\s]+", "");
+                    status("تعذر سؤال الذكاء الاصطناعي: " + why);
+                    ans = aiFailSay(ctx, why);
+                    PhoenixScreen.setError(aiFailErr(ctx, why));
                 }
                 deliver(ctx, ans, q);
             }
@@ -369,9 +372,12 @@ public class PhoenixService extends Service {
                         hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", ans});
                         while (hist.size() > 12) hist.remove(0);
                         status("جاوبت");
+                        PhoenixScreen.setError(null);
                     } catch (Throwable e) {
-                        status("تعذر الرد بدون إنترنت: " + String.valueOf(e.getMessage()));
+                        String why = String.valueOf(e.getMessage());
+                        status("تعذر الرد بدون إنترنت: " + why);
                         sq.offer("ما قدرت أجاوب بدون إنترنت. شوف إعدادات الأوفلاين.");
+                        PhoenixScreen.setError("فشل الأوفلاين: " + why);
                     }
                     sq.offer(END);
                 } });
@@ -419,6 +425,26 @@ public class PhoenixService extends Service {
                 deliver(ctx, say, heard);
             }
         }).start();
+    }
+
+    /** Spoken failure reason: specific and short, with the offline suggestion when the key is missing. */
+    private String aiFailSay(final android.content.Context ctx, String why) {
+        if (OfflineAi.useOffline(ctx)) return "ما قدرت أجاوب بدون إنترنت. شوف إعدادات الأوفلاين.";
+        if (Phoenix.key(ctx).length() < 10) return "ما في مفتاح ذكاء اصطناعي. افتح صفحة فينكس وحط مفتاح Gemini، أو فعّل فينكس أوفلاين ونزّل موديل محادثة.";
+        if (why.contains("401") || why.contains("403")) return "مفتاح الذكاء الاصطناعي غير مقبول. جدده من صفحة فينكس، أو فعّل فينكس أوفلاين.";
+        if (why.contains("404")) return "اسم النموذج مش موجود عند المزود. راجع حقل اسم النموذج بصفحة فينكس.";
+        if (why.contains("429")) return "حصة المزود خلصت مؤقتاً. جرب بعد شوي، أو فعّل فينكس أوفلاين.";
+        if (why.contains("HTTP")) return "المزود رفض الطلب. السبب الدقيق مكتوب على الشاشة.";
+        return "ما قدرت أوصل للذكاء الاصطناعي. تأكد من الإنترنت ومن المفتاح بصفحة فينكس.";
+    }
+
+    /** Persistent on-screen reason: the specific cause, plus the fix hint. A tap dismisses it; the next successful answer clears it. */
+    private String aiFailErr(final android.content.Context ctx, String why) {
+        String r;
+        if (Phoenix.key(ctx).length() < 10) r = "ما في مفتاح AI — ادخله في صفحة فينكس، أو فعّل فينكس أوفلاين";
+        else r = why;
+        if (r.length() > 180) r = r.substring(0, 180);
+        return "تعذر سؤال الذكاء الاصطناعي\nالسبب: " + r + "\n(المس هنا للإخفاء)";
     }
 
     private void deliver(final android.content.Context ctx, final String say, final String q) {

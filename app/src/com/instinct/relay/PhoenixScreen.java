@@ -29,15 +29,23 @@ import android.widget.TextView;
 public class PhoenixScreen extends Activity {
     static PhoenixScreen cur;
     static volatile String state = "idle", user = "", answer = "";
+    static volatile String err = "";
     static volatile float level = 0f;
     private OrbView orb;
-    private TextView stateTv, userTv, ansTv;
+    private TextView stateTv, userTv, ansTv, errTv;
     private LinearLayout confirmRow;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable autoClose = new Runnable() { @Override public void run() { finish(); } };
 
     static void set(String st, String u, String a) {
         state = st; if (u != null) user = u; if (a != null) answer = a;
+        final PhoenixScreen s = cur;
+        if (s != null) s.runOnUiThread(new Runnable() { @Override public void run() { s.render(); } });
+    }
+
+    /** Persistent on-screen failure reason: stays until the next successful answer, a settings save, or a tap to dismiss. */
+    static void setError(String e) {
+        err = e == null ? "" : e;
         final PhoenixScreen s = cur;
         if (s != null) s.runOnUiThread(new Runnable() { @Override public void run() { s.render(); } });
     }
@@ -118,6 +126,17 @@ public class PhoenixScreen extends Activity {
         sc.addView(ansTv);
         col.addView(sc, new LinearLayout.LayoutParams(-1, 0, 1f));
 
+        errTv = new TextView(this);
+        errTv.setTextSize(14); errTv.setTextColor(Color.WHITE); errTv.setGravity(Gravity.CENTER);
+        errTv.setLineSpacing(Ui.dp(this, 3), 1f);
+        errTv.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+        errTv.setBackground(Ui.rounded(Color.parseColor("#7F1D1D"), 18, this));
+        errTv.setVisibility(View.GONE);
+        errTv.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { err = ""; render(); } });
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-1, -2);
+        elp.topMargin = Ui.dp(this, 8);
+        col.addView(errTv, elp);
+
         stateTv = new TextView(this);
         stateTv.setTextSize(15); stateTv.setTextColor(Color.parseColor("#8FA0D6")); stateTv.setGravity(Gravity.CENTER);
         col.addView(stateTv);
@@ -177,8 +196,10 @@ public class PhoenixScreen extends Activity {
         orb.setState(state);
         boolean pend = PhoenixActions.pending != null;
         confirmRow.setVisibility(pend ? View.VISIBLE : View.GONE);
+        errTv.setText(err);
+        errTv.setVisibility(err.length() > 0 ? View.VISIBLE : View.GONE);
         h.removeCallbacks(autoClose);
-        if (!pend && "idle".equals(state)) h.postDelayed(autoClose, 5000);
+        if (!pend && err.length() == 0 && "idle".equals(state)) h.postDelayed(autoClose, 5000);
     }
 
     @Override protected void onDestroy() {
