@@ -24,7 +24,7 @@ public class OfflineChatActivity extends Activity {
     private FrameLayout frame;
     private View chatV, modelsV, modeV;
     private final TextView[] tabs = new TextView[3];
-    private String attachName, attachText; private static final int REQ_ATTACH = 41; private static final int ATTACH_CHARS = 1500;
+    private volatile boolean decoding; private String attachName, attachText; private static final int REQ_ATTACH = 41; private static final int ATTACH_CHARS = 1500;
     private LinearLayout sugg; private View histV; private LinearLayout histList;
     private ChatStore.Conv cur = null;
 
@@ -185,18 +185,23 @@ public class OfflineChatActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (req != REQ_ATTACH || res != RESULT_OK || data == null || data.getData() == null) return;
         final android.net.Uri u = data.getData();
+        if (decoding) { toastUi("لسا عم أحوّل ملف، استنى"); return; }
         new Thread(new Runnable() { @Override public void run() { readAttachment(u); } }).start(); // never read a file on the UI thread
     }
 
     // Audio file -> text with the offline speech model. Nothing is uploaded. Long clips are cut at AudioFile.MAX_SECONDS and read in 20 s pieces.
     private void readAudio(android.net.Uri u, final String nm) {
+        decoding = true;
         try {
             if (!OfflineAi.asrReady(this)) { toastUi("نزّل نموذج فهم الكلام أول (إعدادات الذكاء الأوفلاين)"); return; }
             toastUi("عم أحوّل الصوت لنص على الجوال... ممكن ياخد وقت");
             float[] pcm = AudioFile.decode16k(this, u);
             if (pcm == null || pcm.length < 1600) { toastUi("ما لقيت صوت بالملف"); return; }
             StringBuilder sb = new StringBuilder(); int piece = 16000 * 20;
+            int total = (pcm.length + piece - 1) / piece, done = 0;
             for (int off = 0; off < pcm.length; off += piece) {
+                if (isFinishing()) return;
+                toastUi("تحويل الصوت: " + (++done) + " من " + total);
                 float[] part = java.util.Arrays.copyOfRange(pcm, off, Math.min(pcm.length, off + piece));
                 String t = OfflineAi.transcribe(this, part);
                 if (t.length() > 0) { if (sb.length() > 0) sb.append(' '); sb.append(t); }
@@ -209,7 +214,8 @@ public class OfflineChatActivity extends Activity {
                 attachName = nm + " (نص من الصوت)"; attachText = ft;
                 input.setHint("مرفق صوتي: \u2068" + nm + "\u2069 - اكتب سؤالك (الدقة باللهجة غير مضمونة)");
                 android.widget.Toast.makeText(OfflineChatActivity.this, (longClip ? "قرأت أول " + AudioFile.MAX_SECONDS + " ثانية بس. " : "") + (cut ? "النص طويل، الموديل بيقرأ أول " + ATTACH_CHARS + " حرف. " : "") + "تم التحويل", android.widget.Toast.LENGTH_LONG).show(); } });
-        } catch (Throwable t) { toastUi("تعذر تحويل الصوت: " + String.valueOf(t.getMessage())); }
+        } catch (Throwable t) { android.util.Log.w("relay", "audio attach failed: " + t); toastUi("تعذر تحويل الصوت. جرّب ملف أقصر أو صيغة ثانية."); }
+        finally { decoding = false; }
     }
 
     private void toastUi(final String m) { runOnUiThread(new Runnable() { @Override public void run() { android.widget.Toast.makeText(OfflineChatActivity.this, m, android.widget.Toast.LENGTH_LONG).show(); } }); }

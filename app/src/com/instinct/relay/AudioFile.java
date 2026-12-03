@@ -31,7 +31,8 @@ public class AudioFile {
             codec.start();
             int rate = fmt.containsKey(MediaFormat.KEY_SAMPLE_RATE) ? fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) : 16000;
             int ch = fmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT) ? fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT) : 1;
-            float[] mono = new float[16000 * 10]; int mn = 0;
+            boolean pcmFloat = fmt.containsKey("pcm-encoding") && fmt.getInteger("pcm-encoding") == 4; // AudioFormat.ENCODING_PCM_FLOAT
+            float[] mono = new float[16000 * 10]; int mn = 0; double acc = 0; int accN = 0; float last = 0;
             long maxSrc = (long) rate * MAX_SECONDS;
             long srcFrames = 0;
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
@@ -52,21 +53,24 @@ public class AudioFile {
                     MediaFormat of = codec.getOutputFormat();
                     if (of.containsKey(MediaFormat.KEY_SAMPLE_RATE)) rate = of.getInteger(MediaFormat.KEY_SAMPLE_RATE);
                     if (of.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) ch = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+                    if (of.containsKey("pcm-encoding")) pcmFloat = of.getInteger("pcm-encoding") == 4;
                     maxSrc = (long) rate * MAX_SECONDS;
                 } else if (ob >= 0) {
                     ByteBuffer out = codec.getOutputBuffer(ob);
                     out.order(ByteOrder.LITTLE_ENDIAN); out.position(info.offset); out.limit(info.offset + info.size);
-                    java.nio.ShortBuffer sb = out.asShortBuffer();
-                    int frames = sb.remaining() / Math.max(1, ch);
+                    java.nio.ShortBuffer sb = pcmFloat ? null : out.asShortBuffer();
+                    java.nio.FloatBuffer fb = pcmFloat ? out.asFloatBuffer() : null;
+                    int frames = (pcmFloat ? fb.remaining() : sb.remaining()) / Math.max(1, ch);
                     double step = rate / 16000.0;
-                    // linear resample to 16 kHz while downmixing: output sample j sits at source position (mn + j) * step relative to the clip start
+                    // box filter: average all source frames that fall into one 16 kHz output sample (cheap anti-alias)
                     for (int f = 0; f < frames; f++) {
-                        double pos = (double) (srcFrames + f);
-                        // emit output samples whose source position falls in this frame
-                        while (mn * step <= pos) {
+                        float v = 0; for (int c2 = 0; c2 < ch; c2++) v += pcmFloat ? fb.get(f * ch + c2) : sb.get(f * ch + c2) / 32768f;
+                        acc += v / ch; accN++;
+                        double pos = (double) (srcFrames + f + 1);
+                        while (pos >= (mn + 1) * step) { // while: below 16 kHz one source frame fills several output samples
                             if (mn >= mono.length) mono = java.util.Arrays.copyOf(mono, mono.length * 2);
-                            float v = 0; for (int c2 = 0; c2 < ch; c2++) v += sb.get(f * ch + c2) / 32768f;
-                            mono[mn++] = v / ch;
+                            if (accN > 0) { last = (float) (acc / accN); acc = 0; accN = 0; }
+                            mono[mn++] = last;
                         }
                     }
                     srcFrames += frames;
