@@ -45,6 +45,7 @@ export async function pushCmdNudge(acct, seq) {
     const body = await r.text().catch(() => "");
     if (r.status === 404 || (r.status === 400 && body.includes("UNREGISTERED"))) {
       await acct.ctx.storage.delete("fcm"); // dead token: stop trying until the app re-registers
+      console.log("fcm token dead, deleted");
       return "dead";
     }
     console.log("fcm send failed", r.status, body.slice(0, 200));

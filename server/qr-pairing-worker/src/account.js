@@ -1,125 +1,122 @@
 import { DurableObject } from "cloudflare:workers";
 import { Box } from "./box.js";
-import { json, E404, E401, E400, rand, sha256, ctEq, readJson, b64u, PHONE_ID } from "./util.js";
+import { verifyIdToken } from "./firebase.js";
+import { json, E404, E401, E400, E429, readText } from "./util.js";
 
-const TOKEN_TTL = 30 * 24 * 3600 * 1000;
-const MAX_DEVICES = 10;
 const MAX_FRAME = 64 * 1024;
-const ALLOWED_SECTIONS = ["relay", "chat", "health", "memory"];
-const DEFAULT_SECTIONS = ["relay"]; // health/memory OFF until the phone opts in per device
 
-// One DO per phone (id = hash of its ECDSA P-256 key). Holds linked devices and relays ciphertext.
-// The server sees only: device id, section tag, size. Payload is opaque ciphertext.
+// One DO per phone (id = hash of its ECDSA P-256 key). Holds the mailbox, the assistant token,
+// the FCM registration and (accounts build) the Firebase binding: {uid, email} only.
+// Browser pairing (devices/site relay) was removed in the accounts build; "devs" is swept once.
 export class PhoneAccount extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.box = new Box(this); }
+  constructor(ctx, env) { super(ctx, env); this.box = new Box(this); this._wsRl = new Map(); }
   async alarm() { await this.box.gc(); }
+
+  async created() { return (await this.ctx.storage.get("created")) || 0; }
+  async stampCreated() { if (!(await this.ctx.storage.get("created"))) await this.ctx.storage.put("created", Date.now()); }
+  async bindRec() { return (await this.ctx.storage.get("bind")) || null; }
+  // Bind-gated assistant-token issuance. Grandfathered: phones that already hold a token, are
+  // bound, or were created before BIND_CUTOVER keep issuing. A phone with no state at all is
+  // judged by "now": after the cutover it must bind first. No writes on the refuse path (M1).
+  async canIssueToken() {
+    const cut = Number(this.env.BIND_CUTOVER || 0);
+    if (await this.bindRec()) return true;
+    if (await this.ctx.storage.get("atok")) return true; // existing phone with a live token
+    return ((await this.created()) || Date.now()) < cut;
+  }
+  async hasAccount() { return !!((await this.ctx.storage.get("atok")) || (await this.bindRec()) || (await this.created())); }
+  uidStub(uid) { return this.env.UIDS.get(this.env.UIDS.idFromName(uid)); }
+
   async fetch(req) {
     const u = new URL(req.url); const p = u.pathname.split("/").filter(Boolean);
-    if (p[0] === "internal" && p[1] === "add") return this.add(req);
-    if (p[0] === "devices") return this.devices(req, p);
+    if (p[0] === "internal") {
+      if (req.headers.get("x-internal") !== "1") return E404();
+      if (p[1] === "tombstone") return this.tombstone();
+      return E404();
+    }
+    if (await this.ctx.storage.get("revoked")) return json({ error: "account_moved" }, 410); // app disconnects itself on 410
+    await this.sweep();
+    if (p[0] === "account" && p[1] === "bind" && req.method === "POST" && p.length === 2) return this.bind(req);
+    if (p[0] === "account" && p[1] === "recover" && req.method === "POST" && p.length === 2) return this.recover(req);
+    if (p[0] === "account" && p.length === 1 && req.method === "GET") { const b = await this.bindRec(); return json({ bound: !!b, email: b ? b.email : null, created: (await this.created()) || null }); }
     if (p[0] === "account" || p[0] === "box") return this.box.handle(req, p, u, req.headers.has("x-phone-id"));
-    if (p[0] === "site") return this.siteDevices(req, p, u);
     if (p[0] === "relay") return this.relay(req, p, u);
     return E404();
   }
-  async list() { return (await this.ctx.storage.get("devs")) || []; }
-  async add(req) {
-    if (req.headers.get("x-internal") !== "1") return E404();
-    const { phone_pub, name, token_hash, sections } = await req.json();
-    const devs = (await this.list()).filter((d) => !d.revoked && d.exp > Date.now());
-    if (devs.length >= MAX_DEVICES) return json({ error: "limit" }, 409);
-    const d = { id: rand(9), name, token_hash, created: Date.now(), exp: Date.now() + TOKEN_TTL, revoked: false, sections: sections || [...DEFAULT_SECTIONS], last_seen: null };
-    await this.ctx.storage.put("devs", [...devs, d]);
-    await this.ctx.storage.put("pub", phone_pub);
-    return json({ id: d.id });
+
+  // One-time: browser pairing is gone - drop the device list and kick any lingering site sockets.
+  // Writes ONLY when a legacy device list exists, so touching an unknown phone id stays write-free (M1).
+  async sweep() {
+    if (!(await this.ctx.storage.get("devs"))) return;
+    await this.ctx.storage.delete("devs");
+    for (const ws of this.ctx.getWebSockets()) { if (this.ctx.getTags(ws)[0] !== "phone") { try { ws.close(4001, "revoked"); } catch {} } }
   }
-  pub(d) { return { id: d.id, name: d.name, sections: d.sections, created_at: new Date(d.created).toISOString(), expires_at: new Date(d.exp).toISOString(), last_seen: d.last_seen ? new Date(d.last_seen).toISOString() : null }; }
-  async devices(req, p) {
-    const devs = await this.list();
-    if (req.method === "DELETE" && p.length === 1) { // revoke ALL (lost phone / panic)
-      for (const d of devs) { d.revoked = true; d.token_hash = ""; }
-      await this.ctx.storage.put("devs", devs);
-      for (const ws of this.ctx.getWebSockets()) { if (this.ctx.getTags(ws)[0] !== "phone") { try { ws.close(4001, "revoked"); } catch {} } }
-      return new Response(null, { status: 204 });
-    }
-    if (req.method === "GET" && p.length === 1) return json({ devices: devs.filter((d) => !d.revoked && d.exp > Date.now()).map((d) => this.pub(d)) });
-    const d = devs.find((x) => x.id === p[1]);
-    if (!d || d.revoked) return E404();
-    if (req.method === "DELETE" && p.length === 2) {
-      d.revoked = true; d.token_hash = ""; await this.ctx.storage.put("devs", devs);
-      for (const ws of this.ctx.getWebSockets("site:" + d.id)) { try { ws.close(4001, "revoked"); } catch {} } // kick live socket now
-      return new Response(null, { status: 204 });
-    }
-    if (req.method === "PUT" && p[2] === "sections") {
-      let b; try { b = JSON.parse(await req.text()); } catch { return E400(); }
-      if (!Array.isArray(b.sections) || b.sections.some((s) => !ALLOWED_SECTIONS.includes(s))) return E400();
-      d.sections = [...new Set(["relay", ...b.sections])]; // relay is the base channel; chat/health/memory only when listed
-      await this.ctx.storage.put("devs", devs);
-      return json({ ok: true, sections: d.sections });
-    }
-    return E404();
+
+  async bind(req) {
+    let b; try { b = JSON.parse(await readText(req, 10240)); } catch { return E400(); }
+    const v = await verifyIdToken(b.id_token, this.env.FIREBASE_PROJECT);
+    if (v === "email_not_verified") return json({ error: "email_not_verified" }, 403);
+    if (!v) return E401();
+    const cur = await this.bindRec();
+    if (cur && cur.uid !== v.uid) return json({ error: "bound_elsewhere" }, 409); // wipe or recover first
+    if (cur && cur.uid === v.uid) return json({ ok: true, uid: v.uid, email: v.email }); // idempotent
+    const r = await this.uidStub(v.uid).fetch("https://u/", { method: "PUT", headers: { "x-internal": "1" }, body: JSON.stringify({ phone_id: this.phoneId(req), email: v.email }) });
+    if (!r.ok) return r; // 409 device_limit
+    await this.ctx.storage.put("bind", { uid: v.uid, email: v.email, ts: Date.now() });
+    await this.stampCreated();
+    return json({ ok: true, uid: v.uid, email: v.email });
   }
-  async siteAuth(req, u) {
-    const h = req.headers.get("authorization") || "";
-    let tok = h.startsWith("Bearer ") ? h.slice(7) : "";
-    if (!tok) { // browsers: Sec-WebSocket-Protocol "instinct.v1, bearer.<token>" (never in the URL, so never in access logs)
-      const pr = (req.headers.get("sec-websocket-protocol") || "").split(",").map((x) => x.trim()).find((x) => x.startsWith("bearer."));
-      tok = pr ? pr.slice(7) : "";
+
+  async recover(req) {
+    let b; try { b = JSON.parse(await readText(req, 10240)); } catch { return E400(); }
+    const v = await verifyIdToken(b.id_token, this.env.FIREBASE_PROJECT);
+    if (v === "email_not_verified") return json({ error: "email_not_verified" }, 403);
+    if (!v) return E401();
+    const me = this.phoneId(req);
+    const r = await this.uidStub(v.uid).fetch("https://u/", { method: "POST", headers: { "x-internal": "1" }, body: JSON.stringify({ phone_id: me, email: v.email }) });
+    if (!r.ok) return r;
+    const { evicted } = await r.json();
+    for (const pid of evicted || []) { // disconnect every old phone: wipe + tombstone, sockets closed
+      await this.env.ACCOUNT.get(this.env.ACCOUNT.idFromName(pid)).fetch("https://a/internal/tombstone", { headers: { "x-internal": "1" } });
     }
-    if (!tok) return null;
-    const th = await sha256(tok);
-    const devs = await this.list();
-    let found = null; // constant-time-ish scan, no early exit
-    for (const d of devs) if (d.token_hash && ctEq(d.token_hash, th) && !d.revoked && d.exp > Date.now()) found = d;
-    return found;
+    await this.ctx.storage.put("bind", { uid: v.uid, email: v.email, ts: Date.now() });
+    await this.stampCreated();
+    return json({ ok: true, uid: v.uid, email: v.email, moved_from: (evicted || []).length });
   }
-  async siteDevices(req, p, u) {
-    const me = await this.siteAuth(req, u); if (!me) return E401();
-    const devs = await this.list();
-    if (req.method === "GET" && p.length === 2) return json({ self: me.id, devices: devs.filter((d) => !d.revoked && d.exp > Date.now()).map((d) => this.pub(d)) });
-    if (req.method === "DELETE" && p.length === 3 && p[2] === me.id) { // sign out this browser only
-      me.revoked = true; me.token_hash = ""; await this.ctx.storage.put("devs", devs);
-      for (const ws of this.ctx.getWebSockets("site:" + me.id)) { try { ws.close(4001, "revoked"); } catch {} }
-      return new Response(null, { status: 204 });
-    }
-    return E404();
+
+  async tombstone() { // internal: this phone is replaced - wipe everything, then stay dead (401)
+    const socks = this.ctx.getWebSockets();
+    await this.ctx.storage.deleteAll();
+    await this.ctx.storage.deleteAlarm();
+    for (const ws of socks) { try { ws.close(4002, "moved"); } catch {} }
+    await this.ctx.storage.put("revoked", Date.now());
+    return new Response(null, { status: 204 });
   }
-  async touch(id) { const devs = await this.list(); const d = devs.find((x) => x.id === id); if (d && Date.now() - (d.last_seen || 0) > 60000) { d.last_seen = Date.now(); await this.ctx.storage.put("devs", devs); } }
-  async relay(req, p, u) {
-    if (req.headers.get("upgrade") !== "websocket") return E404();
+
+  phoneId(req) { return req.headers.get("x-phone-id"); }
+
+  async relay(req, p) {
+    if (req.headers.get("upgrade") !== "websocket" || p[1] !== "phone") return E404();
+    // A mailbox must exist: bound phone, issued token, or any pre-accounts phone with history.
+    const has = (await this.ctx.storage.get("atok")) || (await this.bindRec()) || (await this.created());
+    if (!has) return E404();
     const pair = new WebSocketPair(); const [client, server] = Object.values(pair);
-    if (p[1] === "phone") {
-      // A mailbox must exist (a linked device or an issued assistant token): unknown / wiped phones cannot open sockets.
-      const has = (await this.ctx.storage.get("atok")) || (await this.list()).some((d) => !d.revoked && d.exp > Date.now());
-      if (!has) return E404();
-      this.ctx.acceptWebSocket(server, ["phone"]);
-    } else {
-      const d = await this.siteAuth(req, u); if (!d) return E401();
-      this.ctx.acceptWebSocket(server, ["site:" + d.id]); await this.touch(d.id);
-    }
+    this.ctx.acceptWebSocket(server, ["phone"]);
     const hd = {}; if (req.headers.get("sec-websocket-protocol")) hd["sec-websocket-protocol"] = "instinct.v1";
     return new Response(null, { status: 101, webSocket: client, headers: hd });
   }
-  // Frame format (text): "<deviceId>:<section>:<ciphertext>". Site->phone: server rewrites the
-  // deviceId to the authenticated socket's device (site cannot impersonate another device).
+
+  // Phone socket carries no client frames in the accounts build; it exists for server nudges.
+  // M2: per-socket rate limit - 30 messages per 10 s, then close 1008. In-memory; hibernation resets are benign.
+  wsRl(ws) {
+    const now = Date.now(); let a = this._wsRl.get(ws) || []; a = a.filter((t) => now - t < 10000);
+    if (a.length >= 30) return false;
+    a.push(now); this._wsRl.set(ws, a); return true;
+  }
   async webSocketMessage(ws, msg) {
-    if (typeof msg !== "string" || msg.length > MAX_FRAME) { ws.close(1009, "frame"); return; }
-    const tags = this.ctx.getTags(ws);
-    const devs = await this.list();
-    const i1 = msg.indexOf(":"), i2 = msg.indexOf(":", i1 + 1);
-    if (i1 < 0 || i2 < 0) return;
-    const section = msg.slice(i1 + 1, i2), body = msg.slice(i2 + 1);
-    if (tags[0].startsWith("site:")) {
-      const id = tags[0].slice(5); const d = devs.find((x) => x.id === id);
-      if (!d || d.revoked || d.exp < Date.now()) { ws.close(4001, "revoked"); return; }
-      if (!d.sections.includes(section)) return; // dropped silently: section not enabled
-      await this.touch(id);
-      for (const ph of this.ctx.getWebSockets("phone")) ph.send(`${id}:${section}:${body}`);
-    } else {
-      const id = msg.slice(0, i1); const d = devs.find((x) => x.id === id);
-      if (!d || d.revoked || d.exp < Date.now() || !d.sections.includes(section)) return;
-      for (const s of this.ctx.getWebSockets("site:" + id)) s.send(`${section}:${body}`);
-    }
+    if (!this._wsRl) this._wsRl = new Map();
+    if (!this.wsRl(ws)) { try { ws.close(1008, "rate"); } catch {} return; }
+    if (typeof msg !== "string" || msg.length > MAX_FRAME) { try { ws.close(1009, "frame"); } catch {} }
   }
   async webSocketClose(ws, code) { try { ws.close(code); } catch {} }
 }

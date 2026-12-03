@@ -29,7 +29,7 @@ r = await ph("POST", "/box/me/reply", JSON.stringify({ frame: frame(50) })); ok(
 r = await as(t1, "GET", `/box/${pidReal}/reply?after=0`); const rj = await r.json(); ok(rj.messages.length === 1, "assistant reads reply");
 r = await as(t1, "POST", `/box/${pidReal}/reply/ack`, JSON.stringify({ upto: rj.next })); ok(r.status === 200, "assistant acks reply");
 // scope: assistant token cannot touch devices/account
-r = await as(t1, "GET", "/devices"); ok(r.status === 401, "assistant token cannot list devices");
+r = await as(t1, "GET", "/devices"); ok(r.status === 404, "/devices removed (assistant gets 404 too)");
 r = await as(t1, "DELETE", `/box/${pidReal}/mem`); ok(r.status === 404 || r.status === 401, "assistant cannot delete memory");
 // another phone's id with my token
 const other = "A".repeat(22); r = await as(t1, "GET", `/box/${other}/mem`); ok(r.status === 401, "token is scoped to its own phone");
@@ -55,7 +55,7 @@ console.log("waiting 62 s for rate windows..."); await sleep(62000);
 let full = 0; for (let i = 0; i < 205; i++) { const x = await ph("POST", "/box/me/reply", JSON.stringify({ frame: frame(10) })); if (x.status === 429) full++; }
 ok(full >= 4, `pending cap 200/direction (429 x${full})`);
 r = await ph("DELETE", "/account"); ok(r.status === 204, "delete-my-data 204");
-r = await ph("GET", "/box/me/cmd", "", { q: "?after=0" }); ok((await r.json()).messages.length === 0, "mailbox empty after wipe");
+r = await ph("GET", "/box/me/cmd", "", { q: "?after=0" }); ok(r.status === 404, "wiped phone /box/me/cmd 404 (account gone, M1)");
 r = await as(t3, "GET", `/box/${pidReal}/mem`); ok(r.status === 401, "assistant token gone after wipe");
-r = await ph("GET", "/devices"); ok((await r.json()).devices.length === 0, "devices gone after wipe");
+r = await ph("GET", "/devices"); ok(r.status === 404, "/devices removed (browser pairing gone)");
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

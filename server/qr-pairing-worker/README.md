@@ -26,3 +26,6 @@ See MAILBOX-CONTRACT-M2.md. Tests: node test/mailbox.mjs (30 checks, ~80 s).
 
 ## FCM push (v1.3)
 Optional closed-app nudges: phone registers its FCM token via signed `PUT /box/me/push`; on each cmd frame the server sends a data-only high-priority FCM message (see MAILBOX-CONTRACT-M2.md v1.3). Requires the `FCM_SA_JSON` Worker secret (Google service account JSON, set via `wrangler secret put` - never committed). Without the secret, push is skipped and the WebSocket nudge path is unchanged. Tests for the push endpoints: see the FCM block in test output; mailbox suite covers the rest.
+
+## Accounts build (v2.0)
+Browser pairing removed; Firebase account bind/recover added; bind-gated token issuance with cutover grandfathering. See CONTRACT-ACCOUNTS-v2.md. Tests: node test/accounts.mjs strict|dev (strict needs BIND_CUTOVER=0), qa/mailbox suites need the grandfather override --var BIND_CUTOVER:9999999999999.

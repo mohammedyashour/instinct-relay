@@ -17,7 +17,9 @@ name = "LIMIT"
 class_name = "RateLimiter"
 
 [vars]
-ALLOWED_ORIGIN = ""  # comma list of site origins (not a secret)
+ALLOWED_ORIGIN = ""  # legacy browser-pairing CORS list (not a secret); empty in the accounts build
+FIREBASE_PROJECT = "instinct-relay-8161a"  # Firebase aud/iss for /account/bind and /account/recover
+BIND_CUTOVER = "1796327157146"  # unix ms; phones created before this may issue assistant tokens without a bind. Set to deploy time by the deploy step.
 
 [[durable_objects.bindings]]
 name = "CODES"
@@ -31,3 +33,16 @@ new_sqlite_classes = ["PairSession", "PhoneAccount", "RateLimiter", "CodeIndex"]
 directory = "./public"
 binding = "ASSETS"
 run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "UIDS"
+class_name = "UidIndex"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["UidIndex"]
+
+# Local/test runs override vars on the CLI instead of wrangler environments (envs do not inherit
+# DO bindings/migrations): grandfathered tests  -> wrangler dev --var BIND_CUTOVER:9999999999999
+# enforcement tests (strict)                   -> wrangler dev --var BIND_CUTOVER:0
+# Never change the production BIND_CUTOVER above by hand; the deploy step sets it to deploy time.
