@@ -31,7 +31,6 @@ public class PhoenixActivity extends Activity {
         s = getSharedPreferences("settings", MODE_PRIVATE);
         PhoenixService.userOpened(this);
         if (getIntent().getBooleanExtra("auto", false)) {
-            s.edit().putBoolean("ph_auto", true).apply();
             if (hasMic()) { startPhoenix(false); finish(); return; }
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7);
         }
@@ -87,13 +86,22 @@ public class PhoenixActivity extends Activity {
         TextView offChat = Ui.button(this, "محادثة نصية بدون إنترنت", false);
         offChat.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(PhoenixActivity.this, OfflineChatActivity.class)); } });
         ctl.addView(offChat);
-        TextView auto = Ui.button(this, "التشغيل التلقائي: " + (s.getBoolean("ph_auto", true) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);
-        auto.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-            boolean n = !s.getBoolean("ph_auto", true); s.edit().putBoolean("ph_auto", n).apply();
-            if (!n && PhoenixService.running) startService(new Intent(PhoenixActivity.this, PhoenixService.class).setAction(PhoenixService.ACT_STOP)); // switching it off really stops it
-            ((TextView) v).setText("التشغيل التلقائي: " + (n ? "شغال" : "مطفي") + " (اضغط للتبديل)");
-            if (n) PhoenixService.userOpened(PhoenixActivity.this);
-            if (n && hasMic()) startPhoenix(false);
+        TextView auto = Ui.button(this, "الاستماع الدائم لـ«هاي فينكس»: " + (s.getBoolean("ph_listen", false) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);
+        auto.setOnClickListener(new View.OnClickListener() { @Override public void onClick(final View v) {
+            if (s.getBoolean("ph_listen", false)) {
+                s.edit().putBoolean("ph_listen", false).apply();
+                if (PhoenixService.running) startService(new Intent(PhoenixActivity.this, PhoenixService.class).setAction(PhoenixService.ACT_STOP)); // switching it off really stops it
+                ((TextView) v).setText("الاستماع الدائم لـ«هاي فينكس»: مطفي (اضغط للتبديل)");
+                return;
+            }
+            new android.app.AlertDialog.Builder(PhoenixActivity.this).setTitle("الاستماع الدائم")
+                .setMessage("لو شغّلته، المايك بيضل شغال وقت الاستماع لكلمة «هاي فينكس». التطبيق بيستخدم خدمة التعرف على الصوت اللي بجوالك (SpeechRecognizer)، وعلى أغلب الجوالات هي خدمة Google وممكن الصوت يروح لخوادم Google. بيستهلك بطارية. الأفضل تضل مطفية وتشغّل نبض بالضغط وقت الحاجة.")
+                .setPositiveButton("شغّله", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                    s.edit().putBoolean("ph_listen", true).apply();
+                    ((TextView) v).setText("الاستماع الدائم لـ«هاي فينكس»: شغال (اضغط للتبديل)");
+                    PhoenixService.userOpened(PhoenixActivity.this);
+                    if (hasMic()) startPhoenix(false);
+                } }).setNegativeButton("إلغاء", null).show();
         } });
         ctl.addView(auto);
         TextView txt = Ui.button(this, "إظهار النص على الشاشة: " + (s.getBoolean("ph_text", false) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);

@@ -23,7 +23,7 @@ public class Memory {
         return b;
     }
 
-    static boolean syncEnabled(Context c) { return Store.sp(c).getBoolean("mem_sync", false); }
+    static boolean syncEnabled(Context c) { return Account.cloudAllowed(c) && Store.sp(c).getBoolean("mem_sync", false); }
     static void setSync(Context c, boolean on) {
         Store.sp(c).edit().putBoolean("mem_sync", on).apply();
         if (!on) { Store.sp(c).edit().remove("mem").remove("mem_status").remove("sync_at").apply(); LocalMemory.dropSynced(c); }
@@ -79,6 +79,12 @@ public class Memory {
             ci.init(Cipher.DECRYPT_MODE, new SecretKeySpec(hex(KEYHEX), "AES"), new GCMParameterSpec(128, iv));
             pt = new String(ci.doFinal(ct), "UTF-8");
         } catch (Throwable e) { return done(c, "decrypt", 0); } // a bad or tampered file is rejected, nothing is stored
+        return apply(c, pt);
+    }
+
+    /** Validates and merges a decrypted snapshot (from the Drive file, or from an authenticated mailbox frame). Same rules either way. */
+    static String apply(Context c, String pt) {
+        if (!syncEnabled(c)) return "off";
         try {
             JSONObject snap = new JSONObject(pt);
             JSONArray items = snap.optJSONArray("items");

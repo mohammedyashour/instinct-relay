@@ -2106,7 +2106,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.82");
+        ver.setText("الإصدار 2.88");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
@@ -2162,6 +2162,17 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, -2);
         searchLp.bottomMargin = Ui.dp(this, 6);
         root.addView(search, searchLp);
+        // first thing in the settings list: link the website by QR (the user asked for it at the top)
+        LinearLayout linkTile = Ui.actionTile(this, R.drawable.ic_sec_sync, "ربط المتصفح", "سجّل دخول بمسح رمز QR، بدون كلمة سر ولا روابط", Ui.PRIMARY, Ui.SOFT);
+        linkTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, LinkDeviceActivity.class)); } });
+        LinearLayout.LayoutParams linkLp = new LinearLayout.LayoutParams(-1, -2);
+        linkLp.bottomMargin = Ui.dp(this, 4);
+        root.addView(linkTile, linkLp);
+        if (Account.isPublic()) {
+            LinearLayout acctTile = Ui.actionTile(this, R.drawable.ic_sec_sync, "ربط المساعد", "اربط جوالك بمساعدك Instinct (الحساب هو جوالك)", Ui.PRIMARY, Ui.SOFT);
+            acctTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, AccountActivity.class)); } });
+            root.addView(acctTile, linkLp);
+        }
         final java.util.ArrayList<View[]> groups = new java.util.ArrayList<View[]>();
         for (String[] g : GROUPS) {
             TextView gt = Ui.title(this, g[0], 13, Ui.PRIMARY);
@@ -2337,7 +2348,7 @@ public class MainActivity extends Activity {
         "عشان لما أدور على جوالك تطلع شاشة المنبه فوق القفل.",
         "عشان أقدر أدور على الاسم (مثل أبو العز) داخل جوالك. الأسماء ما بتطلع من الجهاز أبداً.",
         "عشان أتصل بالرقم اللي بتطلبه مني مباشرة.",
-        "عشان أسمعك لما تحكي مع فينكس (هاي فينكس). بيشتغل بس لما تشغّله إنت.",
+        "عشان أسمعك لما تشغّل نبض بالضغط. المايك ما بيشتغل لحاله ولا بالخلفية، والاستماع الدائم لـ«هاي فينكس» مطفي إلا إذا شغّلته إنت. لما يشتغل بيستخدم خدمة التعرف على الصوت بالجوال (SpeechRecognizer)، وعلى أغلب الجوالات هي Google فممكن الصوت يروح لخوادمها.",
         "عشان الخدمة ما تتوقف بالخلفية وتوصلك الأوامر على طول."};
 
     private boolean wizGranted(int i) {

@@ -24,7 +24,7 @@ public class OnboardingActivity extends Activity {
         {"التطبيق بيفحص كل فترة ملف أوامر على رابط Drive خاص، وبينفذ اللي بيوصله: منبه، نطق صوتي، تذكير، أو اتصال.",
          "بتتصل مباشرة عبر تطبيق الاتصال تبع النظام. التطبيق ما بيرسل رسائل SMS."},
         {"نبض (هاي فينكس) مساعد صوتي: أونلاين عن طريق Gemini بمفتاحك إنت، أو أوفلاين بنماذج بتنزلها بنفسك من الإعدادات.",
-         "وضع الأوفلاين ما بيرجع للإنترنت لحاله أبداً. الأوفلاين بيستهلك بطارية ومعالج، ودقة التقاط «هاي فينكس» لسا غير مجرّبة بكل الجوالات."},
+         "المايك ما بيشتغل إلا لما إنت تشغّل نبض بالضغط. الاستماع الدائم لـ«هاي فينكس» مطفي افتراضياً وخيار اختياري، وإذا شغّلته التطبيق بيستخدم خدمة التعرف على الصوت بالجوال (SpeechRecognizer) وعلى أغلب الجوالات هي خدمة Google فممكن الصوت يروح لخوادمها. وضع الأوفلاين ما بيرجع للإنترنت لحاله أبداً. الأوفلاين بيستهلك بطارية ومعالج، ودقة التقاط «هاي فينكس» لسا غير مجرّبة بكل الجوالات."},
         {"كل إذن بيتطلب لسبب، وبتقدر ترفض أي واحد:\n• المايك: بس لما تشغّل نبض.\n• الاتصال وجهات الاتصال: للبحث عن الاسم داخل جوالك، والأسماء ما بتطلع منه.\n• الظهور فوق التطبيقات: للفقاعة العائمة.\n• استثناء البطارية: عشان الخدمة ما تتوقف.\n• الإشعارات وشاشة المنبه.",
          "صراحة عن الخصوصية: التطبيق بيتصل بالإنترنت لجلب الأوامر ولإرسال الرسائل اللي إنت بتبعتها للمساعد. مفتاح تشفير الذاكرة مدمج داخل التطبيق نفسه (تمويه مش حماية قوية)، ومفاتيح الـAPI محفوظة بإعدادات التطبيق بدون تشفير إضافي. رابط Drive لازم يضل خاص."},
         {"رح نمرّ على الأذونات وحدة وحدة، وبتقدر تتخطى أي وحدة وترجعلها لاحقاً.",
@@ -38,6 +38,12 @@ public class OnboardingActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (Account.isPublic()) { // the public build has no pre-set relay link: say what is true
+            BODY[4] = new String[]{BODY[4][0], "بعد الجولة بنعرض عليك ربط المساعد. بتقدر تتخطاه وتستخدم الميزات المحلية، وترجع تربطه من الإعدادات. وبتقدر تعيد الجولة من الإعدادات > النظام."};
+            BODY[3] = new String[]{BODY[3][0], "صراحة عن الخصوصية: قبل ما تربط حسابك التطبيق ما بيتصل بأي خادم تبعنا. بعد الربط بيتصل بصندوق بريد على خادم مجاني، والرسائل والذاكرة بتتشفّر على جوالك بمفتاح بيتولّد عندك وما بينحفظ عالخادم، فالخادم ما بيقدر يقراها. مفاتيح الـAPI اللي بتحطها محفوظة بإعدادات التطبيق على جوالك. وفي الوضع الأونلاين النص والمحادثة الأخيرة والمرفقات بتروح لـGemini. وللوصول الفوري والتطبيق مسكّر بنستخدم إشعارات Google (FCM): جوالك بيسجّل رمز إشعار عند Google وعند الخادم، والإشعار فاضي من المحتوى. وبتقدر تفك الربط وتمسح بياناتك من الخادم أي وقت."};
+            BODY[1] = new String[]{"بعد ما تربط حسابك (بمسح رمز QR) بيقدر مساعدك يبعتلك أوامر: منبه، نطق، اتصال.",
+                    "قبل الربط التطبيق ما بيتصل بأي خادم لجلب الأوامر. بتقدر تستخدم كل الميزات المحلية بدون ربط. الاتصال بيتم عبر تطبيق الاتصال تبع النظام، والتطبيق ما بيرسل رسائل SMS."};
+        }
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
@@ -93,6 +99,12 @@ public class OnboardingActivity extends Activity {
     private void finishIntro() {
         getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("onboarding_done", true).putBoolean("intro_seen", true).apply();
         if (!getIntent().getBooleanExtra("replay", false) && !getSharedPreferences("settings", MODE_PRIVATE).getBoolean("profile_done", false)) startActivity(new android.content.Intent(this, SetupActivity.class));
+        // public build, first run: offer the account link once, right after the intro (back or skip leaves everything local-only)
+        android.content.SharedPreferences st = getSharedPreferences("settings", MODE_PRIVATE);
+        if (Account.isPublic() && !Account.linked(this) && !getIntent().getBooleanExtra("replay", false) && !st.getBoolean("acct_prompted", false)) {
+            st.edit().putBoolean("acct_prompted", true).apply();
+            startActivity(new android.content.Intent(this, AccountActivity.class));
+        }
         finish();
     }
 

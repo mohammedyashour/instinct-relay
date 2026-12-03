@@ -50,7 +50,7 @@ public class PhoenixService extends Service {
         if (!running) repairMute();
         String act = in == null ? null : in.getAction();
         if (ACT_STOP.equals(act)) {
-            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_auto", false).apply(); // explicit stop: no auto restart until he turns it on again
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_listen", false).apply(); // explicit stop: no auto restart until he turns it on again
             running = false; h.removeCallbacksAndMessages(null); stopSpeechNow(); OfflineAi.stopRecording(); killRec(); busy = false; cmdMode = false;
             status("تم إيقاف الاستماع (التشغيل التلقائي مطفي)");
             PhoenixScreen.set("idle", "", "");
@@ -101,7 +101,7 @@ public class PhoenixService extends Service {
     static void userOpened(Context c) { c.getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", false).apply(); }
 
     static boolean wanted(Context c) {
-        return c.getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_auto", true)
+        return c.getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_listen", false)
             && !c.getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_swiped", false)
             && (Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED);
     }

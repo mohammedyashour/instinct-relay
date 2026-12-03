@@ -40,6 +40,19 @@ public class PollService extends Service {
     public static final String TOKEN = "YOUR_RELAY_TOKEN";
     public static volatile boolean running = false;
 
+    private static volatile PollService inst;
+    /** Right after linking (or any time cloud turns on): poll now and open the socket, no app restart needed. */
+    static void kick(Context c) { kick(c, true); }
+    /** fast=false (push wake): only make sure the service is up; no 20 s polling window. */
+    static void kick(Context c, boolean fast) {
+        try {
+            if (fast) c.getSharedPreferences("settings", MODE_PRIVATE).edit().putLong("fast_until", System.currentTimeMillis() + 120000L).apply();
+            PollService p = inst;
+            if (p != null && p.worker != null) { if (fast) { p.worker.removeCallbacks(p.pollLoop); p.worker.post(p.pollLoop); } }
+            else { Intent i = new Intent(c, PollService.class); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); }
+        } catch (Throwable ignored) {}
+    }
+
     private HandlerThread thread;
     private Handler worker;
     private Handler main;
@@ -56,6 +69,7 @@ public class PollService extends Service {
             doPoll();
             SharedPreferences ss = settings(PollService.this);
             long gap = System.currentTimeMillis() < ss.getLong("fast_until", 0) ? 5000L : ss.getLong("poll_ms", 30000L);
+            if (Account.isPublic()) gap = Math.max(gap, System.currentTimeMillis() < ss.getLong("fast_until", 0) ? 20000L : 300000L); // free-plan budget: 5 min background, 20 s while chatting
             if (worker != null) worker.postDelayed(this, gap);
         }
     };
@@ -206,6 +220,7 @@ public class PollService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        inst = this;
         if (!alarmActive) restoreAlarmVol(this); // a process killed during an alarm left the alarm volume raised
         main = new Handler(Looper.getMainLooper());
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
@@ -249,6 +264,8 @@ public class PollService extends Service {
 
     @Override public void onDestroy() {
         running = false;
+        if (inst == this) inst = null;
+        PhoneSocket.stop();
         if (worker != null) { worker.removeCallbacks(pollLoop); worker.removeCallbacks(tickLoop); }
         if (thread != null) thread.quitSafely();
         try { if (ringtone != null) ringtone.stop(); } catch (Exception ignored) {}
@@ -261,9 +278,15 @@ public class PollService extends Service {
         try { // keep Hey Phoenix alive: restart it (best allowed route) if it died, at most every 2 minutes
             if (PhoenixService.wanted(this) && !PhoenixService.running && System.currentTimeMillis() - phTry > 120000L) { phTry = System.currentTimeMillis(); PhoenixService.startBest(this); }
         } catch (Throwable ignored) {}
+        if (!Account.cloudAllowed(this)) return; // public build, not linked yet: no network call to any relay
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "instinct:poll");
         wl.acquire(20000L);
+        if (Account.isPublic()) { // linked public build: per-phone mailbox instead of the shared Drive file
+            try { PhoneSocket.start(this); BgPollWorker.ensure(this); Push.ensure(this); } catch (Throwable ignored) {}
+            try { synchronized (Mailbox.class) { Mailbox.pollOnce(this, 0); } } finally { try { wl.release(); } catch (Throwable ignored) {} }
+            return;
+        }
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(RELAY_URL).openConnection();
             c.setInstanceFollowRedirects(true);
