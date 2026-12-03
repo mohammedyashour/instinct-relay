@@ -18,7 +18,7 @@ public class Uplink {
     static SharedPreferences sp(Context c) { return c.getSharedPreferences("settings", Context.MODE_PRIVATE); }
 
     static boolean configured(Context c) {
-        return sp(c).getString("uplink_url", "").startsWith("https://docs.google.com/forms/")
+        return Account.cloudAllowed(c) && sp(c).getString("uplink_url", "").startsWith("https://docs.google.com/forms/")
                 && sp(c).getString("uplink_entry", "").startsWith("entry.");
     }
 

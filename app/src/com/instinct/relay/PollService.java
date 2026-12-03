@@ -261,6 +261,7 @@ public class PollService extends Service {
         try { // keep Hey Phoenix alive: restart it (best allowed route) if it died, at most every 2 minutes
             if (PhoenixService.wanted(this) && !PhoenixService.running && System.currentTimeMillis() - phTry > 120000L) { phTry = System.currentTimeMillis(); PhoenixService.startBest(this); }
         } catch (Throwable ignored) {}
+        if (!Account.cloudAllowed(this)) return; // public build, not linked yet: no network call to any relay
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "instinct:poll");
         wl.acquire(20000L);

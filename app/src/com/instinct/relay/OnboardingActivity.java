@@ -38,6 +38,10 @@ public class OnboardingActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (Account.isPublic()) { // the public build has no pre-set relay link: say what is true
+            BODY[1] = new String[]{"بعد ما تربط حسابك (بمسح رمز QR) بيقدر مساعدك يبعتلك أوامر: منبه، نطق، اتصال.",
+                    "قبل الربط التطبيق ما بيتصل بأي خادم لجلب الأوامر. بتقدر تستخدم كل الميزات المحلية بدون ربط. الاتصال بيتم عبر تطبيق الاتصال تبع النظام، والتطبيق ما بيرسل رسائل SMS."};
+        }
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);

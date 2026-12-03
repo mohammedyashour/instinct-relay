@@ -23,7 +23,7 @@ public class Memory {
         return b;
     }
 
-    static boolean syncEnabled(Context c) { return Store.sp(c).getBoolean("mem_sync", false); }
+    static boolean syncEnabled(Context c) { return Account.cloudAllowed(c) && Store.sp(c).getBoolean("mem_sync", false); }
     static void setSync(Context c, boolean on) {
         Store.sp(c).edit().putBoolean("mem_sync", on).apply();
         if (!on) { Store.sp(c).edit().remove("mem").remove("mem_status").remove("sync_at").apply(); LocalMemory.dropSynced(c); }
