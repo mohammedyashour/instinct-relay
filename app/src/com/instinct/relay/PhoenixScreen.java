@@ -203,6 +203,9 @@ public class PhoenixScreen extends Activity {
     }
 
     @Override protected void onDestroy() {
+        // leaving the Phoenix screen silences it: no background playback
+        try { Orus.stop(); } catch (Throwable ignored) {}
+        try { if (PhoenixService.running) startService(new Intent(this, PhoenixService.class).setAction(PhoenixService.ACT_HALT)); } catch (Throwable ignored) {}
         h.removeCallbacksAndMessages(null);
         if (cur == this) cur = null;
         super.onDestroy();

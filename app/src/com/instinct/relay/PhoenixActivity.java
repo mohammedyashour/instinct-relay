@@ -89,6 +89,7 @@ public class PhoenixActivity extends Activity {
         TextView auto = Ui.button(this, "التشغيل التلقائي: " + (s.getBoolean("ph_auto", true) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);
         auto.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             boolean n = !s.getBoolean("ph_auto", true); s.edit().putBoolean("ph_auto", n).apply();
+            if (!n && PhoenixService.running) startService(new Intent(PhoenixActivity.this, PhoenixService.class).setAction(PhoenixService.ACT_STOP)); // switching it off really stops it
             ((TextView) v).setText("التشغيل التلقائي: " + (n ? "شغال" : "مطفي") + " (اضغط للتبديل)");
             if (n && hasMic()) startPhoenix(false);
         } });

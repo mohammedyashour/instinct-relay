@@ -1824,11 +1824,12 @@ public class MainActivity extends Activity {
     }
 
     private TextToSpeech pickTts;
+    @Override protected void onDestroy() { try { if (pickTts != null) { pickTts.stop(); pickTts.shutdown(); pickTts = null; } } catch (Exception ignored) {} super.onDestroy(); }
 
     private void pickEngine() {
         try {
             final SharedPreferences s = getSharedPreferences("settings", MODE_PRIVATE);
-            final java.util.List<TextToSpeech.EngineInfo> engs = new TextToSpeech(this, null).getEngines();
+            TextToSpeech probe = new TextToSpeech(this, null); final java.util.List<TextToSpeech.EngineInfo> engs = probe.getEngines(); try { probe.shutdown(); } catch (Exception ignored) {}
             String[] names = new String[engs.size() + 1];
             final String[] pk = new String[engs.size() + 1];
             names[0] = "الافتراضي"; pk[0] = "";
@@ -2050,7 +2051,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.76");
+        ver.setText("الإصدار 2.77");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);

@@ -50,6 +50,7 @@ public class PhoenixService extends Service {
         String act = in == null ? null : in.getAction();
         if (ACT_STOP.equals(act)) {
             getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_auto", false).apply(); // explicit stop: no auto restart until he turns it on again
+            running = false; h.removeCallbacksAndMessages(null); stopSpeechNow(); OfflineAi.stopRecording(); killRec(); busy = false; cmdMode = false;
             status("تم إيقاف الاستماع (التشغيل التلقائي مطفي)");
             PhoenixScreen.set("idle", "", "");
             stopSelf(); return START_NOT_STICKY;
@@ -262,7 +263,7 @@ public class PhoenixService extends Service {
                 if (wake && cmdMode) { h.postDelayed(relisten, 50); return; } // he tapped Phoenix while it was waiting: go straight to the conversation
                 if (ee != null) {
                     if (wake) { status(ee); h.postDelayed(relisten, 15000); return; }
-                    cmdMode = false; deliver(ctx, ee, ""); return;
+                    cmdMode = false; deliverOnce(ctx, ee); return;
                 }
                 if (wake) {
                     String n = PollService.normAr(hh);
@@ -473,6 +474,23 @@ public class PhoenixService extends Service {
         return "لأن ما في اتصال";
     }
 
+    /** Speaks a setup/error notice a single time and goes back to idle. It never re-listens in conversation mode, so an error cannot repeat itself in a loop. */
+    private void deliverOnce(final android.content.Context ctx, final String say) {
+        h.post(new Runnable() { @Override public void run() { unquietNow(); } });
+        PhoenixScreen.set("speaking", "", say);
+        final Runnable done = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() {
+            busy = false; cmdMode = false; PhoenixScreen.set("idle", null, null);
+            if (running) h.postDelayed(relisten, 15000);
+        } }); } };
+        speakChunks(ctx, chunk(say), 0, done);
+    }
+
+    /** Stops every kind of speech right now (cloud voice, on-device voice, system voice). */
+    private void stopSpeechNow() {
+        try { Orus.stop(); } catch (Throwable ignored) {}
+        try { if (sysTts != null) sysTts.stop(); } catch (Throwable ignored) {}
+    }
+
     private void deliver(final android.content.Context ctx, final String say, final String q) {
         h.post(new Runnable() { @Override public void run() { unquietNow(); } });
         PhoenixScreen.set("speaking", q, say);
@@ -538,6 +556,7 @@ public class PhoenixService extends Service {
 
     // app swiped away: some phones stop the service with it. Ask the system to start it again in a moment (only if auto-start is on and he did not stop it)
     @Override public void onTaskRemoved(Intent rootIntent) {
+        h.removeCallbacksAndMessages(null); stopSpeechNow(); busy = false; cmdMode = false;
         try {
             if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_auto", true)) {
                 Intent i = new Intent(this, PhoenixService.class);
@@ -553,6 +572,7 @@ public class PhoenixService extends Service {
     @Override public void onDestroy() {
         running = false;
         h.removeCallbacksAndMessages(null);
+        stopSpeechNow(); OfflineAi.stopRecording();
         killRec();
         try { if (sysTts != null) sysTts.shutdown(); } catch (Exception ignored) {}
         unquietNow(); super.onDestroy();
