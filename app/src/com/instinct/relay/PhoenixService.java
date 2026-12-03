@@ -252,23 +252,31 @@ public class PhoenixService extends Service {
         final android.content.Context ctx = getApplicationContext();
         if (!wake) PhoenixScreen.set("listening", "", "");
         new Thread(new Runnable() { @Override public void run() {
-            String heard = ""; String err = null;
+            String heard = ""; String err = null; boolean nr = false;
             try {
-                if (!OfflineAi.ready(ctx)) err = "الوضع أوفلاين بس النماذج مو جاهزة. نزّلها من صفحة فينكس بدون إنترنت.";
+                if (!OfflineAi.ready(ctx)) { nr = true; err = "الوضع أوفلاين بس النماذج مو جاهزة. نزّلها من صفحة فينكس بدون إنترنت."; }
                 else {
                     float[] pcm = OfflineAi.record(ctx, null);
                     if (pcm != null) { if (!wake) PhoenixScreen.set("thinking", "", ""); heard = OfflineAi.transcribe(ctx, pcm); }
                 }
             } catch (Throwable t) { err = "تعذر فهم الكلام بدون إنترنت."; status("خطأ الأوفلاين: " + String.valueOf(t.getMessage())); }
-            final String hh = heard, ee = err;
+            final String hh = heard, ee = err; final boolean notReady = nr;
             h.post(new Runnable() { @Override public void run() {
                 busy = false; wakeRec = false;
                 if (!running) return;
                 if (wake && cmdMode) { h.postDelayed(relisten, 50); return; } // he tapped Phoenix while it was waiting: go straight to the conversation
                 if (ee != null) {
-                    if (wake) { status(ee + " (فينكس واقف لحد ما تفتح التطبيق)"); getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", true).apply(); stopSelf(); return; }
-                    cmdMode = false; deliverOnce(ctx, ee); return;
+                    if (notReady) {
+                        // only "models not ready" is a full stop: nothing can work until he downloads them
+                        if (wake) { status(ee + " (فينكس واقف لحد ما تفتح التطبيق)"); getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", true).apply(); tapNote(PhoenixService.this); stopSelf(); return; }
+                        cmdMode = false; deliverOnce(ctx, ee, true); return;
+                    }
+                    // transient error (mic / recognition hiccup): say it once and keep listening with a back-off
+                    errStreak++;
+                    if (wake) { status(ee); h.postDelayed(relisten, Math.min(30000L, 2000L * errStreak)); return; }
+                    cmdMode = false; deliverOnce(ctx, ee, false); return;
                 }
+                errStreak = 0;
                 if (wake) {
                     String n = PollService.normAr(hh);
                     Matcher m = WAKE.matcher(n);
@@ -479,12 +487,14 @@ public class PhoenixService extends Service {
     }
 
     /** Speaks a setup/error notice a single time and goes back to idle. It never re-listens in conversation mode, so an error cannot repeat itself in a loop. */
-    private void deliverOnce(final android.content.Context ctx, final String say) {
+    private void deliverOnce(final android.content.Context ctx, final String say, final boolean stopAfter) {
         h.post(new Runnable() { @Override public void run() { unquietNow(); } });
         PhoenixScreen.set("speaking", "", say);
         final Runnable done = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() {
             busy = false; cmdMode = false; PhoenixScreen.set("idle", null, null);
-            if (running) { getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", true).apply(); stopSelf(); }
+            if (!running) return;
+            if (stopAfter) { getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", true).apply(); tapNote(PhoenixService.this); stopSelf(); }
+            else h.postDelayed(relisten, Math.min(30000L, 2000L * Math.max(1, errStreak)));
         } }); } };
         speakChunks(ctx, chunk(say), 0, done);
     }
