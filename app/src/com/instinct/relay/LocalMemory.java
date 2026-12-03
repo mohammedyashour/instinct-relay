@@ -51,7 +51,7 @@ public class LocalMemory {
         save(c, l);
     }
 
-    static synchronized void clear(Context c) { Store.sp(c).edit().remove("local_mem").apply(); }
+    static synchronized void clear(Context c) { Store.sp(c).edit().remove("local_mem").remove("local_mem_bak").apply(); }
 
     static boolean useInAi(Context c) { return Store.sp(c).getBoolean("local_mem_ai", true); }
 
