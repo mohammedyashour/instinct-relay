@@ -57,6 +57,9 @@ public class AccountActivity extends Activity {
         TextView link = Ui.button(this, "ربط الحساب / إصدار رمز جديد", true);
         link.setOnClickListener(v -> askLock("link"));
         root.addView(link);
+        TextView dc = Ui.button(this, "تأكد إن الأوامر بتوصل والتطبيق مسكّر", false);
+        dc.setOnClickListener(v -> startActivity(new Intent(this, DeliveryCheckActivity.class)));
+        root.addView(dc);
         TextView unlink = Ui.button(this, "فصل المساعد", false);
         unlink.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("فصل المساعد؟ بيتوقف عن إرسال الأوامر فوراً.")
                 .setPositiveButton("فصل", (d, w) -> {
@@ -163,7 +166,10 @@ public class AccountActivity extends Activity {
                         try { ClipData cur = fcm.getPrimaryClip(); if (cur == null || cur.getItemCount() == 0 || cur.getItemAt(0).getText() == null || !blob.contentEquals(cur.getItemAt(0).getText())) return; if (android.os.Build.VERSION.SDK_INT >= 28) fcm.clearPrimaryClip(); else fcm.setPrimaryClip(ClipData.newPlainText("", "")); } catch (Throwable ignored) {}
                     }, 60000);
                 })
-                .setNeutralButton("مشاركة", null).setNegativeButton("تم", null).create();
+                .setNeutralButton("مشاركة", null).setNegativeButton("تم", (dd, ww) -> {
+                    android.content.SharedPreferences sp = getSharedPreferences("settings", MODE_PRIVATE);
+                    if (!sp.getBoolean("delivery_check_shown", false)) { sp.edit().putBoolean("delivery_check_shown", true).apply(); startActivity(new Intent(this, DeliveryCheckActivity.class)); }
+                }).create();
         dlg.getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE);
         dlg.show();
         // share: stays open (the code is shown only once). Goes to the app the user picks; that app keeps it in its history.
