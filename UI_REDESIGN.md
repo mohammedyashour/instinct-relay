@@ -33,3 +33,12 @@ Polling, alarm playback, text-to-speech, WhatsApp hand-off, prayer calculations,
 
 A full Android build and real-device visual QA have not been run in this environment. Before release, verify Gradle dependency resolution, API 26 and current Android devices, all six destinations, Arabic RTL layout, keyboard/composer behavior, dynamic screen refresh, alarms, reminders, relay service, privacy lock and encrypted backup.
 
+
+## December 2026 visual-system pass
+
+- Refined the shared forest-green / warm-neutral palette and semantic color tokens.
+- Standardized shared surfaces, cards, action tiles, badges, form fields, buttons and selection states through `Ui`.
+- Updated the six-destination bottom navigation with clearer active-state contrast and larger touch targets.
+- Unified shared page headers, spacing and typography across Home, Chat, Memory, Sync, Health, AI, Reminders, Command Log, Habits and Settings.
+- Standalone flows that use the shared `Ui` helpers inherit the same tokens and component styling; existing app logic and local-first data behavior remain unchanged.
+- Kept the implementation on native Android Views and the existing Material Components stack; no Compose migration or new UI framework was introduced.
