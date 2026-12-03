@@ -79,6 +79,15 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        try { // one time: undo any notification/system mute an older version of this app left behind
+            android.content.SharedPreferences sp = getSharedPreferences("settings", MODE_PRIVATE);
+            if (!sp.getBoolean("unmute_ns_done", false)) {
+                android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+                am.adjustStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION, android.media.AudioManager.ADJUST_UNMUTE, 0);
+                am.adjustStreamVolume(android.media.AudioManager.STREAM_SYSTEM, android.media.AudioManager.ADJUST_UNMUTE, 0);
+                sp.edit().putBoolean("unmute_ns_done", true).apply();
+            }
+        } catch (Throwable ignored) {}
         String died = CrashLog.openingNow(this);
         if (!died.isEmpty()) {
             // last run ended while this screen was opening: remember it and use the minimal version of that screen
@@ -2097,7 +2106,7 @@ public class MainActivity extends Activity {
         tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
         sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.81");
+        ver.setText("الإصدار 2.82");
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);

@@ -47,6 +47,7 @@ public class PhoenixService extends Service {
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent in, int flags, int id) {
+        if (!running) repairMute();
         String act = in == null ? null : in.getAction();
         if (ACT_STOP.equals(act)) {
             getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_auto", false).apply(); // explicit stop: no auto restart until he turns it on again
@@ -173,19 +174,30 @@ public class PhoenixService extends Service {
 
     private void beep() { try { new ToneGenerator(AudioManager.STREAM_MUSIC, 80).startTone(ToneGenerator.TONE_PROP_BEEP, 150); } catch (Exception ignored) {} }
 
-    // Google's recognizer plays start/stop sounds on the media/notification/system streams. We mute those streams for a moment around each start and stop,
-    // and only unmute what we muted ourselves. This cannot be guaranteed on every phone (some play the sound from the Google app on another route).
-    private final boolean[] mutedByUs = new boolean[3];
-    private final int[] QS = {AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM};
+    // Google's recognizer plays start/stop sounds. We only ever touch the MEDIA stream for that, briefly, never notification/system/ring (his notification sounds
+    // must not be muted by this app), never while other media is playing, and we remember in prefs that we muted it so a killed process can undo it on the next start.
+    private final boolean[] mutedByUs = new boolean[1];
+    private final int[] QS = {AudioManager.STREAM_MUSIC};
+    private void setMutedFlag(boolean v) { try { getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_muted_by_us", v).apply(); } catch (Throwable ignored) {} }
+    /** Undo a media mute left behind by a previous process that died while muted. Only acts when our own flag says we muted it. */
+    private void repairMute() {
+        try {
+            if (!getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_muted_by_us", false)) return;
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+        } catch (Throwable ignored) {}
+        setMutedFlag(false);
+    }
     private final Runnable unquiet = new Runnable() { @Override public void run() { unquietNow(); } };
     private void quiet(long ms) {
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am.isMusicActive()) { h.removeCallbacks(unquiet); h.postDelayed(unquiet, ms); return; } // someone is playing media: leave it alone
             for (int k = 0; k < QS.length; k++) {
                 if (mutedByUs[k]) continue;
                 try {
                     if (android.os.Build.VERSION.SDK_INT >= 23 && am.isStreamMute(QS[k])) continue;
-                    am.adjustStreamVolume(QS[k], AudioManager.ADJUST_MUTE, 0); mutedByUs[k] = true;
+                    am.adjustStreamVolume(QS[k], AudioManager.ADJUST_MUTE, 0); mutedByUs[k] = true; setMutedFlag(true);
                 } catch (Throwable ignored) {}
             }
         } catch (Throwable ignored) {}
@@ -197,6 +209,7 @@ public class PhoenixService extends Service {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             for (int k = 0; k < QS.length; k++) if (mutedByUs[k]) { try { am.adjustStreamVolume(QS[k], AudioManager.ADJUST_UNMUTE, 0); } catch (Throwable ignored) {} mutedByUs[k] = false; }
         } catch (Throwable ignored) {}
+        setMutedFlag(false);
     }
 
     private void killRec() {

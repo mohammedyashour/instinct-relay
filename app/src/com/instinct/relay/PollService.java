@@ -206,6 +206,7 @@ public class PollService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        if (!alarmActive) restoreAlarmVol(this); // a process killed during an alarm left the alarm volume raised
         main = new Handler(Looper.getMainLooper());
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) {
@@ -388,6 +389,22 @@ public class PollService extends Service {
     static volatile boolean alarmActive = false;
     static String alarmReason = "منبه من إنستينكت";
     private static Context alarmCtx;
+    /** The alarm stream volume before an alarm raised it. Persisted so a killed process can still put it back. */
+    private static void saveAlarmVol(Context ctx, AudioManager am) {
+        SharedPreferences s = settings(ctx);
+        if (s.getInt("alarm_vol_saved", -1) >= 0) return; // already saved by an alarm still ringing
+        s.edit().putInt("alarm_vol_saved", am.getStreamVolume(AudioManager.STREAM_ALARM)).apply();
+    }
+    static void restoreAlarmVol(Context ctx) {
+        try {
+            SharedPreferences s = settings(ctx);
+            int v = s.getInt("alarm_vol_saved", -1);
+            if (v < 0) return;
+            AudioManager am = (AudioManager) ctx.getSystemService(AUDIO_SERVICE);
+            am.setStreamVolume(AudioManager.STREAM_ALARM, v, 0);
+            s.edit().remove("alarm_vol_saved").apply();
+        } catch (Throwable ignored) {}
+    }
 
     static void executeAlarm(Context ctx) { executeAlarm(ctx, "منبه من إنستينكت"); }
 
@@ -422,6 +439,7 @@ public class PollService extends Service {
             AudioManager am = (AudioManager) ctx.getSystemService(AUDIO_SERVICE);
             int max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
             int level = vol == 1 ? (int) (max * 0.6) : vol == 2 ? (int) (max * 0.3) : max;
+            saveAlarmVol(ctx, am);
             am.setStreamVolume(AudioManager.STREAM_ALARM, level, 0);
             Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
             if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
@@ -1061,6 +1079,7 @@ public class PollService extends Service {
 
     static void stopAll() {
         alarmActive = false;
+        if (alarmCtx != null) restoreAlarmVol(alarmCtx);
         try { if (alarmCtx != null) ((NotificationManager) alarmCtx.getSystemService(NOTIFICATION_SERVICE)).cancel(99); } catch (Exception ignored) {}
         try { if (ringtone != null && ringtone.isPlaying()) ringtone.stop(); } catch (Exception ignored) {}
         try { if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) {}
