@@ -31,5 +31,5 @@ dependencies {
     implementation 'androidx.core:core:1.13.1'
     implementation files('libs/sherpa-onnx-classes.jar')
     implementation 'org.apache.commons:commons-compress:1.26.2'
-    implementation 'com.tom-roush:pdfbox-android:2.0.27.0' // Apache-2.0, offline PDF text extraction
+    implementation('com.tom-roush:pdfbox-android:2.0.27.0') { exclude group: 'org.bouncycastle' } // Apache-2.0, offline PDF text extraction
 }
