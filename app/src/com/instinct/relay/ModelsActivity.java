@@ -177,7 +177,7 @@ public class ModelsActivity extends Activity {
         boolean paused = !busy && !inst && llm && part.isFile() && part.length() > 0;
         boolean sel = llm && inst && m.id.equals(OfflineAi.chosenLlm(this));
         LinearLayout c = card(m.label, m.desc, license(m.id), m.mb, busy ? "ينزّل" : inst ? (sel ? "منزّل · مختار" : "منزّل") : paused ? "متوقف" : "غير منزّل");
-        if (busy) bar(c, OfflineAi.progress, OfflineAi.progress + "٪ · ينزّل الآن");
+        if (busy) bar(c, OfflineAi.progress, OfflineAi.progress == 0 && OfflineAi.note.length() > 0 ? OfflineAi.note : OfflineAi.progress + "٪ · ينزّل الآن");
         else if (paused) bar(c, (int) Math.min(99, part.length() * 100 / (m.mb * 1000000L)), "متوقف · بتقدر تكمل من وين وقف");
         LinearLayout acts = new LinearLayout(this); acts.setOrientation(LinearLayout.HORIZONTAL);
         TextView main;
@@ -213,7 +213,7 @@ public class ModelsActivity extends Activity {
         boolean busy = m.id.equals(OfflineVoice.busyId);
         boolean sel = inst && m.id.equals(OfflineVoice.selected(this));
         LinearLayout c = card(m.label, m.desc, license(m.id), m.mb, busy ? "ينزّل" : inst ? (sel ? "منزّل · مختار" : "منزّل") : "غير منزّل");
-        if (busy) bar(c, OfflineVoice.progress, OfflineVoice.progress + "٪ · ينزّل الآن");
+        if (busy) bar(c, OfflineVoice.progress, OfflineVoice.progress == 0 && OfflineVoice.note.length() > 0 ? OfflineVoice.note : OfflineVoice.progress + "٪ · ينزّل الآن");
         LinearLayout acts = new LinearLayout(this); acts.setOrientation(LinearLayout.HORIZONTAL);
         TextView main;
         if (busy) {
