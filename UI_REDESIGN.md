@@ -42,3 +42,4 @@ A full Android build and real-device visual QA have not been run in this environ
 - Unified shared page headers, spacing and typography across Home, Chat, Memory, Sync, Health, AI, Reminders, Command Log, Habits and Settings.
 - Standalone flows that use the shared `Ui` helpers inherit the same tokens and component styling; existing app logic and local-first data behavior remain unchanged.
 - Kept the implementation on native Android Views and the existing Material Components stack; no Compose migration or new UI framework was introduced.
+- Tuned secondary text for WCAG AA contrast on warm-white surfaces and raised shared body/value text sizes for easier reading.

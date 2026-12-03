@@ -27,7 +27,7 @@ public class Ui {
     public static final int BG = Color.rgb(246, 248, 245);
     public static final int CARD = Color.WHITE;
     public static final int TEXT = Color.rgb(20, 38, 30);
-    public static final int TEXT_DIM = Color.rgb(99, 115, 105);
+    public static final int TEXT_DIM = Color.rgb(95, 111, 100);
     public static final int DANGER = Color.rgb(181, 55, 49);
     public static final int BORDER = Color.rgb(228, 235, 229);
     public static final int SOFT = Color.rgb(234, 244, 237);
@@ -211,7 +211,7 @@ public class Ui {
     public static TextView label(Context c, String text) {
         TextView t = new TextView(c);
         t.setText(text);
-        t.setTextSize(14);
+        t.setTextSize(15);
         t.setTextColor(TEXT_DIM);
         t.setLineSpacing(dp(c, 4), 1f);
         t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
@@ -222,7 +222,7 @@ public class Ui {
     public static TextView value(Context c, String text) {
         TextView t = new TextView(c);
         t.setText(text);
-        t.setTextSize(15);
+        t.setTextSize(16);
         t.setTextColor(TEXT);
         t.setLineSpacing(dp(c, 4), 1f);
         t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
@@ -262,7 +262,7 @@ public class Ui {
     public static TextView option(Context c, String text) {
         TextView b = new TextView(c);
         b.setText(text);
-        b.setTextSize(13);
+        b.setTextSize(14);
         b.setGravity(Gravity.CENTER);
         b.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         int ph = dp(c, 10), pv = dp(c, 10);
