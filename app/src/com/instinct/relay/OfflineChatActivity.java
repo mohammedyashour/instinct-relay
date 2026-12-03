@@ -205,6 +205,14 @@ public class OfflineChatActivity extends Activity {
         if (req != REQ_ATTACH || res != RESULT_OK || data == null || data.getData() == null) return;
         final android.net.Uri u = data.getData();
         if (decoding) { toastUi("لسا عم أحوّل ملف، استنى"); return; }
+        if (!OfflineAi.offlineMode(this)) {
+            // online mode: the attachment's text is part of what is sent to Gemini - warn at the point of attaching
+            new android.app.AlertDialog.Builder(this).setTitle("تنبيه خصوصية").setMessage("أنت بوضع أونلاين: نص الملف المرفق بينبعت لـ Gemini مع رسالتك. بوضع أوفلاين ما بيطلع شي من جوالك.")
+                .setPositiveButton("أرفق", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                    new Thread(new Runnable() { @Override public void run() { readAttachment(u); } }).start(); } }) // never read a file on the UI thread
+                .setNegativeButton("إلغاء", null).show();
+            return;
+        }
         new Thread(new Runnable() { @Override public void run() { readAttachment(u); } }).start(); // never read a file on the UI thread
     }
 
