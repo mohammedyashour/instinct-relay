@@ -64,6 +64,7 @@ final class Mailbox {
             long ts = cmd.optLong("ts", 0), now = System.currentTimeMillis() / 1000L;
             long win = ("message".equals(ty) || "remind".equals(ty) || "memory".equals(ty)) ? 86400L : 600L; // same windows as the old relay
             if (ts <= 0 || now - ts > win || ts - now > 300L) return;
+            if ("get_settings".equals(ty)) { setMirror(c, mirrorOn(c)); return; } // the assistant asks for the current opt-in state: answer with it
             if ("chat_mirror".equals(ty)) { // opt-in only: dropped unless the user switched mirroring on, on THIS phone
                 if (!mirrorOn(c)) return;
                 String t = cmd.optString("text", "");
