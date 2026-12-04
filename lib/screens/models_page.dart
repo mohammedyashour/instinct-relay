@@ -64,7 +64,40 @@ class _ModelsPageState extends State<ModelsPage> {
     }
   }
 
+  Future<void> _describeImage() async {
+    HapticFeedback.selectionClick();
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('اختر صورة، وبعدها بيبدأ النموذج المحلي يوصفها (قد ياخذ دقيقة).')),
+    );
+    final res = await RelayApi.pickAndDescribe('صف هذه الصورة بالتفصيل.');
+    if (!mounted) return;
+    messenger.hideCurrentSnackBar();
+    final ok = res['ok'] == true;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ok ? 'وصف الصورة (محلي)' : 'تعذر وصف الصورة'),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            (ok ? res['text'] : res['error'])?.toString() ?? '',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إغلاق'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _act(String action, String key) async {
+    if (action == 'describe') {
+      await _describeImage();
+      return;
+    }
     HapticFeedback.selectionClick();
     final msg = await RelayApi.modelAction(action, key);
     if (mounted && msg.isNotEmpty && msg != 'ok') {
@@ -448,6 +481,14 @@ class _ModelCard extends StatelessWidget {
                       child: Text(selected ? 'مفعّل حالياً' : 'مثبت وجاهز'),
                     ),
                   ),
+                if (model['category'] == 'vision') ...[
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => onAction('describe'),
+                    icon: const Icon(Icons.image_search_rounded, size: 17),
+                    label: const Text('جرّب صورة'),
+                  ),
+                ],
                 if (isVoice) ...[
                   const SizedBox(width: 8),
                   OutlinedButton.icon(

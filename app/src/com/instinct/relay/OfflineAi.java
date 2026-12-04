@@ -47,7 +47,20 @@ public class OfflineAi {
             "c3608933eb6e5763b87f769bda40c204dc158333668c7af214644fe39da58627", "gguf", 230),
         new M("gemma1b", "Gemma 3 1B", "رخصة Gemma (شروط جوجل للاستخدام). أفضل من 270M بالعربية، بياخذ ذاكرة أكثر.",
             "https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf",
-            "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135", "gguf", 806)
+            "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135", "gguf", 806),
+        // Vision (image understanding): each model is two files, the language model and its mmproj. Apache-2.0, ggml-org.
+        new M("v256", "SmolVLM 256M (نموذج)", "", "https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/main/SmolVLM-256M-Instruct-Q8_0.gguf",
+            "2a31195d3769c0b0fd0a4906201666108834848db768af11de1d2cef7cd35e65", "vgguf", 176),
+        new M("v256p", "SmolVLM 256M (مُسقِط الصورة)", "", "https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/main/mmproj-SmolVLM-256M-Instruct-Q8_0.gguf",
+            "7e943f7c53f0382a6fc41b6ee0c2def63ba4fded9ab8ed039cc9e2ab905e0edd", "vgguf", 104),
+        new M("v500", "SmolVLM 500M (نموذج)", "", "https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF/resolve/main/SmolVLM-500M-Instruct-Q8_0.gguf",
+            "9d4612de6a42214499e301494a3ecc2be0abdd9de44e663bda63f1152fad1bf4", "vgguf", 437),
+        new M("v500p", "SmolVLM 500M (مُسقِط الصورة)", "", "https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF/resolve/main/mmproj-SmolVLM-500M-Instruct-Q8_0.gguf",
+            "d1eb8b6b23979205fdf63703ed10f788131a3f812c7b1f72e0119d5d81295150", "vgguf", 109),
+        new M("v22", "SmolVLM2 2.2B (نموذج)", "", "https://huggingface.co/ggml-org/SmolVLM2-2.2B-Instruct-GGUF/resolve/main/SmolVLM2-2.2B-Instruct-Q4_K_M.gguf",
+            "0cf76814555b8665149075b74ab6b5c1d428ea1d3d01c1918c12012e8d7c9f58", "vgguf", 1113),
+        new M("v22p", "SmolVLM2 2.2B (مُسقِط الصورة)", "", "https://huggingface.co/ggml-org/SmolVLM2-2.2B-Instruct-GGUF/resolve/main/mmproj-SmolVLM2-2.2B-Instruct-Q8_0.gguf",
+            "ae07ea1facd07dd3230c4483b63e8cda96c6944ad2481f33d531f79e892dd024", "vgguf", 593)
     };
     static M byId(String id) { for (M m : MODELS) if (m.id.equals(id)) return m; return null; }
 
@@ -122,7 +135,7 @@ public class OfflineAi {
             } else {
                 OfflineVoice.deleteAll(dst);
                 if (!arch.renameTo(dst)) throw new Exception("تعذر حفظ النموذج");
-                if (!prefs(ctx).contains("off_llm")) prefs(ctx).edit().putString("off_llm", m.id).apply();
+                if (m.kind.equals("gguf") && !prefs(ctx).contains("off_llm")) prefs(ctx).edit().putString("off_llm", m.id).apply();
             }
         } }, m.label, m.kind.equals("tar") ? 2.2 : 1.1);
     }

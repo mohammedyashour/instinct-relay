@@ -58,6 +58,9 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private static final String CHANNEL = "com.instinct.relay/app";
     private static final int REQUEST_EXPORT_BACKUP = 9411;
     private static final int REQUEST_IMPORT_BACKUP = 9412;
+    private static final int REQUEST_PICK_IMAGE = 9414;
+    private MethodChannel.Result pendingPickResult;
+    private String pendingPickPrompt = "";
     private static final int REQUEST_MIC_PHOENIX = 9413;
     private MethodChannel.Result backupResult;
     private String backupPassword;
@@ -107,6 +110,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "importBackup": chooseBackupImport(call, result); break;
                 // Models & Offline AI
                 case "modelsState": result.success(modelsState()); break;
+                case "pickAndDescribe": pickAndDescribe(call, result); break;
+                case "visionCancel": VisionAi.cancelRun(); result.success(true); break;
                 case "modelAction": modelAction(call, result); break;
                 case "openModels": startActivity(new Intent(this, ModelsActivity.class)); result.success(true); break;
                 case "openOfflineChat": startActivity(new Intent(this, OfflineChatActivity.class)); result.success(true); break;
@@ -221,6 +226,13 @@ public class FlutterBridgeActivity extends FlutterActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_PICK_IMAGE) {
+            MethodChannel.Result cb = pendingPickResult; pendingPickResult = null;
+            if (cb == null) return;
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) { cb.success(visionFail("ما اخترت صورة")); return; }
+            describePicked(data.getData(), pendingPickPrompt, cb);
+            return;
+        }
         if (requestCode != REQUEST_EXPORT_BACKUP && requestCode != REQUEST_IMPORT_BACKUP) return;
         MethodChannel.Result callback = backupResult;
         backupResult = null;
@@ -571,6 +583,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private static String modelLicense(String id) {
         switch (id) {
             case "asr": return "Moonshine Community";
+            case "v256": case "v500": case "v22": return "Apache-2.0";
             case "llm05": case "llm15": case "smol360": case "nabra": return "Apache-2.0";
             case "gemma270": case "gemma1b": return "Gemma Terms";
             case "supertonic3": return "MIT";
@@ -611,9 +624,17 @@ public class FlutterBridgeActivity extends FlutterActivity {
         String chosenVoice = OfflineVoice.selected(this);
         ArrayList<Map<String, Object>> list = new ArrayList<>();
         for (OfflineAi.M m : OfflineAi.MODELS) {
+            if ("vgguf".equals(m.kind)) continue;
             boolean inst = OfflineAi.installed(this, m);
             boolean llm = "gguf".equals(m.kind);
             list.add(modelEntry("ai:" + m.id, m.id, llm ? "chat" : "asr", m.label, m.desc, m.mb, inst, llm && inst && m.id.equals(chosenLlm), llm, OfflineAi.partOf(this, m)));
+        }
+        String chosenVis = VisionAi.chosen(this);
+        for (String[] t : VisionAi.TIERS) {
+            boolean inst = VisionAi.installed(this, t[0]);
+            Map<String, Object> e = modelEntry("ai:" + t[0], t[0], "vision", t[1], t[2], Integer.parseInt(t[3]), inst, inst && t[0].equals(chosenVis), true, OfflineAi.partOf(this, OfflineAi.byId(t[0])));
+            if (!Boolean.TRUE.equals(e.get("active")) && ModelDl.state("ai:" + t[0] + "p") != null) { ModelDl.S ps = ModelDl.state("ai:" + t[0] + "p"); e.put("active", true); e.put("progress", ps.progress); e.put("phase", ps.phase); }
+            list.add(e);
         }
         for (OfflineVoice.M m : OfflineVoice.MODELS) {
             boolean inst = OfflineVoice.installed(this, m);
@@ -630,11 +651,65 @@ public class FlutterBridgeActivity extends FlutterActivity {
         return out;
     }
 
+    /** Opens the system image picker (no storage permission needed), then describes the chosen picture with the offline vision model. */
+    private void pickAndDescribe(MethodCall call, MethodChannel.Result result) {
+        if (pendingPickResult != null) { result.success(visionFail("في عملية ثانية شغالة")); return; }
+        if (VisionAi.chosen(this).isEmpty()) { result.success(visionFail("نزّل نموذج رؤية أولاً من الإعدادات > النماذج")); return; }
+        pendingPickResult = result;
+        pendingPickPrompt = stringArg(call, "prompt");
+        try {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+            startActivityForResult(Intent.createChooser(i, "اختر صورة"), REQUEST_PICK_IMAGE);
+        } catch (Throwable e) { pendingPickResult = null; result.success(visionFail("تعذر فتح المعرض")); }
+    }
+
+    private Map<String, Object> visionFail(String msg) { Map<String, Object> m = new HashMap<>(); m.put("ok", false); m.put("error", msg); return m; }
+
+    private void describePicked(final Uri uri, final String prompt, final MethodChannel.Result cb) {
+        new Thread(() -> {
+            Map<String, Object> out;
+            try {
+                byte[] jpeg;
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                    o.inJustDecodeBounds = true;
+                    try (InputStream in2 = getContentResolver().openInputStream(uri)) { android.graphics.BitmapFactory.decodeStream(in2, null, o); }
+                    int s = 1; while (Math.max(o.outWidth, o.outHeight) / s > 1536) s *= 2;
+                    o = new android.graphics.BitmapFactory.Options(); o.inSampleSize = s;
+                    Bitmap b = android.graphics.BitmapFactory.decodeStream(in, null, o);
+                    if (b == null) throw new Exception("تعذر قراءة الصورة");
+                    int mx = Math.max(b.getWidth(), b.getHeight());
+                    if (mx > 1024) { float k = 1024f / mx; b = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * k)), Math.max(1, Math.round(b.getHeight() * k)), true); }
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    b.compress(Bitmap.CompressFormat.JPEG, 90, bos);
+                    jpeg = bos.toByteArray();
+                }
+                String text = VisionAi.describe(this, VisionAi.chosen(this), jpeg, prompt);
+                out = new HashMap<>(); out.put("ok", true); out.put("text", text); out.put("model", VisionAi.chosen(this));
+            } catch (Throwable e) { out = visionFail(e.getMessage() == null ? "فشل وصف الصورة" : e.getMessage()); }
+            final Map<String, Object> fin = out;
+            runOnUiThread(() -> cb.success(fin));
+        }).start();
+    }
+
     private void modelAction(MethodCall call, MethodChannel.Result result) {
         String action = stringArg(call, "action");
         String key = stringArg(call, "key");
         boolean isAi = key.startsWith("ai:");
         String id = isAi ? key.substring(3) : (key.startsWith("tts:") ? key.substring(4) : key);
+        if (isAi && VisionAi.isVision(id)) {
+            switch (action) {
+                case "download":
+                    if (!OfflineVoice.online(this)) { result.success("لا يوجد اتصال بالإنترنت للتنزيل"); return; }
+                    ModelDl.lastNotes.remove(key); ModelDl.lastNotes.remove(key + "p");
+                    VisionAi.download(this, id); result.success("ok"); return;
+                case "pause": ModelDl.pause(key); ModelDl.pause(key + "p"); result.success("ok"); return;
+                case "cancel": VisionAi.cancel(id); VisionAi.delete(this, id); result.success("ok"); return;
+                case "delete": VisionAi.delete(this, id); result.success("ok"); return;
+                case "select": VisionAi.select(this, id); result.success("ok"); return;
+                default: result.success("ok"); return;
+            }
+        }
         switch (action) {
             case "download":
                 if (!OfflineVoice.online(this)) { result.success("لا يوجد اتصال بالإنترنت للتنزيل"); return; }

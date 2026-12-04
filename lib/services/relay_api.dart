@@ -139,6 +139,14 @@ class RelayApi {
   static Future<void> setMirror(bool on) =>
       _channel.invokeMethod<void>('setMirror', {'on': on});
 
+  /// Opens the picker and describes the chosen image with the offline vision model. Returns {ok, text|error, model}.
+  static Future<Map<String, dynamic>> pickAndDescribe(String prompt) async {
+    final r = await _channel.invokeMethod<Object?>('pickAndDescribe', {'prompt': prompt});
+    return r is Map ? Map<String, dynamic>.from(r) : {'ok': false, 'error': 'لا يوجد رد'};
+  }
+
+  static Future<void> visionCancel() => _channel.invokeMethod<void>('visionCancel');
+
   static Future<bool> bootPending() async =>
       (await _channel.invokeMethod<bool>('bootPending')) ?? false;
 
