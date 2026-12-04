@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 270" width="520" height="540">
+        <!-- bushy tail, white tip -->
+        <path d="M52 270 C8 266 -12 214 10 176 C30 142 78 146 94 184 C108 220 92 262 52 270 Z" fill="#F59E0B"/>
+        <path d="M14 178 C2 198 6 232 28 254 C6 246 -8 210 4 182 Z" fill="#FEF3C7"/>
+        <!-- hoodie body -->
+        <path d="M92 168 C74 182 66 218 66 270 L196 270 C196 218 188 182 170 168 C152 154 110 154 92 168 Z" fill="#065F46"/>
+        <path d="M92 168 C110 154 152 154 170 168 L164 196 C144 184 118 184 98 196 Z" fill="#047857"/>
+        <path d="M122 200 L122 224 M142 200 L142 224" stroke="#34D399" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="132" cy="248" r="16" fill="#10B981"/>
+        <text x="132" y="257" font-size="22" font-weight="800" fill="#fff" text-anchor="middle" font-family="Noto Kufi Arabic">A</text>
+        <!-- waving arm -->
+        <path d="M172 178 C194 158 208 132 212 106 L236 112 C230 148 210 178 188 198 Z" fill="#047857"/>
+        <circle cx="228" cy="100" r="16" fill="#F59E0B"/>
+        <path d="M214 86 L208 74 M228 80 L226 66 M242 84 L248 72" stroke="#FDE68A" stroke-width="5" stroke-linecap="round"/>
+        <!-- head -->
+        <path d="M132 48 C96 48 76 76 76 108 C76 140 100 162 132 162 C164 162 188 140 188 108 C188 76 168 48 132 48 Z" fill="#F59E0B"/>
+        <!-- pointed ears with dark tips -->
+        <path d="M104 60 L84 12 L130 46 Z" fill="#F59E0B"/>
+        <path d="M84 12 L96 34 L106 26 Z" fill="#78350F"/>
+        <path d="M106 52 L96 28 L120 44 Z" fill="#FDE68A"/>
+        <path d="M160 60 L180 12 L134 46 Z" fill="#F59E0B"/>
+        <path d="M180 12 L168 34 L158 26 Z" fill="#78350F"/>
+        <path d="M158 52 L168 28 L144 44 Z" fill="#FDE68A"/>
+        <!-- muzzle -->
+        <path d="M132 106 C112 106 100 119 100 134 C100 150 114 162 132 162 C150 162 164 150 164 134 C164 119 152 106 132 106 Z" fill="#FEF3C7"/>
+        <!-- eyes -->
+        <circle cx="110" cy="96" r="7.5" fill="#1F2937"/>
+        <circle cx="154" cy="96" r="7.5" fill="#1F2937"/>
+        <circle cx="112.8" cy="93.2" r="2.6" fill="#fff"/>
+        <circle cx="156.8" cy="93.2" r="2.6" fill="#fff"/>
+        <!-- nose and smile -->
+        <ellipse cx="132" cy="122" rx="7" ry="5.2" fill="#1F2937"/>
+        <path d="M124 132 Q132 139 140 132" stroke="#1F2937" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+        <!-- cheek fur -->
+        <path d="M82 118 L94 122 L84 130 M182 118 L170 122 L180 130" stroke="#FEF3C7" stroke-width="4" fill="none" stroke-linecap="round"/>
+      </svg>
