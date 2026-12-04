@@ -101,11 +101,20 @@ final class Mailbox {
             JSONObject rep = new JSONObject().put("type", "rekey_ok").put("pub", PairCrypto.b64u(d[0])).put("ts", System.currentTimeMillis() / 1000L);
             String f = PairChannel.seal(c, ASSISTANT, "reply", "p2a", rep.toString().getBytes(StandardCharsets.UTF_8)); // still under the QR key
             if (f == null || PairApi.boxReply(f).code != 200) return; // leave pending: the assistant can retry within the window
-            PairChannel.forget(c, ASSISTANT); // counters restart under the new key
-            PairCrypto.saveDataKey(c, ASSISTANT, d[1]);
-            PairChannel.setSections(c, ASSISTANT, java.util.Arrays.asList("cmd", "reply", "mem"));
-            java.util.Arrays.fill(d[1], (byte) 0);
-            sp(c).edit().remove("boot_exp").commit();
+            try {
+                PairChannel.forget(c, ASSISTANT); // counters restart under the new key
+                PairCrypto.saveDataKey(c, ASSISTANT, d[1]);
+                PairChannel.setSections(c, ASSISTANT, java.util.Arrays.asList("cmd", "reply", "mem"));
+                byte[] chk = PairCrypto.loadDataKey(c, ASSISTANT); // read it back: the swap must really have happened
+                if (chk == null || !java.util.Arrays.equals(chk, d[1])) throw new IllegalStateException("swap");
+                java.util.Arrays.fill(d[1], (byte) 0);
+                sp(c).edit().remove("boot_exp").putString("rekey_diag", "ok").commit();
+                // proof for the assistant, sealed under the NEW key (counter 1): it only stores the link after it can open this
+                sendReply(c, new JSONObject().put("type", "link_ok").put("ts", System.currentTimeMillis() / 1000L));
+            } catch (Throwable e) {
+                sp(c).edit().putString("rekey_diag", "swap_failed").commit();
+                revokeAndForget(c); // never leave the phone half-linked
+            }
         } catch (Throwable ignored) {}
     }
 
