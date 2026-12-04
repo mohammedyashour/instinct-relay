@@ -18,3 +18,5 @@ android/.gradle/
 android/key.properties
 sdk/
 jdk*/
+app/libs/
+app/jniLibs/

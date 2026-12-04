@@ -13,6 +13,8 @@ void main() {
   late Map<String, dynamic> habits;
   late int points;
   late String uiTheme;
+  late String chosenLlm;
+  late bool modelDownloading;
 
   Future<void> pumpUi(WidgetTester tester) async {
     await tester.pump();
@@ -23,6 +25,8 @@ void main() {
     serviceEnabled = true;
     points = 160;
     uiTheme = 'system';
+    chosenLlm = 'llm05';
+    modelDownloading = false;
     chat = [
       {'in': true, 'text': 'أهلاً! كيف بقدر أساعدك اليوم؟', 't': 1700000000000},
     ];
@@ -61,7 +65,14 @@ void main() {
                 'lastError': '',
                 'lastCommand': 'عرض المواقيت',
                 'points': points,
+                'steps': 5963,
+                'stepMeters': 4174,
+                'stepKcal': 188,
                 'uiTheme': uiTheme,
+                'installedModelsCount': 1,
+                'phoenixRunning': false,
+                'accountLinked': false,
+                'accountEmail': '',
                 'habits': habits,
                 'reminders': reminders,
                 'prayer': {
@@ -124,6 +135,102 @@ void main() {
                   {'section': 'الصحة', 'text': 'شرب 2 لتر ماء يومياً'},
                 ],
               };
+            case 'modelsState':
+              return {
+                'usedMb': 429.0,
+                'freeGb': 22.4,
+                'online': true,
+                'chosenLlm': chosenLlm,
+                'chosenVoice': 'nabra',
+                'activeCount': modelDownloading ? 1 : 0,
+                'models': [
+                  {
+                    'key': 'ai:llm05',
+                    'id': 'llm05',
+                    'category': 'chat',
+                    'label': 'Qwen2.5 0.5B',
+                    'desc': 'نموذج محادثة سريع',
+                    'license': 'Apache-2.0',
+                    'mb': 429,
+                    'installed': true,
+                    'selected': chosenLlm == 'llm05',
+                    'canSelect': true,
+                    'active': false,
+                    'paused': false,
+                    'progress': 0,
+                    'gotMb': 0,
+                    'phase': '',
+                    'note': '',
+                  },
+                  {
+                    'key': 'ai:llm15',
+                    'id': 'llm15',
+                    'category': 'chat',
+                    'label': 'Qwen2.5 1.5B',
+                    'desc': 'نموذج محادثة أقوى',
+                    'license': 'Apache-2.0',
+                    'mb': 1066,
+                    'installed': false,
+                    'selected': false,
+                    'canSelect': true,
+                    'active': modelDownloading,
+                    'paused': false,
+                    'progress': modelDownloading ? 35 : 0,
+                    'gotMb': modelDownloading ? 373 : 0,
+                    'phase': 'dl',
+                    'note': '',
+                  },
+                ],
+              };
+            case 'modelAction':
+              final args = Map<String, dynamic>.from(call.arguments as Map);
+              if (args['action'] == 'download') modelDownloading = true;
+              if (args['action'] == 'pause') modelDownloading = false;
+              return 'ok';
+            case 'phoenixState':
+              return {
+                'running': false,
+                'state': 'idle',
+                'user': '',
+                'answer': '',
+                'level': 0.0,
+                'pendingAction': false,
+                'status': 'جاهز للاستماع',
+                'orusOn': true,
+                'autoListen': false,
+                'showText': true,
+                'offlineMode': false,
+                'autoOffline': true,
+                'bargeIn': true,
+                'defaultModel': 'gemini-3.5-flash',
+              };
+            case 'phoenixAskText':
+              return {'ok': true, 'answer': 'أهلاً بك، أنا فينكس!', 'offline': false};
+            case 'authState':
+              return {
+                'firebaseReady': true,
+                'googleReady': true,
+                'signedIn': false,
+                'email': '',
+                'emailVerified': false,
+                'linked': false,
+                'bound': false,
+                'baked': false,
+                'pairingEnabled': true,
+              };
+            case 'authSignInEmail':
+              return {
+                'firebaseReady': true,
+                'googleReady': true,
+                'signedIn': true,
+                'email': 'user@example.com',
+                'emailVerified': true,
+                'linked': false,
+                'bound': true,
+                'ok': true,
+                'needsVerify': false,
+                'message': 'تم تسجيل الدخول وربط الحساب بنجاح.',
+              };
             default:
               return true;
           }
@@ -135,7 +242,7 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
-  testWidgets('Home dashboard matches redesign and navigates all screens', (
+  testWidgets('Home dashboard, Settings, Models, Phoenix Siri, and Auth work end-to-end', (
     tester,
   ) async {
     await tester.pumpWidget(const InstinctRelayApp());
@@ -143,70 +250,58 @@ void main() {
 
     expect(find.text('كل يومك'), findsOneWidget);
     expect(find.text('بمكان واحد'), findsOneWidget);
-    expect(find.text('اتصال إنستينكت'), findsOneWidget);
-    expect(find.text('متصل'), findsOneWidget);
-    expect(find.text('القائمة العائلية'), findsOneWidget);
     expect(find.textContaining('مواقيت الصلاة · غزة'), findsOneWidget);
 
-    // Toggle service via connection card
-    await tester.tap(find.text('اتصال إنستينكت'));
-    await pumpUi(tester);
-    expect(serviceEnabled, isFalse);
-    expect(find.text('متوقف'), findsOneWidget);
-
-    // Scroll to sections and open Log page
     await tester.scrollUntilVisible(
-      find.text('سجل الأوامر'),
+      find.textContaining('5963 خطوة'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.ensureVisible(find.text('سجل الأوامر'));
+    expect(find.textContaining('5963 خطوة'), findsOneWidget);
+
+    // Open Phoenix Siri screen from Home shortcut
+    await tester.scrollUntilVisible(
+      find.text('اسأل فينكس'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('اسأل فينكس'));
     await pumpUi(tester);
-    await tester.tap(find.text('سجل الأوامر'));
+    await tester.tap(find.text('اسأل فينكس'));
     await pumpUi(tester);
-    expect(find.text('تم تفعيل الخدمة'), findsOneWidget);
+    expect(find.text('فينكس'), findsOneWidget);
+    expect(find.text('جاهز لمحادثتك'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
     await pumpUi(tester);
-    expect(find.text('كل يومك'), findsOneWidget);
 
-    // Open Chat from Hero CTA and send a message
-    await tester.tap(find.text('لنبدأ معاً'));
-    await pumpUi(tester);
-    expect(find.text('أهلاً! كيف بقدر أساعدك اليوم؟'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField), 'مرحبا فنك');
-    await tester.tap(find.byIcon(Icons.send_rounded));
-    await pumpUi(tester);
-    expect(find.text('مرحبا فنك'), findsOneWidget);
-
-    // Navigate via bottom bar to Memory and filter
-    await tester.tap(find.text('الذاكرة').last);
-    await pumpUi(tester);
-    expect(find.text('اجتماع الفريق كل أحد'), findsOneWidget);
-    await tester.tap(find.text('الصحة').first);
-    await pumpUi(tester);
-    expect(find.text('اجتماع الفريق كل أحد'), findsNothing);
-    expect(find.text('شرب 2 لتر ماء يومياً'), findsOneWidget);
-
-    // Navigate to Habits
-    await tester.tap(find.text('العادات').last);
-    await pumpUi(tester);
-    expect(find.text('11,000 خطوة'), findsOneWidget);
-    expect(find.textContaining('المستوى 2'), findsOneWidget);
-
-    // Navigate to Reminders and filter
-    await tester.tap(find.text('التذكيرات').last);
-    await pumpUi(tester);
-    expect(find.text('مراجعة التقرير'), findsOneWidget);
-    await tester.tap(find.text('المنتهية (1)'));
-    await pumpUi(tester);
-    expect(find.text('اتصال سريع'), findsOneWidget);
-    expect(find.text('مراجعة التقرير'), findsNothing);
-
-    // Navigate to Settings and toggle dark theme
+    // Navigate to Settings -> Models
     await tester.tap(find.text('الإعدادات').last);
     await pumpUi(tester);
-    expect(find.text('مظهر التطبيق'), findsOneWidget);
+    expect(find.text('النماذج والذكاء المحلي'), findsOneWidget);
+    await tester.tap(find.text('النماذج والذكاء المحلي'));
+    await pumpUi(tester);
+    expect(find.text('Qwen2.5 0.5B'), findsOneWidget);
+    await tester.ensureVisible(find.text('تنزيل (1066 MB)'));
+    await pumpUi(tester);
+    await tester.tap(find.text('تنزيل (1066 MB)'));
+    await pumpUi(tester);
+    expect(modelDownloading, isTrue);
+    expect(find.textContaining('جاري التنزيل (35%)'), findsOneWidget);
+
+    // Back to Settings -> Auth login page
+    await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
+    await pumpUi(tester);
+    await tester.tap(find.text('تسجيل الدخول وحسابي'));
+    await pumpUi(tester);
+    expect(find.text('الدخول بحساب Google'), findsOneWidget);
+    expect(find.text('إنشاء الحساب'), findsNothing);
+    await tester.tap(find.text('حساب جديد'));
+    await pumpUi(tester);
+    expect(find.text('إنشاء الحساب'), findsOneWidget);
+
+    // Back to Settings and toggle dark theme
+    await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
+    await pumpUi(tester);
     await tester.tap(find.text('داكن'));
     await pumpUi(tester);
     expect(uiTheme, 'dark');

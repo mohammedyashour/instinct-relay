@@ -26,7 +26,7 @@ public class Backup {
         o.put("rem", Store.get(c, "rem"));
         o.put("streaks", Streaks.load(c));
         o.put("pts", Points.load(c));
-        String mem = Store.sp(c).getString("mem", "");
+        String mem = Memory.rawSnapshot(c);
         if (mem.length() > 0) o.put("mem", mem);
         byte[] plain = o.toString().getBytes("UTF-8");
         SecureRandom r = new SecureRandom();
@@ -55,7 +55,7 @@ public class Backup {
         JSONObject pt = o.optJSONObject("pts");
         if (pt != null) Store.sp(c).edit().putString("pts", pt.toString()).apply();
         String mem = o.optString("mem", "");
-        if (mem.length() > 0) Store.sp(c).edit().putString("mem", mem).apply();
+        Memory.restoreSnapshot(c, mem);
         return (rem == null ? 0 : rem.length()) + "";
     }
 }

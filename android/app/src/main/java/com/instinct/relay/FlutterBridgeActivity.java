@@ -1,21 +1,29 @@
 package com.instinct.relay;
 
+import android.Manifest;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.os.Bundle;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.StatFs;
 
 import androidx.annotation.NonNull;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialException;
 
-import com.instinct.relay.PollService;
-import com.instinct.relay.Prayer;
-import com.instinct.relay.Store;
-import com.instinct.relay.Streaks;
-import com.instinct.relay.Points;
-import com.instinct.relay.Uplink;
-import com.instinct.relay.ScreenModeService;
-import com.instinct.relay.AskActivity;
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.GoogleAuthProvider;
+import com.google.firebase.auth.UserInfo;
 
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
@@ -25,23 +33,28 @@ import io.flutter.plugin.common.MethodChannel;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Calendar;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 
 public class FlutterBridgeActivity extends FlutterActivity {
     public static final String WA = "https://wa.me/YOUR_ASSISTANT_WHATSAPP_NUMBER";
     private static final String CHANNEL = "com.instinct.relay/app";
     private static final int REQUEST_EXPORT_BACKUP = 9411;
     private static final int REQUEST_IMPORT_BACKUP = 9412;
+    private static final int REQUEST_MIC_PHOENIX = 9413;
     private MethodChannel.Result backupResult;
     private String backupPassword;
+    private MethodChannel.Result pendingMicResult;
 
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine engine) {
@@ -53,6 +66,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
         if (settings.getBoolean("screen_mode", false) && ScreenModeService.canOverlay(this)) {
             ScreenModeService.start(this);
         }
+        StepTracker.sample(this, false);
     }
 
     private void handle(MethodCall call, MethodChannel.Result result) {
@@ -81,6 +95,39 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "systemInfo": result.success(systemInfo()); break;
                 case "exportBackup": chooseBackupExport(call, result); break;
                 case "importBackup": chooseBackupImport(call, result); break;
+                // Models & Offline AI
+                case "modelsState": result.success(modelsState()); break;
+                case "modelAction": modelAction(call, result); break;
+                case "openModels": startActivity(new Intent(this, ModelsActivity.class)); result.success(true); break;
+                case "openOfflineChat": startActivity(new Intent(this, OfflineChatActivity.class)); result.success(true); break;
+                // Phoenix Siri-like Assistant
+                case "phoenixState": result.success(phoenixState()); break;
+                case "phoenixAskVoice": phoenixAskVoice(result); break;
+                case "phoenixAskText": phoenixAskText(call, result); break;
+                case "phoenixConfirm": phoenixConfirm(call, result); break;
+                case "phoenixStop": phoenixStop(result); break;
+                case "phoenixToggleListen": phoenixToggleListen(call, result); break;
+                case "phoenixSaveConfig": phoenixSaveConfig(call, result); break;
+                case "openPhoenixScreen": PhoenixScreen.open(this); result.success(true); break;
+                case "openPhoenixSettings": startActivity(new Intent(this, PhoenixActivity.class)); result.success(true); break;
+                // Auth & Account Linking
+                case "authState": result.success(authState()); break;
+                case "authSignInGoogle": authSignInGoogle(call, result); break;
+                case "authSignInEmail": authSignInEmail(call, result); break;
+                case "authSignUpEmail": authSignUpEmail(call, result); break;
+                case "authVerifyAndBind": authVerifyAndBind(call, result); break;
+                case "authResetPassword": authResetPassword(call, result); break;
+                case "authSignOut": authSignOut(result); break;
+                case "accountAction": accountAction(call, result); break;
+                case "openAuth":
+                    startActivity(new Intent(this, AuthActivity.class).putExtra("mode", stringArg(call, "mode")));
+                    result.success(true);
+                    break;
+                case "openAccount": startActivity(new Intent(this, AccountActivity.class)); result.success(true); break;
+                // v2.92 native pages
+                case "openPrayer": startActivity(new Intent(this, PrayerActivity.class)); result.success(true); break;
+                case "openSteps": startActivity(new Intent(this, StepsActivity.class)); result.success(true); break;
+                case "openDeliveryCheck": startActivity(new Intent(this, DeliveryCheckActivity.class)); result.success(true); break;
                 default: result.notImplemented();
             }
         } catch (Exception e) {
@@ -96,8 +143,25 @@ public class FlutterBridgeActivity extends FlutterActivity {
             settings.edit().putBoolean("screen_mode_pending", false).putBoolean("screen_mode", true).apply();
             ScreenModeService.start(this);
         }
+        StepTracker.sample(this, false);
     }
 
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_MIC_PHOENIX && pendingMicResult != null) {
+            MethodChannel.Result cb = pendingMicResult;
+            pendingMicResult = null;
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startPhoenixService(true);
+                cb.success(true);
+            } else {
+                cb.success(false);
+            }
+        }
+    }
+
+    // ---------- Backup ----------
     private void chooseBackupExport(MethodCall call, MethodChannel.Result result) {
         backupPassword = stringArg(call, "password");
         if (backupPassword.length() < 8) { result.error("password", "كلمة السر يجب أن تكون 8 أحرف على الأقل", null); return; }
@@ -162,6 +226,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
         }).start();
     }
 
+    // ---------- Dashboard & Preferences ----------
     private Map<String, Object> dashboard() {
         SharedPreferences settings = getSharedPreferences("settings", MODE_PRIVATE);
         SharedPreferences relay = getSharedPreferences("relay", MODE_PRIVATE);
@@ -192,6 +257,28 @@ public class FlutterBridgeActivity extends FlutterActivity {
         data.put("focusStart", settings.getInt("focus_start", 900));
         data.put("focusEnd", settings.getInt("focus_end", 1410));
         data.put("uiTheme", settings.getString("ui_theme", "system"));
+        long steps = StepTracker.todaySteps(this);
+        data.put("steps", steps);
+        data.put("stepMeters", StepTracker.meters(steps));
+        data.put("stepKcal", StepTracker.kcal(this, steps));
+        data.put("phoenixRunning", PhoenixService.running);
+        data.put("chosenLlm", OfflineAi.chosenLlm(this));
+        data.put("chosenVoice", OfflineVoice.selected(this));
+        int installedCount = 0;
+        for (OfflineAi.M m : OfflineAi.MODELS) if (OfflineAi.installed(this, m)) installedCount++;
+        for (OfflineVoice.M m : OfflineVoice.MODELS) if (OfflineVoice.installed(this, m)) installedCount++;
+        data.put("installedModelsCount", installedCount);
+        data.put("accountLinked", Account.linked(this));
+        data.put("accountBound", settings.getBoolean("acct_bound", false));
+        data.put("accountBaked", Account.baked());
+        String email = "";
+        try {
+            if (FirebaseBoot.init(this)) {
+                FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+                if (u != null && u.getEmail() != null) email = u.getEmail();
+            }
+        } catch (Throwable ignored) {}
+        data.put("accountEmail", email);
         data.put("chat", collection("chat"));
         data.put("reminders", collection("rem"));
         data.put("logs", collection("log"));
@@ -208,7 +295,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
             Map<String, Object> row = new HashMap<>();
             row.put("state", Streaks.state(all, key, Streaks.day(0)));
             row.put("streak", Streaks.streak(all, key));
-            row.put("name", Streaks.NAMES[java.util.Arrays.asList(Streaks.KEYS).indexOf(key)]);
+            row.put("name", Streaks.NAMES[Arrays.asList(Streaks.KEYS).indexOf(key)]);
             out.put(key, row);
         }
         return out;
@@ -216,12 +303,12 @@ public class FlutterBridgeActivity extends FlutterActivity {
 
     private Object collection(String key) {
         JSONArray array = Store.get(this, key == null ? "" : key);
-        java.util.ArrayList<Map<String, Object>> list = new java.util.ArrayList<>();
+        ArrayList<Map<String, Object>> list = new ArrayList<>();
         for (int i = 0; i < array.length(); i++) {
             JSONObject obj = array.optJSONObject(i);
             if (obj == null) continue;
             Map<String, Object> row = new HashMap<>();
-            java.util.Iterator<String> keys = obj.keys();
+            Iterator<String> keys = obj.keys();
             while (keys.hasNext()) {
                 String name = keys.next();
                 Object value = obj.opt(name);
@@ -237,8 +324,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
         String key = stringArg(call, "key");
         JSONArray array = new JSONArray();
         Object value = call.argument("items");
-        if (value instanceof java.util.List) {
-            for (Object item : (java.util.List<?>) value) array.put(new JSONObject((Map<?, ?>) item));
+        if (value instanceof List) {
+            for (Object item : (List<?>) value) array.put(new JSONObject((Map<?, ?>) item));
         }
         Store.put(this, key, array);
         result.success(true);
@@ -289,7 +376,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private void setHabit(MethodCall call, MethodChannel.Result result) {
         String key = stringArg(call, "key");
         int state = call.argument("state") == null ? 0 : ((Number) call.argument("state")).intValue();
-        if (!java.util.Arrays.asList(Streaks.KEYS).contains(key)) { result.error("habit", "Unknown habit", null); return; }
+        if (!Arrays.asList(Streaks.KEYS).contains(key)) { result.error("habit", "Unknown habit", null); return; }
         Streaks.set(this, key, Streaks.day(0), state);
         Points.onChange(this, key, Streaks.day(0), state);
         result.success(dashboard());
@@ -331,11 +418,11 @@ public class FlutterBridgeActivity extends FlutterActivity {
         SharedPreferences settings = getSharedPreferences("settings", MODE_PRIVATE);
         int city = Math.max(0, Math.min(settings.getInt("city", 0), Prayer.CITY.length - 1));
         Calendar day = Calendar.getInstance();
-        double[] values = Prayer.times(Prayer.CITY[city][0], Prayer.CITY[city][1], day);
+        double[] values = Prayer.times(this, Prayer.CITY[city][0], Prayer.CITY[city][1], day);
         Map<String, Object> out = new HashMap<>();
         out.put("city", Prayer.CITY_NAMES[city]);
-        out.put("names", java.util.Arrays.asList(Prayer.NAMES));
-        java.util.ArrayList<String> times = new java.util.ArrayList<>();
+        out.put("names", Arrays.asList(Prayer.NAMES));
+        ArrayList<String> times = new ArrayList<>();
         for (double value : values) times.add(Prayer.fmt(value));
         out.put("times", times);
         return out;
@@ -346,7 +433,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
         out.put("serviceEnabled", getSharedPreferences("settings", MODE_PRIVATE).getBoolean("service_enabled", true));
         out.put("overlayAllowed", ScreenModeService.canOverlay(this));
         out.put("androidVersion", Build.VERSION.RELEASE);
-        out.put("appVersion", "2.26");
+        out.put("appVersion", "2.92");
         out.put("speechStatus", getSharedPreferences("settings", MODE_PRIVATE).getString("speech_status", "لا يوجد"));
         out.put("commandStatus", getSharedPreferences("settings", MODE_PRIVATE).getString("cmd_status", "لا يوجد"));
         return out;
@@ -359,7 +446,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
         out.put("at", memory.optLong("at", 0));
         out.put("exp", memory.optLong("exp", 0));
         JSONArray items = memory.optJSONArray("items");
-        java.util.ArrayList<Map<String, Object>> rows = new java.util.ArrayList<>();
+        ArrayList<Map<String, Object>> rows = new ArrayList<>();
         for (int i = 0; items != null && i < items.length(); i++) {
             JSONObject item = items.optJSONObject(i);
             if (item == null) continue;
@@ -381,11 +468,12 @@ public class FlutterBridgeActivity extends FlutterActivity {
     }
 
     private void requestAppPermissions() {
-        java.util.ArrayList<String> permissions = new java.util.ArrayList<>();
+        ArrayList<String> permissions = new ArrayList<>();
         if (Build.VERSION.SDK_INT >= 33) permissions.add("android.permission.POST_NOTIFICATIONS");
         permissions.add("android.permission.RECORD_AUDIO");
         permissions.add("android.permission.READ_CONTACTS");
         permissions.add("android.permission.CALL_PHONE");
+        if (Build.VERSION.SDK_INT >= 29) permissions.add("android.permission.ACTIVITY_RECOGNITION");
         if (Build.VERSION.SDK_INT >= 23) requestPermissions(permissions.toArray(new String[0]), 72);
     }
 
@@ -403,6 +491,454 @@ public class FlutterBridgeActivity extends FlutterActivity {
             }
             result.success(true);
         } catch (Exception error) { result.success(false); }
+    }
+
+    // ---------- Models & Offline AI ----------
+    private static long dirSize(File f) {
+        if (f == null || !f.exists()) return 0;
+        if (f.isFile()) return f.length();
+        long s = 0;
+        File[] k = f.listFiles();
+        if (k != null) for (File x : k) s += dirSize(x);
+        return s;
+    }
+
+    private static String modelLicense(String id) {
+        switch (id) {
+            case "asr": return "Moonshine Community";
+            case "llm05": case "llm15": case "smol360": case "nabra": return "Apache-2.0";
+            case "gemma270": case "gemma1b": return "Gemma Terms";
+            case "supertonic3": return "MIT";
+            case "miro": return "CC BY-NC-ND 4.0";
+            default: return "شخصي";
+        }
+    }
+
+    private Map<String, Object> modelEntry(String dlKey, String id, String category, String label, String desc, int mb, boolean installed, boolean selected, boolean canSelect, File part) {
+        ModelDl.S st = ModelDl.state(dlKey);
+        boolean active = st != null;
+        boolean paused = !active && !installed && part != null && part.isFile() && part.length() > 0;
+        Map<String, Object> m = new HashMap<>();
+        m.put("key", dlKey);
+        m.put("id", id);
+        m.put("category", category);
+        m.put("label", label);
+        m.put("desc", desc);
+        m.put("license", modelLicense(id));
+        m.put("mb", mb);
+        m.put("installed", installed);
+        m.put("selected", selected);
+        m.put("canSelect", canSelect);
+        m.put("active", active);
+        m.put("paused", paused);
+        m.put("progress", active ? st.progress : (paused && mb > 0 ? (int) Math.min(99, (part.length() * 100L) / (mb * 1000000L)) : 0));
+        m.put("gotMb", active ? (int) (st.got / 1000000L) : (paused ? (int) (part.length() / 1000000L) : 0));
+        m.put("phase", active ? st.phase : "");
+        String note = active ? st.note : ModelDl.lastNotes.get(dlKey);
+        m.put("note", note == null ? "" : note);
+        return m;
+    }
+
+    private Map<String, Object> modelsState() {
+        long used = dirSize(OfflineAi.root(this)) + dirSize(OfflineVoice.root(this));
+        long free = new StatFs(getFilesDir().getAbsolutePath()).getAvailableBytes();
+        String chosenLlm = OfflineAi.chosenLlm(this);
+        String chosenVoice = OfflineVoice.selected(this);
+        ArrayList<Map<String, Object>> list = new ArrayList<>();
+        for (OfflineAi.M m : OfflineAi.MODELS) {
+            boolean inst = OfflineAi.installed(this, m);
+            boolean llm = "gguf".equals(m.kind);
+            list.add(modelEntry("ai:" + m.id, m.id, llm ? "chat" : "asr", m.label, m.desc, m.mb, inst, llm && inst && m.id.equals(chosenLlm), llm, OfflineAi.partOf(this, m)));
+        }
+        for (OfflineVoice.M m : OfflineVoice.MODELS) {
+            boolean inst = OfflineVoice.installed(this, m);
+            list.add(modelEntry("tts:" + m.id, m.id, "voice", m.label, m.desc, m.mb, inst, inst && m.id.equals(chosenVoice), true, OfflineVoice.partOf(this, m)));
+        }
+        Map<String, Object> out = new HashMap<>();
+        out.put("usedMb", used / 1e6);
+        out.put("freeGb", free / 1e9);
+        out.put("online", OfflineVoice.online(this));
+        out.put("chosenLlm", chosenLlm);
+        out.put("chosenVoice", chosenVoice);
+        out.put("activeCount", ModelDl.activeCount());
+        out.put("models", list);
+        return out;
+    }
+
+    private void modelAction(MethodCall call, MethodChannel.Result result) {
+        String action = stringArg(call, "action");
+        String key = stringArg(call, "key");
+        boolean isAi = key.startsWith("ai:");
+        String id = isAi ? key.substring(3) : (key.startsWith("tts:") ? key.substring(4) : key);
+        switch (action) {
+            case "download":
+                if (!OfflineVoice.online(this)) { result.success("لا يوجد اتصال بالإنترنت للتنزيل"); return; }
+                ModelDl.lastNotes.remove(key);
+                if (isAi) OfflineAi.download(this, id); else OfflineVoice.download(this, id);
+                result.success("ok");
+                break;
+            case "pause":
+                ModelDl.pause(key);
+                result.success("ok");
+                break;
+            case "cancel":
+                ModelDl.cancel(key);
+                if (isAi) OfflineAi.delete(this, id); else OfflineVoice.delete(this, id);
+                result.success("ok");
+                break;
+            case "delete":
+                if (isAi) OfflineAi.delete(this, id); else OfflineVoice.delete(this, id);
+                result.success("ok");
+                break;
+            case "select":
+                if (isAi) OfflineAi.prefs(this).edit().putString("off_llm", id).apply();
+                else OfflineVoice.select(this, id);
+                result.success("ok");
+                break;
+            case "test":
+                if (!isAi) OfflineVoice.speakWith(this, id, OfflineVoiceUi.SAMPLE, null, null);
+                result.success("ok");
+                break;
+            default:
+                result.success("unknown");
+        }
+    }
+
+    // ---------- Phoenix Siri-like Assistant ----------
+    private Map<String, Object> phoenixState() {
+        SharedPreferences s = getSharedPreferences("settings", MODE_PRIVATE);
+        Map<String, Object> out = new HashMap<>();
+        out.put("running", PhoenixService.running);
+        out.put("state", PhoenixScreen.state);
+        out.put("user", PhoenixScreen.user);
+        out.put("answer", PhoenixScreen.answer);
+        out.put("level", PhoenixScreen.level);
+        out.put("pendingAction", PhoenixActions.pending != null);
+        out.put("status", s.getString("ph_status", "جاهز للاستماع"));
+        out.put("speechStatus", s.getString("speech_status", ""));
+        out.put("gemKey", s.getString("gem_key", ""));
+        out.put("aiBase", s.getString("ai_base", ""));
+        out.put("aiKey", s.getString("ai_key", ""));
+        out.put("aiModel", s.getString("ai_model", ""));
+        out.put("gemTtsModel", s.getString("gem_tts_model", ""));
+        out.put("orusOn", s.getBoolean("orus_on", true));
+        out.put("autoListen", s.getBoolean("ph_listen", false));
+        out.put("showText", s.getBoolean("ph_text", true));
+        out.put("offlineMode", OfflineAi.offlineMode(this));
+        out.put("autoOffline", s.getBoolean("ph_autooff", true));
+        out.put("bargeIn", OfflineAi.bargeInOn(this));
+        out.put("defaultModel", Phoenix.DEFAULT_MODEL);
+        out.put("offlineReady", OfflineAi.llmReady(this));
+        return out;
+    }
+
+    private void startPhoenixService(boolean ask) {
+        Intent i = new Intent(this, PhoenixService.class);
+        if (ask) i.setAction(PhoenixService.ACT_ASK);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+    }
+
+    private void phoenixAskVoice(MethodChannel.Result result) {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingMicResult = result;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQUEST_MIC_PHOENIX);
+            return;
+        }
+        startPhoenixService(true);
+        result.success(true);
+    }
+
+    private void phoenixAskText(MethodCall call, MethodChannel.Result result) {
+        final String text = stringArg(call, "text").trim();
+        final boolean speak = Boolean.TRUE.equals(call.argument("speak"));
+        if (text.isEmpty()) { result.error("empty", "اكتب سؤالك أولاً", null); return; }
+        PhoenixScreen.set("thinking", text, "");
+        new Thread(() -> {
+            Map<String, Object> out = new HashMap<>();
+            try {
+                boolean offline = OfflineAi.useOffline(this);
+                String ans = offline
+                    ? OfflineAi.chat(this, new ArrayList<>(), text)
+                    : Phoenix.ask(this, new ArrayList<>(), text);
+                PhoenixScreen.set("speaking", text, ans);
+                if (speak) PollService.executeSay(getApplicationContext(), ans);
+                out.put("ok", true);
+                out.put("answer", ans);
+                out.put("offline", offline);
+            } catch (Throwable e) {
+                String msg = String.valueOf(e.getMessage()).replaceAll("key=[^&\\s]+", "");
+                PhoenixScreen.set("idle", text, msg);
+                out.put("ok", false);
+                out.put("error", msg);
+            }
+            runOnUiThread(() -> result.success(out));
+        }, "phoenix-flutter-ask").start();
+    }
+
+    private void phoenixConfirm(MethodCall call, MethodChannel.Result result) {
+        boolean yes = Boolean.TRUE.equals(call.argument("yes"));
+        startService(new Intent(this, PhoenixService.class).setAction(yes ? PhoenixService.ACT_YES : PhoenixService.ACT_NO));
+        result.success(true);
+    }
+
+    private void phoenixStop(MethodChannel.Result result) {
+        startService(new Intent(this, PhoenixService.class).setAction(PhoenixService.ACT_HALT));
+        result.success(true);
+    }
+
+    private void phoenixToggleListen(MethodCall call, MethodChannel.Result result) {
+        boolean enabled = Boolean.TRUE.equals(call.argument("enabled"));
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_listen", enabled).apply();
+        if (enabled) {
+            if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 73);
+                result.success(false);
+                return;
+            }
+            startPhoenixService(false);
+        } else {
+            startService(new Intent(this, PhoenixService.class).setAction(PhoenixService.ACT_STOP));
+        }
+        result.success(true);
+    }
+
+    private void phoenixSaveConfig(MethodCall call, MethodChannel.Result result) {
+        SharedPreferences.Editor e = getSharedPreferences("settings", MODE_PRIVATE).edit();
+        if (call.argument("gemKey") != null) e.putString("gem_key", stringArg(call, "gemKey").trim());
+        if (call.argument("aiBase") != null) e.putString("ai_base", stringArg(call, "aiBase").trim());
+        if (call.argument("aiKey") != null) e.putString("ai_key", stringArg(call, "aiKey").trim());
+        if (call.argument("aiModel") != null) e.putString("ai_model", stringArg(call, "aiModel").trim());
+        if (call.argument("gemTtsModel") != null) e.putString("gem_tts_model", stringArg(call, "gemTtsModel").trim());
+        if (call.argument("orusOn") != null) e.putBoolean("orus_on", Boolean.TRUE.equals(call.argument("orusOn")));
+        if (call.argument("showText") != null) e.putBoolean("ph_text", Boolean.TRUE.equals(call.argument("showText")));
+        if (call.argument("offlineMode") != null) e.putString("ph_mode", Boolean.TRUE.equals(call.argument("offlineMode")) ? "offline" : "online");
+        if (call.argument("autoOffline") != null) e.putBoolean("ph_autooff", Boolean.TRUE.equals(call.argument("autoOffline")));
+        if (call.argument("bargeIn") != null) e.putBoolean("ph_bargein", Boolean.TRUE.equals(call.argument("bargeIn")));
+        e.apply();
+        result.success(true);
+    }
+
+    // ---------- Auth & Account ----------
+    private Map<String, Object> authState() {
+        boolean fb = FirebaseBoot.init(this);
+        FirebaseUser u = fb ? FirebaseAuth.getInstance().getCurrentUser() : null;
+        SharedPreferences sp = getSharedPreferences("settings", MODE_PRIVATE);
+        Map<String, Object> out = new HashMap<>();
+        out.put("firebaseReady", fb);
+        out.put("googleReady", fb && !FirebaseBoot.webClientId(this).isEmpty());
+        out.put("signedIn", u != null);
+        out.put("email", u != null && u.getEmail() != null ? u.getEmail() : "");
+        out.put("emailVerified", u != null && u.isEmailVerified());
+        out.put("linked", Account.linked(this));
+        out.put("bound", sp.getBoolean("acct_bound", false));
+        out.put("baked", Account.baked());
+        out.put("pairingEnabled", PairApi.enabled());
+        return out;
+    }
+
+    private void authReply(MethodChannel.Result result, boolean ok, String message, boolean needsVerify) {
+        Map<String, Object> out = authState();
+        out.put("ok", ok);
+        out.put("message", message);
+        out.put("needsVerify", needsVerify);
+        runOnUiThread(() -> result.success(out));
+    }
+
+    private void bindAfterSignIn(String mode, MethodChannel.Result result) {
+        FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+        if (u == null) { authReply(result, false, "سجّل دخول أولاً.", false); return; }
+        u.reload().addOnCompleteListener(rt -> {
+            FirebaseUser u2 = FirebaseAuth.getInstance().getCurrentUser();
+            if (u2 == null) { authReply(result, false, "سجّل دخول أولاً.", false); return; }
+            boolean pw = false;
+            for (UserInfo ui : u2.getProviderData()) if ("password".equals(ui.getProviderId())) pw = true;
+            if (pw && !u2.isEmailVerified()) {
+                u2.sendEmailVerification();
+                authReply(result, false, "لازم تفعّل إيميلك أولاً. بعتنالك رابط تفعيل على البريد.", true);
+                return;
+            }
+            u2.getIdToken(true).addOnCompleteListener(tt -> {
+                if (!tt.isSuccessful() || tt.getResult() == null || tt.getResult().getToken() == null) {
+                    authReply(result, false, "تعذّر الحصول على إذن الدخول.", false);
+                    return;
+                }
+                final String tok = tt.getResult().getToken();
+                final boolean recover = "recover".equals(mode);
+                new Thread(() -> {
+                    try {
+                        PairApi.Result r = recover ? PairApi.recover(tok) : PairApi.bind(tok);
+                        if (r.code == 200 || r.code == 204) {
+                            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("acct_bound", true).apply();
+                            authReply(result, true, recover ? "تم استرجاع حسابك على هذا الجهاز." : "تم تسجيل الدخول وربط الحساب بنجاح.", false);
+                        } else if (r.code == 409) authReply(result, false, "وصلت الحد الأقصى من الأجهزة لهالحساب (5). افصل جهاز قبل ما تضيف هاد.", false);
+                        else if (r.code == 403) authReply(result, false, "الإيميل لسا مو مفعّل.", true);
+                        else if (r.code == 401) authReply(result, false, "رفض الخادم الدخول. تأكد من وقت الجوال وجرّب مرة ثانية.", false);
+                        else authReply(result, false, "تعذّر الربط بالحساب (" + r.code + ").", false);
+                    } catch (Throwable e) {
+                        authReply(result, false, "تعذّر الاتصال بالخادم.", false);
+                    }
+                }, "flutter-auth-bind").start();
+            });
+        });
+    }
+
+    private void authSignInGoogle(MethodCall call, MethodChannel.Result result) {
+        if (!FirebaseBoot.init(this)) { authReply(result, false, "تسجيل الدخول غير مفعّل بهالنسخة.", false); return; }
+        String wc = FirebaseBoot.webClientId(this);
+        if (wc.isEmpty()) { authReply(result, false, "دخول Google غير جاهز بعد بهالنسخة.", false); return; }
+        String mode = stringArg(call, "mode");
+        try {
+            GetGoogleIdOption opt = new GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false).setServerClientId(wc).build();
+            GetCredentialRequest req = new GetCredentialRequest.Builder().addCredentialOption(opt).build();
+            CredentialManager.create(this).getCredentialAsync(this, req, null, getMainExecutor(), new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                @Override public void onResult(GetCredentialResponse r) {
+                    try {
+                        if (r.getCredential() instanceof CustomCredential && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(r.getCredential().getType())) {
+                            GoogleIdTokenCredential gc = GoogleIdTokenCredential.createFrom(((CustomCredential) r.getCredential()).getData());
+                            AuthCredential ac = GoogleAuthProvider.getCredential(gc.getIdToken(), null);
+                            FirebaseAuth.getInstance().signInWithCredential(ac).addOnCompleteListener(t -> {
+                                if (t.isSuccessful()) bindAfterSignIn(mode, result);
+                                else authReply(result, false, "تعذّر الدخول بحساب Google.", false);
+                            });
+                        } else authReply(result, false, "نوع الحساب غير مدعوم.", false);
+                    } catch (Throwable e) { authReply(result, false, "تعذّر الدخول بحساب Google.", false); }
+                }
+                @Override public void onError(GetCredentialException e) {
+                    authReply(result, false, "تم إلغاء الدخول أو تعذّر الوصول لحسابات Google.", false);
+                }
+            });
+        } catch (Throwable e) {
+            authReply(result, false, "تعذّر فتح Google. تأكد من خدمات Google بالجوال.", false);
+        }
+    }
+
+    private void authSignInEmail(MethodCall call, MethodChannel.Result result) {
+        if (!FirebaseBoot.init(this)) { authReply(result, false, "تسجيل الدخول غير مفعّل بهالنسخة.", false); return; }
+        String email = stringArg(call, "email").trim();
+        String pass = stringArg(call, "password");
+        String mode = stringArg(call, "mode");
+        FirebaseAuth.getInstance().signInWithEmailAndPassword(email, pass)
+            .addOnCompleteListener(t -> {
+                if (t.isSuccessful()) bindAfterSignIn(mode, result);
+                else authReply(result, false, "البريد الإلكتروني أو كلمة المرور غير صحيحة.", false);
+            });
+    }
+
+    private void authSignUpEmail(MethodCall call, MethodChannel.Result result) {
+        if (!FirebaseBoot.init(this)) { authReply(result, false, "تسجيل الدخول غير مفعّل بهالنسخة.", false); return; }
+        String email = stringArg(call, "email").trim();
+        String pass = stringArg(call, "password");
+        FirebaseAuth.getInstance().createUserWithEmailAndPassword(email, pass)
+            .addOnCompleteListener(t -> {
+                if (!t.isSuccessful()) {
+                    authReply(result, false, "تعذّر إنشاء الحساب. قد يكون البريد مستخدماً مسبقاً أو كلمة السر ضعيفة.", false);
+                    return;
+                }
+                FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+                if (u != null) u.sendEmailVerification();
+                authReply(result, false, "تم إرسال رابط التفعيل إلى بريدك. افتحه ثم اضغط «فعّلت الإيميل، متابعة».", true);
+            });
+    }
+
+    private void authVerifyAndBind(MethodCall call, MethodChannel.Result result) {
+        if (!FirebaseBoot.init(this)) { authReply(result, false, "تسجيل الدخول غير مفعّل.", false); return; }
+        bindAfterSignIn(stringArg(call, "mode"), result);
+    }
+
+    private void authResetPassword(MethodCall call, MethodChannel.Result result) {
+        if (!FirebaseBoot.init(this)) { authReply(result, false, "تسجيل الدخول غير مفعّل.", false); return; }
+        String email = stringArg(call, "email").trim();
+        if (!email.contains("@")) { authReply(result, false, "أدخل بريداً إلكترونياً صحيحاً.", false); return; }
+        FirebaseAuth.getInstance().sendPasswordResetEmail(email)
+            .addOnCompleteListener(t -> authReply(result, true, "إذا كان البريد مسجلاً، أرسلنا لك رابط إعادة تعيين كلمة المرور.", false));
+    }
+
+    private void authSignOut(MethodChannel.Result result) {
+        try {
+            if (FirebaseBoot.init(this)) FirebaseAuth.getInstance().signOut();
+        } catch (Throwable ignored) {}
+        authReply(result, true, "تم تسجيل الخروج من الحساب.", false);
+    }
+
+    private void accountAction(MethodCall call, MethodChannel.Result result) {
+        String action = stringArg(call, "action");
+        if ("link".equals(action)) {
+            new Thread(() -> {
+                Map<String, Object> out = new HashMap<>();
+                try {
+                    byte[] key = PairCrypto.rand(32);
+                    PairApi.Result r = PairApi.issueAssistantToken();
+                    if (r.code == 403 && r.json != null && "account_required".equals(r.json.optString("error"))) {
+                        out.put("ok", false);
+                        out.put("accountRequired", true);
+                        out.put("message", "يرجى تسجيل الدخول بحسابك أولاً.");
+                        runOnUiThread(() -> result.success(out));
+                        return;
+                    }
+                    if (r.code != 200 || r.json == null || r.json.optString("assistant_token").isEmpty()) {
+                        out.put("ok", false);
+                        out.put("message", "تعذّر الربط (" + r.code + ")");
+                        runOnUiThread(() -> result.success(out));
+                        return;
+                    }
+                    String token = r.json.getString("assistant_token");
+                    PairChannel.forget(this, Mailbox.ASSISTANT);
+                    PairCrypto.saveDataKey(this, Mailbox.ASSISTANT, key);
+                    PairChannel.setSections(this, Mailbox.ASSISTANT, Arrays.asList("cmd", "reply", "mem"));
+                    getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("acct_linked", true).commit();
+                    JSONObject blob = new JSONObject().put("v", 1).put("server", PairApi.ORIGIN).put("phone_id", PairCrypto.phoneId()).put("token", token).put("key", PairCrypto.b64u(key));
+                    Arrays.fill(key, (byte) 0);
+                    String blobStr = "instinct-assistant1:" + PairCrypto.b64u(blob.toString().getBytes(StandardCharsets.UTF_8));
+                    PollService.kick(this);
+                    out.put("ok", true);
+                    out.put("blob", blobStr);
+                    out.put("message", "تم ربط الجهاز بنجاح.");
+                } catch (Throwable e) {
+                    Mailbox.forgetLocal(this);
+                    out.put("ok", false);
+                    out.put("message", "تعذّر الاتصال بالخادم.");
+                }
+                runOnUiThread(() -> result.success(out));
+            }, "flutter-acct-link").start();
+        } else if ("revoke".equals(action)) {
+            Mailbox.forgetLocal(this);
+            new Thread(() -> {
+                Map<String, Object> out = new HashMap<>();
+                try {
+                    PairApi.Result r = PairApi.revokeAssistantToken();
+                    out.put("ok", true);
+                    out.put("message", r.code < 300 ? "تم فصل المساعد بنجاح." : "فُصل على الهاتف، ولم يؤكد الخادم.");
+                } catch (Throwable e) {
+                    out.put("ok", true);
+                    out.put("message", "فُصل المساعد محلياً.");
+                }
+                runOnUiThread(() -> result.success(out));
+            }).start();
+        } else if ("delete".equals(action)) {
+            new Thread(() -> {
+                Map<String, Object> out = new HashMap<>();
+                try {
+                    PairApi.Result r = PairApi.deleteAccount();
+                    if (r.code == 204 || r.code == 200) {
+                        Mailbox.forgetLocal(this);
+                        PairCrypto.dropAllDataKeys(this);
+                        PairChannel.forgetAll(this);
+                        getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("acct_bound", false).apply();
+                        out.put("ok", true);
+                        out.put("message", "تم حذف جميع بياناتك من الخادم.");
+                    } else {
+                        out.put("ok", false);
+                        out.put("message", "تعذّر الحذف (" + r.code + ")");
+                    }
+                } catch (Throwable e) {
+                    out.put("ok", false);
+                    out.put("message", "تعذّر الاتصال بالخادم.");
+                }
+                runOnUiThread(() -> result.success(out));
+            }).start();
+        } else {
+            result.success(new HashMap<String, Object>());
+        }
     }
 
     private String stringArg(MethodCall call, String name) {

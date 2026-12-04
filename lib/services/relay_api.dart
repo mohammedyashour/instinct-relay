@@ -82,6 +82,128 @@ class RelayApi {
         }),
       );
 
+  // ---------- Models & Offline AI ----------
+  static Future<Map<String, dynamic>> modelsState() async =>
+      _map(await _channel.invokeMethod<Object?>('modelsState'));
+
+  static Future<String> modelAction(String action, String key) async =>
+      (await _channel.invokeMethod<String>('modelAction', {
+        'action': action,
+        'key': key,
+      })) ??
+      '';
+
+  static Future<void> openModels() => _channel.invokeMethod<void>('openModels');
+
+  static Future<void> openOfflineChat() =>
+      _channel.invokeMethod<void>('openOfflineChat');
+
+  // ---------- Phoenix Siri-like Assistant ----------
+  static Future<Map<String, dynamic>> phoenixState() async =>
+      _map(await _channel.invokeMethod<Object?>('phoenixState'));
+
+  static Future<bool> phoenixAskVoice() async =>
+      (await _channel.invokeMethod<bool>('phoenixAskVoice')) ?? false;
+
+  static Future<Map<String, dynamic>> phoenixAskText(
+    String text, {
+    bool speak = true,
+  }) async => _map(
+    await _channel.invokeMethod<Object?>('phoenixAskText', {
+      'text': text,
+      'speak': speak,
+    }),
+  );
+
+  static Future<void> phoenixConfirm(bool yes) =>
+      _channel.invokeMethod<void>('phoenixConfirm', {'yes': yes});
+
+  static Future<void> phoenixStop() =>
+      _channel.invokeMethod<void>('phoenixStop');
+
+  static Future<bool> phoenixToggleListen(bool enabled) async =>
+      (await _channel.invokeMethod<bool>('phoenixToggleListen', {
+        'enabled': enabled,
+      })) ??
+      false;
+
+  static Future<void> phoenixSaveConfig(Map<String, Object> config) =>
+      _channel.invokeMethod<void>('phoenixSaveConfig', config);
+
+  static Future<void> openPhoenixScreen() =>
+      _channel.invokeMethod<void>('openPhoenixScreen');
+
+  static Future<void> openPhoenixSettings() =>
+      _channel.invokeMethod<void>('openPhoenixSettings');
+
+  // ---------- Auth & Account ----------
+  static Future<Map<String, dynamic>> authState() async =>
+      _map(await _channel.invokeMethod<Object?>('authState'));
+
+  static Future<Map<String, dynamic>> authSignInGoogle({
+    String mode = 'bind',
+  }) async => _map(
+    await _channel.invokeMethod<Object?>('authSignInGoogle', {'mode': mode}),
+  );
+
+  static Future<Map<String, dynamic>> authSignInEmail(
+    String email,
+    String password, {
+    String mode = 'bind',
+  }) async => _map(
+    await _channel.invokeMethod<Object?>('authSignInEmail', {
+      'email': email,
+      'password': password,
+      'mode': mode,
+    }),
+  );
+
+  static Future<Map<String, dynamic>> authSignUpEmail(
+    String email,
+    String password,
+  ) async => _map(
+    await _channel.invokeMethod<Object?>('authSignUpEmail', {
+      'email': email,
+      'password': password,
+    }),
+  );
+
+  static Future<Map<String, dynamic>> authVerifyAndBind({
+    String mode = 'bind',
+  }) async => _map(
+    await _channel.invokeMethod<Object?>('authVerifyAndBind', {'mode': mode}),
+  );
+
+  static Future<Map<String, dynamic>> authResetPassword(String email) async =>
+      _map(
+        await _channel.invokeMethod<Object?>('authResetPassword', {
+          'email': email,
+        }),
+      );
+
+  static Future<Map<String, dynamic>> authSignOut() async =>
+      _map(await _channel.invokeMethod<Object?>('authSignOut'));
+
+  static Future<Map<String, dynamic>> accountAction(String action) async =>
+      _map(
+        await _channel.invokeMethod<Object?>('accountAction', {
+          'action': action,
+        }),
+      );
+
+  static Future<void> openAuth({String mode = 'bind'}) =>
+      _channel.invokeMethod<void>('openAuth', {'mode': mode});
+
+  static Future<void> openAccount() =>
+      _channel.invokeMethod<void>('openAccount');
+
+  static Future<void> openPrayer() => _channel.invokeMethod<void>('openPrayer');
+
+  static Future<void> openSteps() => _channel.invokeMethod<void>('openSteps');
+
+  static Future<void> openDeliveryCheck() =>
+      _channel.invokeMethod<void>('openDeliveryCheck');
+
   static Map<String, dynamic> _map(Object? value) =>
       value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
 

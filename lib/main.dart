@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'screens/account_page.dart';
+import 'screens/auth_page.dart';
 import 'screens/chat_page.dart';
 import 'screens/habits_page.dart';
 import 'screens/home_page.dart';
 import 'screens/log_page.dart';
 import 'screens/memory_page.dart';
+import 'screens/models_page.dart';
+import 'screens/phoenix_siri_page.dart';
 import 'screens/reminders_page.dart';
 import 'screens/settings_page.dart';
 import 'services/relay_api.dart';
@@ -146,16 +150,28 @@ class _RelayShellState extends State<RelayShell> {
     _refresh();
   }
 
+  String _backTarget() {
+    return switch (_page) {
+      'models' || 'account' => 'settings',
+      'auth' || 'auth_recover' => 'settings',
+      _ => 'home',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final activeIndex = _navKeys.indexOf(_page);
-    final selectedIndex = activeIndex < 0 ? 0 : activeIndex;
+    final selectedIndex = switch (_page) {
+      'models' || 'account' || 'auth' || 'auth_recover' => 4,
+      _ => activeIndex < 0 ? 0 : activeIndex,
+    };
 
     final Widget page = switch (_page) {
       'chat' => ChatPage(
         onChanged: _refresh,
         onBack: () => _go('home'),
+        onOpenPhoenix: () => _go('phoenix'),
         points: (_data['points'] as num?)?.toInt() ?? 0,
         serviceEnabled: _data['serviceEnabled'] == true,
       ),
@@ -167,6 +183,25 @@ class _RelayShellState extends State<RelayShell> {
         onChanged: _refresh,
         themeMode: widget.themeMode,
         onThemeChanged: widget.onThemeChanged,
+        onOpen: _go,
+      ),
+      'models' => ModelsPage(onBack: () => _go('settings')),
+      'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
+      'auth' => AuthPage(
+        onBack: () => _go('settings'),
+        onChanged: _refresh,
+        initialMode: 'bind',
+      ),
+      'auth_recover' => AuthPage(
+        onBack: () => _go('account'),
+        onChanged: _refresh,
+        initialMode: 'recover',
+      ),
+      'account' => AccountPage(
+        onBack: () => _go('settings'),
+        onOpenAuth: (mode) =>
+            _go(mode == 'recover' ? 'auth_recover' : 'auth'),
+        onChanged: _refresh,
       ),
       'log' => LogPage(onChanged: _refresh, onBack: () => _go('home')),
       _ => HomePage(
@@ -179,10 +214,12 @@ class _RelayShellState extends State<RelayShell> {
       ),
     };
 
+    final hideNavBar = _page == 'phoenix';
+
     return PopScope(
       canPop: _page == 'home',
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _page != 'home') _go('home');
+        if (!didPop && _page != 'home') _go(_backTarget());
       },
       child: Scaffold(
         body: SafeArea(
@@ -195,11 +232,13 @@ class _RelayShellState extends State<RelayShell> {
             child: KeyedSubtree(key: ValueKey(_page), child: page),
           ),
         ),
-        bottomNavigationBar: _ModernBottomNav(
-          selectedIndex: selectedIndex,
-          onSelect: (i) => _go(_navKeys[i]),
-          palette: p,
-        ),
+        bottomNavigationBar: hideNavBar
+            ? null
+            : _ModernBottomNav(
+                selectedIndex: selectedIndex,
+                onSelect: (i) => _go(_navKeys[i]),
+                palette: p,
+              ),
       ),
     );
   }

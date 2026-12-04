@@ -38,13 +38,58 @@ public class MainActivity extends Activity {
     static final String WA = "https://wa.me/YOUR_ASSISTANT_WHATSAPP_NUMBER";
     private FrameLayout content;
     private LinearLayout tabBar;
-    private final String[] navNames = {"home", "chat", "mem", "habits", "rem", "settings"};
-    private final int[] navIcons = {R.drawable.ic_nav_home, R.drawable.ic_nav_chat, R.drawable.ic_nav_memory,
+    private final String[] navNames = {"home", "chat", "habits", "rem", "settings"};
+    private final int[] navIcons = {R.drawable.ic_nav_home, R.drawable.ic_nav_chat,
             R.drawable.ic_nav_habits, R.drawable.ic_nav_reminders, R.drawable.ic_nav_settings};
-    private final String[] tabLabels = {"الرئيسية", "المحادثة", "الذاكرة", "العادات", "التذكيرات", "الإعدادات"};
+    private final String[] tabLabels = {"الرئيسية", "المحادثة", "العادات", "التذكيرات", "الإعدادات"};
+
+    // App sections the user can enable or hide (settings > الأقسام). The tab bar and the home dashboard follow these flags.
+    private static final String[][] APP_SECTIONS = {
+        {"chat", "المحادثة", "رسائلك مع إنستينكت"},
+        {"health", "الصحة", "خطوات وسعرات وأكل"},
+        {"habits", "العادات", "سلسلة التزامك اليومي"},
+        {"rem", "التذكيرات", "تنبيهات بتنفذ على جوالك"},
+        {"me", "حسابي", "بياناتك وذاكرتك وخصوصيتك"},
+        {"ai", "نظام الذكاء", "فينكس والموديلات والأوفلاين"},
+        {"sync", "المزامنة", "لقطة الذاكرة من إنستينكت"}};
+
+    private boolean secOn(String id) { return getSharedPreferences("settings", MODE_PRIVATE).getBoolean("sec_" + id, true); }
+    private void openSection(String id) { show("me".equals(id) ? "mem" : id); }
+    private int secIcon(String id) {
+        int r = getResources().getIdentifier("ic_sec_" + id, "drawable", getPackageName());
+        return r != 0 ? r : R.drawable.ic_star;
+    }
+    private boolean pageAllowed(String name) {
+        if ("home".equals(name) || "settings".equals(name) || "log".equals(name)) return true;
+        if (!"chat".equals(name) && !"mem".equals(name) && !"habits".equals(name) && !"rem".equals(name)
+                && !"health".equals(name) && !"ai".equals(name) && !"sync".equals(name)) return true;
+        return secOn("mem".equals(name) ? "me" : name);
+    }
     private String screen = "home";
     private Runnable screenRefresh;
     private TextView stService, stContact, stCmd, toggleBtn;
+    private TextView prayerCd;
+    private long prayerNextAt = -1;
+    private String prayerDayStamp = "";
+    private final Runnable prayerTick = new Runnable() {
+        @Override public void run() {
+            if (prayerCd == null || !"home".equals(screen)) return;
+            if (prayerNextAt <= 0) { // after Isha: keep a slow tick so the card re-renders at midnight
+                if (!prayerDayStamp.equals(new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH).format(new java.util.Date()))) { show("home"); return; }
+                h.postDelayed(this, 30000);
+                return;
+            }
+            long rem = prayerNextAt - System.currentTimeMillis();
+            if (rem <= 0) { show("home"); return; }
+            long sec = rem / 1000;
+            prayerCd.setText("المتبقي من الأذان:  " + (sec >= 3600
+                ? String.format(java.util.Locale.ENGLISH, "%02d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60)
+                : String.format(java.util.Locale.ENGLISH, "%02d:%02d", sec / 60, sec % 60)));
+            h.postDelayed(this, 1000);
+        }
+    };
+    private TextView stepsSummary;
+    private TextView profileSummary;
     private EditText input;
     private String memoryFilter = "";
     private final Handler h = new Handler();
@@ -54,6 +99,15 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        try { // one time: undo any notification/system mute an older version of this app left behind
+            android.content.SharedPreferences sp = getSharedPreferences("settings", MODE_PRIVATE);
+            if (!sp.getBoolean("unmute_ns_done", false)) {
+                android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+                am.adjustStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION, android.media.AudioManager.ADJUST_UNMUTE, 0);
+                am.adjustStreamVolume(android.media.AudioManager.STREAM_SYSTEM, android.media.AudioManager.ADJUST_UNMUTE, 0);
+                sp.edit().putBoolean("unmute_ns_done", true).apply();
+            }
+        } catch (Throwable ignored) {}
         String died = CrashLog.openingNow(this);
         if (!died.isEmpty()) {
             // last run ended while this screen was opening: remember it and use the minimal version of that screen
@@ -71,8 +125,8 @@ public class MainActivity extends Activity {
         tabBar.setOrientation(LinearLayout.HORIZONTAL);
         tabBar.setGravity(Gravity.CENTER);
         tabBar.setBackgroundColor(Color.WHITE);
-        tabBar.setElevation(Ui.dp(this, 10));
-        tabBar.setPadding(Ui.dp(this, 5), Ui.dp(this, 7), Ui.dp(this, 5), Ui.dp(this, 7));
+        tabBar.setElevation(Ui.dp(this, 8));
+        tabBar.setPadding(Ui.dp(this, 7), Ui.dp(this, 8), Ui.dp(this, 7), Ui.dp(this, 8));
         root.addView(tabBar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 68)));
         setContentView(root);
         Ui.rtl(root);
@@ -87,25 +141,19 @@ public class MainActivity extends Activity {
             wsp.edit().putBoolean("mic_asked", true).apply();
             new Handler().postDelayed(new Runnable() { @Override public void run() { if (!isFinishing()) { wizIndex = 0; wizNext(); } } }, 700);
         }
-        if (!getSharedPreferences("settings", MODE_PRIVATE).getBoolean("intro_seen", false)) {
-            new Handler().postDelayed(new Runnable() {
-                @Override public void run() {
-                    if (isFinishing()) return;
-                    new android.app.AlertDialog.Builder(MainActivity.this)
-                        .setTitle("أهلاً في Instinct Relay")
-                        .setMessage("من هون بتقدر تتابع اتصال المساعد وتتحكم بأوامر جوالك.\n\nتابع عاداتك مع فنك، راجع ذاكرتك وتذكيراتك، وخلي التطبيق قريب منك.\n\nبياناتك الشخصية بتضل محفوظة على جهازك.")
-                        .setPositiveButton("يلا نبدأ", new android.content.DialogInterface.OnClickListener() {
-                            @Override public void onClick(android.content.DialogInterface d, int w) {
-                                getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("intro_seen", true).apply();
-                                wizIndex = 0; wizNext();
-                            }
-                        }).show();
-                }
-            }, 450);
+        if (!wsp.getBoolean("onboarding_done", false)) {
+            if (wsp.getBoolean("intro_seen", false)) {
+                // existing install updated: the old intro was already seen, do not force the tour again (replay stays in Home > System)
+                wsp.edit().putBoolean("onboarding_done", true).apply();
+            } else {
+                startActivity(new Intent(this, OnboardingActivity.class));
+                needWizAfterIntro = true;
+            }
         }
     }
 
     private void show(String name) {
+        if (!pageAllowed(name)) name = "home";
         screen = name;
         content.removeAllViews();
         renderNavigation(name);
@@ -126,6 +174,9 @@ public class MainActivity extends Activity {
             else if ("habits".equals(name)) buildHabits();
             else if ("rem".equals(name)) buildRem();
             else if ("log".equals(name)) buildLog();
+            else if ("health".equals(name)) buildHealth();
+            else if ("ai".equals(name)) buildAi();
+            else if ("sync".equals(name)) buildSync();
             else buildSettings();
             CrashLog.crumb(this, "built:" + name);
             if (screenRefresh != null) screenRefresh.run();
@@ -146,10 +197,12 @@ public class MainActivity extends Activity {
     private void renderNavigation(String current) {
         if (tabBar == null) return;
         tabBar.removeAllViews();
-        String selected = "log".equals(current) ? "home" : current;
+        String selected = "mem".equals(current) ? "settings" : ("log".equals(current) ? "home" : current);
         for (int i = 0; i < navNames.length; i++) {
             final String destination = navNames[i];
             final boolean active = destination.equals(selected);
+            if (!"home".equals(destination) && !"settings".equals(destination)
+                    && !secOn("mem".equals(destination) ? "me" : destination)) continue;
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
@@ -158,16 +211,16 @@ public class MainActivity extends Activity {
             item.setSelected(active);
             item.setContentDescription(tabLabels[i]);
             item.setBackground(new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(Color.rgb(211, 235, 222)),
-                    Ui.rounded(active ? Ui.SOFT : Color.TRANSPARENT, 18, this),
-                    Ui.rounded(Color.WHITE, 18, this)));
-            int horizontal = Ui.dp(this, 2);
-            item.setPadding(horizontal, Ui.dp(this, 4), horizontal, Ui.dp(this, 3));
-            android.widget.ImageView icon = Ui.iconView(this, navIcons[i], active ? Ui.PRIMARY : Ui.TEXT_DIM, 21);
-            item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
+                    android.content.res.ColorStateList.valueOf(Color.rgb(205, 229, 213)),
+                    Ui.rounded(active ? Ui.SOFT : Color.TRANSPARENT, 16, this),
+                    Ui.rounded(Color.WHITE, 16, this)));
+            int horizontal = Ui.dp(this, 3);
+            item.setPadding(horizontal, Ui.dp(this, 5), horizontal, Ui.dp(this, 4));
+            android.widget.ImageView icon = Ui.iconView(this, navIcons[i], active ? Ui.PRIMARY : Ui.TEXT_DIM, 22);
+            item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 23), Ui.dp(this, 23)));
             TextView label = new TextView(this);
             label.setText(tabLabels[i]);
-            label.setTextSize(9.5f);
+            label.setTextSize(10f);
             label.setSingleLine(true);
             label.setGravity(Gravity.CENTER);
             label.setTextColor(active ? Ui.PRIMARY_DARK : Ui.TEXT_DIM);
@@ -236,28 +289,28 @@ public class MainActivity extends Activity {
     private LinearLayout page(String title, String sub, boolean scroll) {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = Ui.dp(this, 18);
-        root.setPadding(pad, Ui.dp(this, 12), pad, Ui.dp(this, 28));
+        int pad = Ui.dp(this, 20);
+        root.setPadding(pad, Ui.dp(this, 16), pad, Ui.dp(this, 30));
         root.setClipToPadding(false);
         root.setFocusableInTouchMode(true);
         TextView brand = new TextView(this);
-        brand.setText("INSTINCT  /  RELAY");
-        brand.setTextSize(10);
-        brand.setLetterSpacing(0.14f);
+        brand.setText("I N S T I N C T   •   R E L A Y");
+        brand.setTextSize(9);
+        brand.setLetterSpacing(0.08f);
         brand.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         brand.setTextColor(Ui.PRIMARY);
         LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(-1, -2);
-        brandLp.bottomMargin = Ui.dp(this, 5);
+        brandLp.bottomMargin = Ui.dp(this, 8);
         root.addView(brand, brandLp);
-        TextView heading = Ui.title(this, title, 28, Ui.TEXT);
-        heading.setLineSpacing(0, 1f);
+        TextView heading = Ui.title(this, title, 27, Ui.TEXT);
+        heading.setLineSpacing(Ui.dp(this, 1), 1f);
         root.addView(heading);
         TextView s = new TextView(this);
         s.setText(sub);
         s.setTextSize(14);
         s.setTextColor(Ui.TEXT_DIM);
-        s.setLineSpacing(Ui.dp(this, 3), 1f);
-        s.setPadding(0, Ui.dp(this, 3), 0, Ui.dp(this, 19));
+        s.setLineSpacing(Ui.dp(this, 4), 1f);
+        s.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 22));
         root.addView(s);
         if (scroll) {
             androidx.core.widget.NestedScrollView sv = new androidx.core.widget.NestedScrollView(this);
@@ -356,40 +409,50 @@ public class MainActivity extends Activity {
         final int pts = Points.total(this), level = Mascot.levelOf(pts), mood = Points.mood(this);
         LinearLayout hero = Ui.heroCard(this);
         hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setPadding(Ui.dp(this, 15), Ui.dp(this, 13), Ui.dp(this, 15), Ui.dp(this, 13));
         hero.setGravity(Gravity.CENTER_VERTICAL);
-        hero.setMinimumHeight(Ui.dp(this, 176));
+        hero.setMinimumHeight(Ui.dp(this, 144));
         LinearLayout copy = new LinearLayout(this);
         copy.setOrientation(LinearLayout.VERTICAL);
         TextView eyebrow = new TextView(this);
-        eyebrow.setText("مساعدك الشخصي");
-        eyebrow.setTextSize(12);
-        eyebrow.setTextColor(Color.rgb(195, 229, 211));
+        eyebrow.setText("✦  مساعدك الشخصي");
+        eyebrow.setTextSize(11);
+        eyebrow.setTextColor(Color.rgb(157, 205, 169));
         eyebrow.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        copy.addView(eyebrow);
-        TextView heading = Ui.title(this, "كل يومك\nبمكان واحد", 23, Color.WHITE);
+        eyebrow.setBackground(Ui.rounded(Color.rgb(9, 60, 48), 14, this));
+        eyebrow.setPadding(Ui.dp(this, 10), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5));
+        LinearLayout.LayoutParams eb = new LinearLayout.LayoutParams(-2, -2);
+        copy.addView(eyebrow, eb);
+        TextView heading = Ui.title(this, "كل يومك\nبمكان واحد", 20, Color.WHITE);
+        heading.setGravity(Gravity.RIGHT);
         heading.setLineSpacing(Ui.dp(this, 1), 1f);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
-        hp.topMargin = Ui.dp(this, 8);
+        hp.topMargin = Ui.dp(this, 5);
         copy.addView(heading, hp);
         TextView detail = new TextView(this);
         detail.setText("عاداتك، تذكيراتك، وفنك قريب منك.");
-        detail.setTextSize(12);
+        detail.setGravity(Gravity.RIGHT);
+        detail.setTextSize(11);
         detail.setTextColor(Color.rgb(220, 239, 228));
         detail.setLineSpacing(Ui.dp(this, 3), 1f);
         LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, -2);
-        dp.topMargin = Ui.dp(this, 6);
+        dp.topMargin = Ui.dp(this, 4);
         copy.addView(detail, dp);
         TextView link = new TextView(this);
         link.setText("تابع تقدّمك  ←");
         link.setTextSize(12);
         link.setTextColor(Color.WHITE);
         link.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        link.setPadding(0, Ui.dp(this, 13), 0, 0);
-        copy.addView(link);
+        link.setBackground(Ui.rounded(Color.rgb(43, 160, 116), 18, this));
+        link.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
+        LinearLayout.LayoutParams cta = new LinearLayout.LayoutParams(-2, -2);
+        cta.topMargin = Ui.dp(this, 10);
+        copy.addView(link, cta);
         hero.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
         Mascot fox = new Mascot(this);
         fox.set(mood, level);
-        LinearLayout.LayoutParams foxLp = new LinearLayout.LayoutParams(Ui.dp(this, 112), Ui.dp(this, 132));
+        fox.setHero(true);
+        LinearLayout.LayoutParams foxLp = new LinearLayout.LayoutParams(Ui.dp(this, 106), Ui.dp(this, 124));
         foxLp.setMargins(Ui.dp(this, 8), 0, 0, 0);
         hero.addView(fox, foxLp);
         hero.setClickable(true);
@@ -402,97 +465,459 @@ public class MainActivity extends Activity {
         return hero;
     }
 
-    private void buildHome() {
-        LinearLayout root = page("أهلاً فيك", "مساحة واحدة ليومك واتصالك مع فنك", true);
-        root.addView(homeHeroCard());
+    // one row of a grouped list (same look as the Settings hub): colored icon tile, title, subtitle, arrow
+    private LinearLayout listRow(int iconRes, String fg, String bg, String title, String sub, boolean arrow, View.OnClickListener click, TextView[] titleOut) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12));
+        FrameLayout tile = new FrameLayout(this);
+        tile.setBackground(Ui.rounded(Color.parseColor(bg), 14, this));
+        tile.addView(Ui.iconView(this, iconRes, Color.parseColor(fg), 23), new FrameLayout.LayoutParams(Ui.dp(this, 23), Ui.dp(this, 23), Gravity.CENTER));
+        row.addView(tile, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        LinearLayout tx = new LinearLayout(this);
+        tx.setOrientation(LinearLayout.VERTICAL);
+        tx.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        TextView t1 = Ui.title(this, title, 15.5f, Ui.TEXT);
+        t1.setGravity(Gravity.RIGHT);
+        tx.addView(t1);
+        if (sub != null && sub.length() > 0) {
+            TextView t2 = new TextView(this);
+            t2.setText(sub); t2.setTextSize(12); t2.setTextColor(Ui.TEXT_DIM);
+            t2.setGravity(Gravity.RIGHT); t2.setLineSpacing(Ui.dp(this, 2), 1f);
+            tx.addView(t2);
+        }
+        LinearLayout.LayoutParams txLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        txLp.setMargins(Ui.dp(this, 8), 0, Ui.dp(this, 13), 0);
+        row.addView(tx, txLp);
+        if (arrow) {
+            TextView ar = Ui.title(this, "‹", 27, Color.rgb(154, 169, 161));
+            ar.setGravity(Gravity.CENTER);
+            row.addView(ar, new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 30)));
+        }
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setForeground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.rgb(220, 240, 229)), null, null));
+        row.setOnClickListener(click);
+        if (titleOut != null) titleOut[0] = t1;
+        return row;
+    }
 
-        screenModeCard(root);
+    private void listDivider(LinearLayout card) {
+        View div = new View(this);
+        div.setBackgroundColor(Color.rgb(238, 242, 239));
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1));
+        dl.setMargins(Ui.dp(this, 72), 0, Ui.dp(this, 14), 0);
+        card.addView(div, dl);
+    }
 
-        LinearLayout st = Ui.card(this);
-        LinearLayout statusHead = new LinearLayout(this);
-        statusHead.setOrientation(LinearLayout.HORIZONTAL);
-        statusHead.setGravity(Gravity.CENTER_VERTICAL);
-        statusHead.addView(Ui.title(this, "اتصال إنستينكت", 16, Ui.TEXT), new LinearLayout.LayoutParams(0, -2, 1f));
+    private LinearLayout miniCard() {
+        LinearLayout c = Ui.card(this);
+        c.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
+        return c;
+    }
+
+    // two equal status cards per the design: the family list (placeholder until the feature is defined) and the Instinct connection
+    private void statusRow(LinearLayout root) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        row.setGravity(Gravity.TOP);
+
+        // family list: not built yet, shown as a visible "قريباً" placeholder per the approved plan
+        LinearLayout fam = miniCard();
+        fam.setMinimumHeight(Ui.dp(this, 118));
+        LinearLayout fh = new LinearLayout(this);
+        fh.setOrientation(LinearLayout.HORIZONTAL);
+        fh.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        fh.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout ft = new LinearLayout(this);
+        ft.setOrientation(LinearLayout.VERTICAL);
+        ft.setGravity(Gravity.RIGHT);
+        ft.addView(Ui.title(this, "القائمة العائلية", 14, Ui.TEXT));
+        TextView fsub = new TextView(this);
+        fsub.setText("مراقبة");
+        fsub.setTextSize(11);
+        fsub.setTextColor(Ui.TEXT_DIM);
+        fsub.setGravity(Gravity.RIGHT);
+        fsub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        ft.addView(fsub);
+        fh.addView(ft, new LinearLayout.LayoutParams(0, -2, 1f));
+        FrameLayout fsh = new FrameLayout(this);
+        fsh.setBackground(Ui.rounded(Ui.SOFT, 18, this));
+        fsh.addView(Ui.iconView(this, R.drawable.ic_s_privacy, Ui.PRIMARY, 19),
+                new FrameLayout.LayoutParams(Ui.dp(this, 19), Ui.dp(this, 19), Gravity.CENTER));
+        fh.addView(fsh, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38)));
+        fam.addView(fh);
+        TextView soon = Ui.badge(this, "قريباً", Ui.TEXT_DIM, Color.rgb(241, 243, 241));
+        soon.setTextSize(11);
+        LinearLayout.LayoutParams soonLp = new LinearLayout.LayoutParams(-2, -2);
+        soonLp.topMargin = Ui.dp(this, 8);
+        fam.addView(soon, soonLp);
+        TextView open = Ui.button(this, "عرض القائمة  ←", true);
+        open.setMinHeight(Ui.dp(this, 40)); open.setMinimumHeight(Ui.dp(this, 40));
+        open.setTextSize(12);
+        LinearLayout.LayoutParams openLp = new LinearLayout.LayoutParams(-1, -2);
+        openLp.topMargin = Ui.dp(this, 8);
+        fam.addView(open, openLp);
+        open.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            android.widget.Toast.makeText(MainActivity.this, "قريباً: القائمة العائلية لسا تحت التطوير", android.widget.Toast.LENGTH_SHORT).show();
+        } });
+
+        // connection card (live data, refreshed by refreshHome)
+        LinearLayout st = miniCard();
+        st.setMinimumHeight(Ui.dp(this, 118));
+        LinearLayout ch = new LinearLayout(this);
+        ch.setOrientation(LinearLayout.HORIZONTAL);
+        ch.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        ch.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout ct = new LinearLayout(this);
+        ct.setOrientation(LinearLayout.VERTICAL);
+        ct.setGravity(Gravity.RIGHT);
+        ct.addView(Ui.title(this, "اتصال إنستينكت", 14, Ui.TEXT));
         stService = Ui.badge(this, "", Ui.PRIMARY_DARK, Ui.SOFT);
-        statusHead.addView(stService);
-        st.addView(statusHead);
+        stService.setTextSize(11);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
+        bl.topMargin = Ui.dp(this, 4);
+        ct.addView(stService, bl);
+        ch.addView(ct, new LinearLayout.LayoutParams(0, -2, 1f));
+        FrameLayout csh = new FrameLayout(this);
+        csh.setBackground(Ui.rounded(Color.rgb(231, 238, 255), 18, this));
+        csh.addView(Ui.iconView(this, R.drawable.ic_s_phoenix, Color.rgb(47, 107, 215), 19),
+                new FrameLayout.LayoutParams(Ui.dp(this, 19), Ui.dp(this, 19), Gravity.CENTER));
+        ch.addView(csh, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38)));
+        st.addView(ch);
         stContact = Ui.value(this, "");
-        stContact.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 2));
+        stContact.setTextSize(12.5f);
+        stContact.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 2));
         stCmd = Ui.label(this, "");
-        stCmd.setTextSize(12);
-        stCmd.setPadding(0, 0, 0, 0);
+        stCmd.setTextSize(11);
         st.addView(stContact);
         st.addView(stCmd);
-        root.addView(st);
+
+        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, -2, 1f);
+        a.setMargins(Ui.dp(this, 6), 0, 0, 0);
+        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, -2, 1f);
+        b2.setMargins(0, 0, Ui.dp(this, 6), 0);
+        row.addView(fam, a);
+        row.addView(st, b2);
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+        rowParams.bottomMargin = Ui.dp(this, 12);
+        root.addView(row, rowParams);
+    }
+
+    private void compactHomeHeader(LinearLayout root) {
+        root.setPadding(Ui.dp(this, 14), Ui.dp(this, 5), Ui.dp(this, 14), Ui.dp(this, 20));
+        if (root.getChildCount() < 3) return;
+        View brand = root.getChildAt(0);
+        View heading = root.getChildAt(1);
+        View subtitle = root.getChildAt(2);
+        if (brand instanceof TextView) {
+            ((TextView) brand).setTextSize(9);
+            ((TextView) brand).setLetterSpacing(0.12f);
+        }
+        if (heading instanceof TextView) ((TextView) heading).setTextSize(24);
+        if (subtitle instanceof TextView) {
+            ((TextView) subtitle).setTextSize(12);
+            subtitle.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 14));
+        }
+    }
+
+    private TextView homeSectionTitle(String text) {
+        TextView t = Ui.title(this, text, 16, Ui.TEXT);
+        t.setGravity(Gravity.RIGHT);
+        t.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 8));
+        return t;
+    }
+
+    private void buildHome() {
+        LinearLayout root = page("أهلاً فيك", "مساحة واحدة ليومك واتصالك مع فنك", true);
+        compactHomeHeader(root);
+        { // header row per the design: brand on the left, a notifications bell on the right (opens the command log until the notifications screen lands)
+            View brandV = root.getChildAt(0);
+            root.removeViewAt(0);
+            if (brandV instanceof TextView) ((TextView) brandV).setText("●  INSTINCT  /  RELAY");
+            LinearLayout hdr = new LinearLayout(this);
+            hdr.setOrientation(LinearLayout.HORIZONTAL);
+            hdr.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            hdr.setGravity(Gravity.CENTER_VERTICAL);
+            hdr.addView(brandV, new LinearLayout.LayoutParams(0, -2, 1f));
+            FrameLayout bell = new FrameLayout(this);
+            bell.setBackground(Ui.rounded(Color.WHITE, 20, this));
+            bell.addView(Ui.iconView(this, R.drawable.ic_nav_reminders, Ui.TEXT_DIM, 18),
+                    new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.CENTER));
+            View dot = new View(this);
+            dot.setBackground(Ui.rounded(Ui.DANGER, 4, this));
+            FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(Ui.dp(this, 7), Ui.dp(this, 7), Gravity.TOP | Gravity.RIGHT);
+            dotLp.setMargins(0, Ui.dp(this, 9), Ui.dp(this, 10), 0);
+            bell.addView(dot, dotLp);
+            bell.setContentDescription("الإشعارات وسجل الأوامر");
+            bell.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("log"); } });
+            hdr.addView(bell, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+            LinearLayout.LayoutParams hdrLp = new LinearLayout.LayoutParams(-1, -2);
+            hdrLp.bottomMargin = Ui.dp(this, 6);
+            root.addView(hdr, 0, hdrLp);
+        }
+        LinearLayout hero = homeHeroCard();
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, -2);
+        heroLp.bottomMargin = Ui.dp(this, 9);
+        root.addView(hero, heroLp);
+        statusRow(root);
 
         SharedPreferences ss = getSharedPreferences("settings", MODE_PRIVATE);
         LinearLayout pc = Ui.heroCard(this);
         int city = Math.min(Math.max(ss.getInt("city", 0), 0), Prayer.CITY.length - 1);
-        pc.addView(Ui.title(this, "مواقيت الصلاة", 17, Color.WHITE));
-        TextView cityName = new TextView(this);
-        cityName.setText(Prayer.CITY_NAMES[city]);
-        cityName.setTextSize(12);
-        cityName.setTextColor(Color.rgb(203, 231, 215));
-        LinearLayout.LayoutParams cityLp = new LinearLayout.LayoutParams(-1, -2);
-        cityLp.topMargin = Ui.dp(this, 3);
-        pc.addView(cityName, cityLp);
         Calendar day = Calendar.getInstance();
-        double[] t = Prayer.times(Prayer.CITY[city][0], Prayer.CITY[city][1], day);
+        double[] t = Prayer.times(this, Prayer.CITY[city][0], Prayer.CITY[city][1], day);
         long now = System.currentTimeMillis();
         int next = -1;
         int[] idx = {0, 2, 3, 4, 5};
         for (int k = 0; k < 5; k++) if (Prayer.toMillis(day, t[idx[k]]) > now) { next = k; break; }
-        TextView nx = Ui.value(this, next >= 0 ? "الصلاة القادمة  ·  " + Prayer.NAMES[idx[next]] + "  " + Prayer.fmt(t[idx[next]]) : "اكتملت صلوات اليوم");
-        nx.setTextColor(Color.WHITE);
-        nx.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        pc.addView(nx);
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        for (int k = 0; k < 5; k++) {
+        pc.setOrientation(LinearLayout.HORIZONTAL);
+        pc.setGravity(Gravity.CENTER_VERTICAL);
+        {
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
-            col.setGravity(Gravity.CENTER);
-            col.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
-            col.setBackground(k == next ? Ui.rounded(0x4478C99C, 12, this) : null);
-            TextView n = new TextView(this); n.setText(Prayer.NAMES[idx[k]]); n.setTextSize(11); n.setTextColor(Color.rgb(200, 226, 211)); n.setGravity(Gravity.CENTER);
-            TextView v = new TextView(this); v.setText(Prayer.fmt(t[idx[k]])); v.setTextSize(13); v.setTextColor(Color.WHITE); v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); v.setGravity(Gravity.CENTER);
-            col.addView(n); col.addView(v);
-            row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView eyebrow = new TextView(this);
+            eyebrow.setText("مواقيت الصلاة  ·  " + Prayer.CITY_NAMES[city]);
+            eyebrow.setTextSize(12);
+            eyebrow.setTextColor(Color.rgb(203, 231, 215));
+            eyebrow.setGravity(Gravity.RIGHT);
+            col.addView(eyebrow);
+            LinearLayout nx = new LinearLayout(this);
+            nx.setOrientation(LinearLayout.HORIZONTAL);
+            nx.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            nx.setGravity(Gravity.BOTTOM);
+            LinearLayout.LayoutParams nxLp = new LinearLayout.LayoutParams(-1, -2);
+            nxLp.topMargin = Ui.dp(this, 6);
+            LinearLayout nameCol = new LinearLayout(this);
+            nameCol.setOrientation(LinearLayout.VERTICAL);
+            nameCol.setGravity(Gravity.RIGHT);
+            TextView nxName = Ui.title(this, next >= 0 ? Prayer.NAMES[idx[next]] : "اكتملت صلوات اليوم", 19, Color.WHITE);
+            nxName.setGravity(Gravity.RIGHT);
+            nameCol.addView(nxName);
+            TextView rem = new TextView(this);
+            rem.setText(next >= 0 ? "التوقيت المتبقي" : "ما في صلوات تبقت اليوم");
+            rem.setTextSize(10.5f);
+            rem.setTextColor(Color.rgb(170, 214, 191));
+            rem.setGravity(Gravity.RIGHT);
+            nameCol.addView(rem);
+            nx.addView(nameCol, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (next >= 0) {
+                TextView nxTime = Ui.title(this, Prayer.fmt(t[idx[next]]), 26, Color.WHITE);
+                nxTime.setTextDirection(View.TEXT_DIRECTION_LTR);
+                nx.addView(nxTime);
+            }
+            col.addView(nx, nxLp);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+            rowLp.topMargin = Ui.dp(this, 10);
+            for (int k = 0; k < 5; k++) {
+                LinearLayout cell = new LinearLayout(this);
+                cell.setOrientation(LinearLayout.VERTICAL);
+                cell.setGravity(Gravity.CENTER);
+                cell.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+                cell.setBackground(Ui.rounded(k == next ? Color.rgb(43, 160, 116) : 0x22FFFFFF, 12, this));
+                TextView n = new TextView(this); n.setText(Prayer.NAMES[idx[k]]); n.setTextSize(10); n.setTextColor(k == next ? Color.WHITE : Color.rgb(200, 226, 211)); n.setGravity(Gravity.CENTER);
+                TextView v = new TextView(this); v.setText(Prayer.fmt(t[idx[k]])); v.setTextSize(12); v.setTextColor(Color.WHITE); v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); v.setGravity(Gravity.CENTER);
+                v.setTextDirection(View.TEXT_DIRECTION_LTR);
+                cell.addView(n); cell.addView(v);
+                LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (k > 0) cellLp.setMargins(Ui.dp(this, 4), 0, 0, 0);
+                row.addView(cell, cellLp);
+            }
+            col.addView(row, rowLp);
+            LinearLayout foot = new LinearLayout(this);
+            foot.setOrientation(LinearLayout.HORIZONTAL);
+            foot.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            foot.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(-1, -2);
+            footLp.topMargin = Ui.dp(this, 10);
+            prayerCd = new TextView(this);
+            prayerCd.setTextSize(12);
+            prayerCd.setTextColor(Color.WHITE);
+            prayerCd.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            prayerCd.setGravity(Gravity.RIGHT);
+            foot.addView(prayerCd, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView dt = new TextView(this);
+            dt.setText(new java.text.SimpleDateFormat("EEEE، dd-MM-yyyy", new java.util.Locale("ar")).format(day.getTime()));
+            dt.setTextSize(11);
+            dt.setTextColor(Color.rgb(203, 231, 215));
+            foot.addView(dt);
+            col.addView(foot, footLp);
+            pc.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+            MosqueArt mosque = new MosqueArt(this);
+            LinearLayout.LayoutParams mq = new LinearLayout.LayoutParams(Ui.dp(this, 92), Ui.dp(this, 150));
+            mq.setMargins(Ui.dp(this, 10), 0, 0, 0);
+            pc.addView(mosque, mq);
+            pc.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 13));
+            if (next >= 0) {
+                prayerNextAt = Prayer.toMillis(day, t[idx[next]]);
+                prayerDayStamp = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH).format(day.getTime());
+                h.removeCallbacks(prayerTick);
+                h.postDelayed(prayerTick, 300);
+            } else {
+                prayerNextAt = -1;
+                prayerDayStamp = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH).format(day.getTime());
+                prayerCd.setText("مواقيت بكرة بتظهر بعد منتصف الليل");
+                h.removeCallbacks(prayerTick);
+                h.postDelayed(prayerTick, 30000);
+            }
         }
-        pc.addView(row);
-        root.addView(pc);
+        {
+            final double[] fts = t; final int fcity = city; final Calendar fday = day;
+            final TextView extra = new TextView(this); extra.setTextSize(10.5f); extra.setTextColor(Color.rgb(203, 231, 215)); extra.setGravity(Gravity.RIGHT);
+            extra.setPadding(0, Ui.dp(this, 7), 0, 0);
+            double[] nt = Prayer.nightThirds(fts[4], fts[0]);
+            final String base = "الشروق " + Prayer.fmt(fts[1]) + "  ·  الثلث الأخير ~" + Prayer.fmt(nt[0]) + "  ·  " + Prayer.METHOD_NAMES[Prayer.method(this)];
+            extra.setText(base + "\nحساب على الجوال (تقريبي، قارن مع مسجدك)");
+            ((LinearLayout) pc.getChildAt(0)).addView(extra);
+            final android.content.Context fctx = getApplicationContext();
+            new Thread(new Runnable() { @Override public void run() {
+                try {
+                    org.json.JSONObject d = PrayerNet.day(fctx, Prayer.CITY[fcity][0], Prayer.CITY[fcity][1], fday);
+                    if (d == null) return;
+                    final String hj = PrayerNet.hijri(d);
+                    if (hj == null) return;
+                    runOnUiThread(new Runnable() { @Override public void run() { extra.setText(base + "\n" + hj + "  ·  مخزّن من AlAdhan.com (تقريبي، قارن مع مسجدك)"); } });
+                } catch (Throwable ignored) {}
+            } }).start();
+        }
+        LinearLayout.LayoutParams pcLp = new LinearLayout.LayoutParams(-1, -2);
+        pcLp.bottomMargin = Ui.dp(this, 12);
+        pc.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new android.content.Intent(MainActivity.this, PrayerActivity.class)); } });
+        root.addView(pc, pcLp);
+
+        if (secOn("health")) {
+            LinearLayout stc = Ui.card(this);
+            LinearLayout stcTop = new LinearLayout(this);
+            stcTop.setOrientation(LinearLayout.HORIZONTAL);
+            stcTop.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            stcTop.setGravity(Gravity.CENTER_VERTICAL);
+            stcTop.addView(Ui.title(this, "الخطوات اليوم", 15, Ui.TEXT), new LinearLayout.LayoutParams(0, -2, 1f));
+            FrameLayout ok = new FrameLayout(this);
+            ok.setBackground(Ui.rounded(Ui.PRIMARY, 14, this));
+            ok.addView(Ui.iconView(this, R.drawable.ic_check, Color.WHITE, 14),
+                    new FrameLayout.LayoutParams(Ui.dp(this, 14), Ui.dp(this, 14), Gravity.CENTER));
+            stcTop.addView(ok, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
+            stc.addView(stcTop);
+            stepsSummary = Ui.label(this, "");
+            stepsSummary.setTextSize(13);
+            stepsSummary.setTextColor(Ui.TEXT);
+            stepsSummary.setPadding(0, Ui.dp(this, 5), 0, 0);
+            stc.setBackground(Ui.rounded(Color.rgb(237, 245, 242), 22, this));
+            stc.setElevation(Ui.dp(this, 1));
+            stc.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 10));
+            stc.setMinimumHeight(Ui.dp(this, 64));
+            stc.addView(stepsSummary);
+            if (Build.VERSION.SDK_INT >= 29 && StepTracker.hasSensor(this) && !StepTracker.permitted(this)
+                    && !ss.getBoolean("steps_perm_asked", false)) { // he approved enabling the step counter: ask once, the card keeps a tap-to-allow hint if denied
+                ss.edit().putBoolean("steps_perm_asked", true).apply();
+                requestPermissions(new String[]{"android.permission.ACTIVITY_RECOGNITION"}, 9);
+            }
+            LinearLayout.LayoutParams stcLp = new LinearLayout.LayoutParams(-1, -2);
+            stcLp.bottomMargin = Ui.dp(this, 12);
+            stc.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { openSection("health"); } });
+            root.addView(stc, stcLp);
+            updateStepsCard();
+        }
+
+        root.addView(homeSectionTitle("الأقسام"));
+        LinearLayout dash = new LinearLayout(this);
+        dash.setOrientation(LinearLayout.VERTICAL);
+        // fixed 2x3 grid per the approved design; التخزين ونظم الأذكار are "قريباً" placeholders until he defines them
+        final String[][] DASH = {
+            {"health", "الصحة", "معلومات ونصائح وأكثر", "sec_health", "go"},
+            {"chat", "المحادثة", "محادثتك مع المساعد", "sec_chat", "go"},
+            {"storage", "التخزين", "تنظيم ممتد على جوالك", "sec_sync", "soon"},
+            {"settings", "الإعدادات", "مهمة البرنامج", "nav_settings", "go"},
+            {"athkar", "نظم الأذكار", "أذكارك والوردات والأوقات", "s_prayer", "soon"},
+            {"me", "حسابي", "بياناتك وذاكرتك وخصوصيتك", "sec_me", "go"},
+        };
+        LinearLayout dashRow = null;
+        int dcnt = 0;
+        for (final String[] sec : DASH) {
+            if ("health".equals(sec[0]) && !secOn("health")) continue;
+            if ("me".equals(sec[0]) && !secOn("me")) continue;
+            if (dcnt % 2 == 0) { dashRow = new LinearLayout(this); dashRow.setOrientation(LinearLayout.HORIZONTAL); dashRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); dash.addView(dashRow); }
+            final boolean soon = "soon".equals(sec[4]);
+            int iconRes = getResources().getIdentifier("ic_" + sec[3], "drawable", getPackageName());
+            if (iconRes == 0) iconRes = R.drawable.ic_star;
+            LinearLayout dtile = Ui.card(this);
+            dtile.setOrientation(LinearLayout.VERTICAL);
+            dtile.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+            dtile.setMinimumHeight(Ui.dp(this, 104));
+            dtile.setGravity(Gravity.RIGHT);
+            LinearLayout dtop = new LinearLayout(this);
+            dtop.setOrientation(LinearLayout.HORIZONTAL);
+            dtop.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            dtop.setGravity(Gravity.CENTER_VERTICAL);
+            TextView dtitle = Ui.title(this, sec[1], 14.5f, Ui.TEXT);
+            dtitle.setGravity(Gravity.RIGHT);
+            dtop.addView(dtitle, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (soon) dtop.addView(Ui.badge(this, "قريباً", Ui.TEXT_DIM, Color.rgb(241, 243, 241)));
+            dtile.addView(dtop);
+            TextView dsub = new TextView(this);
+            dsub.setText(sec[2]); dsub.setTextSize(11); dsub.setTextColor(Ui.TEXT_DIM);
+            dsub.setGravity(Gravity.RIGHT); dsub.setLineSpacing(Ui.dp(this, 2), 1f);
+            LinearLayout.LayoutParams dsubLp = new LinearLayout.LayoutParams(-1, -2);
+            dsubLp.topMargin = Ui.dp(this, 3);
+            dtile.addView(dsub, dsubLp);
+            android.widget.ImageView dicon = Ui.iconView(this, iconRes, Ui.PRIMARY, 26);
+            LinearLayout.LayoutParams diconLp = new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28));
+            diconLp.gravity = Gravity.BOTTOM | Gravity.LEFT;
+            diconLp.topMargin = Ui.dp(this, 8);
+            dtile.addView(dicon, diconLp);
+            if (soon) dtile.setAlpha(0.8f);
+            dtile.setClickable(true);
+            dtile.setFocusable(true);
+            dtile.setForeground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.rgb(220, 240, 229)), null, null));
+            dtile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                if (soon) { android.widget.Toast.makeText(MainActivity.this, "قريباً: " + sec[1] + " لسا تحت التطوير", android.widget.Toast.LENGTH_SHORT).show(); return; }
+                if ("chat".equals(sec[0])) show("chat");
+                else if ("settings".equals(sec[0])) show("settings");
+                else if ("me".equals(sec[0])) show("mem");
+                else openSection(sec[0]);
+            } });
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (dcnt % 2 == 0) dlp.setMargins(Ui.dp(this, 6), 0, 0, Ui.dp(this, 10)); else dlp.setMargins(0, 0, Ui.dp(this, 6), Ui.dp(this, 10));
+            dashRow.addView(dtile, dlp);
+            dcnt++;
+        }
+        LinearLayout.LayoutParams dashLp = new LinearLayout.LayoutParams(-1, -2);
+        dashLp.bottomMargin = Ui.dp(this, 10);
+        root.addView(dash, dashLp);
 
         LinearLayout q = new LinearLayout(this);
         q.setOrientation(LinearLayout.VERTICAL);
-        q.addView(Ui.sectionTitle(this, "اختصارات"));
+        q.addView(homeSectionTitle("اختصارات"));
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout tile = Ui.actionTile(this, R.drawable.ic_pin, "رنّ على جوالي", "منبّه عالي");
+        actions.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout tile = Ui.actionTile(this, R.drawable.ic_pin, "رنّ على جوالي", "منبّه عالي", Ui.PRIMARY, Ui.SOFT);
         tile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeAlarm(MainActivity.this); } });
-        LinearLayout tile2 = Ui.actionTile(this, R.drawable.ic_volume, "جرّب الصوت", "اختبر المساعد");
-        tile2.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeSay(MainActivity.this, "أهلا يا معلم، التطبيق شغال تمام"); } });
-        LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1f);
-        tileLp.setMargins(0, 0, Ui.dp(this, 6), 0);
-        actions.addView(tile, tileLp);
-        LinearLayout.LayoutParams tileLp2 = new LinearLayout.LayoutParams(0, -2, 1f);
-        tileLp2.setMargins(Ui.dp(this, 6), 0, 0, 0);
-        actions.addView(tile2, tileLp2);
-        q.addView(actions);
-        LinearLayout moreActions = new LinearLayout(this);
-        moreActions.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout stopTile = Ui.actionTile(this, R.drawable.ic_stop, "إيقاف الصوت", "إسكات المنبّه");
+        LinearLayout stopTile = Ui.actionTile(this, R.drawable.ic_stop, "إيقاف الصوت", "إسكات المنبّه", Color.parseColor("#D4503E"), Color.parseColor("#FBE8E5"));
         stopTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.stopAll(); } });
-        LinearLayout chatTile = Ui.actionTile(this, R.drawable.ic_nav_chat, "المحادثة", "افتح رسائلك");
+        LinearLayout tile2 = Ui.actionTile(this, R.drawable.ic_volume, "جرّب الصوت", "اختبر المساعد", Color.parseColor("#8A4FD0"), Color.parseColor("#F0E6FA"));
+        tile2.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.executeSay(MainActivity.this, "أهلا يا معلم، التطبيق شغال تمام"); } });
+        LinearLayout chatTile = Ui.actionTile(this, R.drawable.ic_nav_chat, "المحادثة", "افتح رسائلك", Color.parseColor("#2F6BD7"), Color.parseColor("#E6EEFB"));
         chatTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("chat"); } });
-        LinearLayout.LayoutParams moreLp = new LinearLayout.LayoutParams(0, -2, 1f);
-        moreLp.setMargins(0, Ui.dp(this, 10), Ui.dp(this, 6), 0);
-        moreActions.addView(stopTile, moreLp);
-        LinearLayout.LayoutParams moreLp2 = new LinearLayout.LayoutParams(0, -2, 1f);
-        moreLp2.setMargins(Ui.dp(this, 6), Ui.dp(this, 10), 0, 0);
-        moreActions.addView(chatTile, moreLp2);
-        q.addView(moreActions);
+        LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -2, 1f); l1.setMargins(Ui.dp(this, 6), 0, 0, 0);
+        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, -2, 1f); l2.setMargins(0, 0, Ui.dp(this, 6), 0);
+        actions.addView(tile, l1); actions.addView(tile2, l2);
+        q.addView(actions);
+        LinearLayout more = new LinearLayout(this);
+        more.setOrientation(LinearLayout.HORIZONTAL);
+        more.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout.LayoutParams m1 = new LinearLayout.LayoutParams(0, -2, 1f); m1.setMargins(Ui.dp(this, 6), Ui.dp(this, 12), 0, 0);
+        LinearLayout.LayoutParams m2 = new LinearLayout.LayoutParams(0, -2, 1f); m2.setMargins(0, Ui.dp(this, 12), Ui.dp(this, 6), 0);
+        more.addView(stopTile, m1); more.addView(chatTile, m2);
+        q.addView(more);
         LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-1, -2);
-        qlp.topMargin = Ui.dp(this, 2);
+        qlp.bottomMargin = Ui.dp(this, 10);
         root.addView(q, qlp);
         if (Build.VERSION.SDK_INT >= 23 && (checkSelfPermission("android.permission.CALL_PHONE") != android.content.pm.PackageManager.PERMISSION_GRANTED
                 || checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED)) {
@@ -509,16 +934,33 @@ public class MainActivity extends Activity {
             } });
             root.addView(fsBtn);
         }
-        toggleBtn = Ui.button(this, "", false);
-        toggleBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { toggleService(); } });
-        root.addView(toggleBtn);
 
+        TextView sysT = Ui.title(this, "النظام", 13, Ui.PRIMARY);
+        sysT.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 8));
+        root.addView(sysT);
         LinearLayout sys = Ui.card(this);
-        sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
-        TextView lg = Ui.button(this, "سجل الأوامر", false);
-        lg.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("log"); } });
-        sys.addView(lg);
-        sys.addView(batteryButton());
+        sys.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        sys.addView(listRow(R.drawable.ic_s_system, "#4A5A52", "#E9EEEB", "سجل الأوامر", "كل أمر وصل للجوال ونتيجته", true,
+            new View.OnClickListener() { @Override public void onClick(View v) { show("log"); } }, null));
+        listDivider(sys);
+        boolean batOk = false;
+        try { batOk = ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName()); } catch (Exception ignored) {}
+        sys.addView(listRow(R.drawable.ic_flame, "#E0791B", "#FCEFDD", "استثناء من توفير البطارية", batOk ? "مفعّل: الخدمة ما بتتوقف بالخلفية" : "مهم عشان توصلك الأوامر على طول", true,
+            new View.OnClickListener() { @Override public void onClick(View v) {
+                try {
+                    Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    i.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                } catch (Exception e) { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+            } }, null));
+        listDivider(sys);
+        sys.addView(listRow(R.drawable.ic_star, "#2F6BD7", "#E6EEFB", "جولة التعريف بالتطبيق", "شاشات الشرح والخصوصية، بتقدر تعيدها", true,
+            new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class).putExtra("replay", true)); } }, null));
+        listDivider(sys);
+        TextView[] out = new TextView[1];
+        sys.addView(listRow(R.drawable.ic_stop, "#B53731", "#FAEBE9", "إيقاف الخدمة", "", false,
+            new View.OnClickListener() { @Override public void onClick(View v) { toggleService(); } }, out));
+        toggleBtn = out[0];
         root.addView(sys);
         screenRefresh = new Runnable() { @Override public void run() { refreshHome(); } };
     }
@@ -804,13 +1246,118 @@ public class MainActivity extends Activity {
         return t;
     }
 
+    private void editLocalMemory(final LinearLayout box, final String id, String old) {
+        final EditText et = new EditText(this); et.setText(old == null ? "" : old); et.setTextSize(15); et.setMinLines(2);
+        et.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); et.setGravity(Gravity.RIGHT | Gravity.TOP);
+        new android.app.AlertDialog.Builder(this).setTitle(id == null ? "أضف للذاكرة" : "عدّل").setView(et)
+            .setPositiveButton("حفظ", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                if (!LocalMemory.put(MainActivity.this, id, et.getText().toString())) { String lf = LocalMemory.lastFail; Toast.makeText(MainActivity.this, lf.equals("empty") ? "ما انحفظ: النص فاضي" : lf.equals("full") ? "ما انحفظ: الذاكرة ممتلئة" : lf.equals("unreadable") ? "الذاكرة المشفّرة غير مقروءة هلأ، جرّب مرة تانية (ما انكتب فوقها شي)" : "ما انحفظ: تعذر التشفير على هالجهاز", Toast.LENGTH_LONG).show(); }
+                fillLocalMemory(box); } })
+            .setNegativeButton("إلغاء", null).show();
+    }
+
+    // The on-device memory shared by the offline chat model and Phoenix: view, add, edit, delete. Encrypted on the phone; optional pull-only sync.
+    private void fillLocalMemory(final LinearLayout box) {
+        box.removeAllViews();
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.title(this, "ذاكرة الجوال (للذكاء)", 17, Ui.PRIMARY_DARK));
+        card.addView(Ui.label(this, "اللي بتكتبه هون بيقراه الذكاء الأوفلاين بالمحادثة (آخر العناصر اللي بتساع بحوالي 400 حرف). فينكس/Nabd ما بيقراها لسا. مشفّرة على جوالك (مفتاح الجهاز)، ما بتنرفع لأي مكان، وبتنمسح إذا حذفت التطبيق. العناصر اللي إنت بتكتبها بتنكتب بإيدك بس، وإذا شغّلت المزامنة بتنضاف عناصر مسحوبة من إنستينكت."));
+        java.util.ArrayList<LocalMemory.Item> items = LocalMemory.list(this);
+        if (LocalMemory.unreadable(this)) {
+            card.addView(Ui.label(this, "الذاكرة المشفّرة ما قدرت أفكها هلأ (مفتاح الجهاز). ما بنكتب فوقها شي. جرّب تفتح الصفحة مرة تانية، وإذا ضلت هيك بتقدر تصفّرها."));
+            TextView rs = Ui.button(this, "صفّر الذاكرة (بيمسح المشفّر اللي ما انفك)", false); rs.setTextColor(Ui.DANGER);
+            rs.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                new android.app.AlertDialog.Builder(MainActivity.this).setTitle("تصفير الذاكرة؟").setMessage("بينمسح المخزّن المشفّر اللي ما انفك وما في رجعة.").setPositiveButton("صفّر", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { LocalMemory.clear(MainActivity.this); fillLocalMemory(box); } }).setNegativeButton("إلغاء", null).show(); } });
+            card.addView(rs);
+        }
+        for (final LocalMemory.Item it : items) {
+            LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.VERTICAL); row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
+            TextView t = new TextView(this); t.setText(it.text); t.setTextSize(15); t.setTextColor(Ui.TEXT); row.addView(t);
+            LinearLayout acts = new LinearLayout(this); acts.setOrientation(LinearLayout.HORIZONTAL);
+            acts.addView(link("تعديل", Ui.PRIMARY, new View.OnClickListener() { @Override public void onClick(View v) { editLocalMemory(box, it.id, it.text); } }));
+            acts.addView(link("حذف", Ui.DANGER, new View.OnClickListener() { @Override public void onClick(View v) { LocalMemory.delete(MainActivity.this, it.id); fillLocalMemory(box); } }));
+            row.addView(acts); card.addView(row);
+        }
+        if (items.isEmpty()) card.addView(note("فاضية. أضف شي بيفيد المساعد، مثلاً اسمك أو اهتماماتك."));
+        TextView add = Ui.button(this, "أضف للذاكرة", true);
+        add.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { editLocalMemory(box, null, ""); } });
+        card.addView(add);
+        card.addView(Ui.label(this, "استخدام الذاكرة بمحادثة الأوفلاين فقط (فينكس لسا لا)"));
+        addOptions(card, new String[]{"مطفي", "شغال"}, LocalMemory.useInAi(this) ? 1 : 0,
+            new OnPick() { @Override public void pick(int i) { Store.sp(MainActivity.this).edit().putBoolean("local_mem_ai", i == 1).apply(); } });
+        if (!items.isEmpty()) {
+            TextView clr = Ui.button(this, "امسح ذاكرة الجوال", false); clr.setTextColor(Ui.DANGER);
+            clr.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                new android.app.AlertDialog.Builder(MainActivity.this).setTitle("مسح كل ذاكرة الجوال؟").setPositiveButton("مسح", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { LocalMemory.clear(MainActivity.this); fillLocalMemory(box); } }).setNegativeButton("إلغاء", null).show(); } });
+            card.addView(clr);
+        }
+        box.addView(card);
+    }
+
+    // The pull-only encrypted sync with the Instinct snapshot, as its own card (used by the sync section).
+    private void fillSyncCard(final LinearLayout box) {
+        box.removeAllViews();
+        final LinearLayout sc = Ui.card(this);
+        sc.addView(Ui.title(this, "مزامنة الذاكرة مع إنستينكت", 17, Ui.PRIMARY_DARK));
+        sc.addView(Ui.label(this, "سحب فقط وهي مطفية افتراضياً. لما تشغّلها، التطبيق بيحمّل ملف مشفّر (AES-256) من رابط Drive الخاص ويفكه على الجوال ويدمجه بذاكرة الجوال. ما بينرفع منك أي شي: لا ذاكرتك ولا ملفك الشخصي ولا محادثاتك ولا جهات اتصالك. اللي بيشوفه Google هو إنو الجوال حمّل الملف (العنوان وقت التحميل). ما بتشتغل بوضع الأوفلاين ولا بدون إنترنت. لما تطفيها بتنمسح العناصر المتزامنة من الجوال. المزامنة باتجاهين لسا مش جاهزة (بتنتظر سيرفر الربط)، فتعديلاتك هون ما بتروح لإنستينكت."));
+        addOptions(sc, new String[]{"مطفية", "شغالة"}, Memory.syncEnabled(this) ? 1 : 0, new OnPick() { @Override public void pick(int i) {
+            Memory.setSync(MainActivity.this, i == 1); fillSyncCard(box); box.invalidate(); } });
+        sc.addView(Ui.label(this, Memory.statusText(this)));
+        if (Memory.syncEnabled(this)) {
+            TextView now = Ui.button(this, "زامن هلا", true);
+            now.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                new Thread(new Runnable() { @Override public void run() { Memory.fetch(MainActivity.this); runOnUiThread(new Runnable() { @Override public void run() { fillSyncCard(box); } }); } }).start(); } });
+            sc.addView(now);
+        }
+        box.addView(sc);
+    }
+
+    // Profile section: personal data + the on-device memory, in one place (user's sections redesign).
     private void buildMem() {
+        final LinearLayout root = page("حسابي", "بياناتك وذاكرتك وخصوصيتك بمكان واحد", true);
+        root.addView(Ui.sectionTitle(this, "بياناتي الشخصية"));
+        LinearLayout pcard = Ui.card(this);
+        profileSummary = Ui.label(this, "");
+        pcard.addView(profileSummary);
+        final TextView pe = Ui.button(this, "", true);
+        pe.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, ProfileActivity.class)); } });
+        pcard.addView(pe);
+        root.addView(pcard);
+        root.addView(Ui.sectionTitle(this, "ذاكرة الجوال"));
+        final LinearLayout lmBox = new LinearLayout(this); lmBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(lmBox);
+        fillLocalMemory(lmBox);
+        screenRefresh = new Runnable() {
+            long sig = -2;
+            @Override public void run() {
+                String nm = "", bd = "", co = "";
+                try { String raw = Store.sp(MainActivity.this).getString("profile", ""); if (raw.length() > 0) { JSONObject o = new JSONObject(SecureStore.dec("profile", raw)); nm = o.optString("n"); bd = o.optString("b"); co = o.optString("c"); } } catch (Throwable ignored) {}
+                long sg = (nm + "|" + bd + "|" + co).hashCode();
+                if (sg == sig) return;
+                sig = sg;
+                boolean empty = nm.length() == 0 && bd.length() == 0 && co.length() == 0;
+                profileSummary.setText(empty ? "ما عبيت بياناتك بعد. بتنحفظ مشفرة على جوالك، وبتدخل بذاكرة الذكاء المحلي." : "الاسم: " + (nm.length() > 0 ? nm : "-") + "\nالميلاد: " + (bd.length() > 0 ? bd : "-") + "\nالدولة: " + (co.length() > 0 ? co : "-"));
+                pe.setText(empty ? "عبّي بياناتي" : "عدّل بياناتي");
+            }
+        };
+        screenRefresh.run();
+    }
+
+    // Sync section: the pull-only encrypted snapshot from Instinct, with its item list and search.
+    private void buildSync() {
         memoryFilter = "";
-        final LinearLayout root = page("الذاكرة", "شو بتذكر عنك. التعديل بيتم عن طريق واتساب", true);
+        final LinearLayout root = page("المزامنة", "لقطة مشفرة من إنستينكت، سحب فقط وما بينرفع شي", true);
+        final LinearLayout scBox = new LinearLayout(this); scBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(scBox);
+        fillSyncCard(scBox);
+        root.addView(Ui.sectionTitle(this, "عناصر اللقطة"));
         final EditText search = Ui.searchField(this, "ابحث في ذاكرتك...");
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, -2);
         searchLp.bottomMargin = Ui.dp(this, 14);
         root.addView(search, searchLp);
+        final LinearLayout lmBox = new LinearLayout(this); lmBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(lmBox);
+        fillLocalMemory(lmBox);
         final LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         root.addView(list);
@@ -885,6 +1432,106 @@ public class MainActivity extends Activity {
                 list.addView(p);
             }
         };
+        }
+
+    // Health section: steps + calories + food log, plus an optional weight for better calorie math.
+    private void buildHealth() {
+        final LinearLayout root = page("الصحة", "خطواتك وسعراتك وأكلك، كله على جوالك", true);
+        StepTracker.sample(this, true);
+
+        root.addView(Ui.sectionTitle(this, "الخطوات"));
+        if (!StepTracker.hasSensor(this)) {
+            LinearLayout c = Ui.card(this);
+            c.addView(Ui.title(this, "الجوال ما عنده حساس عدّ خطوات", 16, Ui.DANGER));
+            c.addView(Ui.label(this, "الميزة بتعتمد على حساس الحركة المدمج بالجهاز، وهذا الجهاز ما بيوفره."));
+            root.addView(c);
+        } else if (!StepTracker.permitted(this)) {
+            LinearLayout c = Ui.card(this);
+            c.addView(Ui.title(this, "بدنا إذن تتبع النشاط", 16, Ui.TEXT));
+            c.addView(Ui.label(this, "عد الخطوات بيحتاج إذن «النشاط البدني». كل العد بيصير على جوالك."));
+            TextView b = Ui.button(this, "افتح صفحة الإذن", true);
+            b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new android.content.Intent(MainActivity.this, StepsActivity.class)); } });
+            c.addView(b);
+            root.addView(c);
+        } else {
+            long steps = StepTracker.todaySteps(this);
+            LinearLayout c = Ui.card(this);
+            TextView big = Ui.title(this, String.valueOf(steps), 40, Ui.PRIMARY); big.setGravity(Gravity.CENTER); c.addView(big);
+            TextView cap = Ui.label(this, "خطوة اليوم"); cap.setGravity(Gravity.CENTER); c.addView(cap);
+            long m = StepTracker.meters(steps);
+            String dist = m >= 1000 ? String.format(Locale.ENGLISH, "%.2f كم", m / 1000.0) : m + " متر";
+            TextView stats = Ui.title(this, dist + "  ·  " + StepTracker.kcal(this, steps) + " سعرة حركة", 16, Ui.TEXT); stats.setGravity(Gravity.CENTER); c.addView(stats);
+            org.json.JSONArray hh = StepTracker.history(this);
+            for (int i = hh.length() - 1; i >= 0; i--) { org.json.JSONObject o = hh.optJSONObject(i); if (o == null) continue; long sv = o.optLong("s"); c.addView(Ui.label(this, o.optString("d") + "  —  " + sv + " خطوة · " + StepTracker.meters(sv) + " متر · " + StepTracker.kcal(this, sv) + " سعرة")); }
+            root.addView(c);
+        }
+
+        root.addView(Ui.sectionTitle(this, "الوزن (اختياري)"));
+        LinearLayout wc = Ui.card(this);
+        wc.addView(Ui.label(this, "بتحسّن حساب السعرات. بينحفظ على جوالك بس."));
+        final EditText w = new EditText(this); w.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL); w.setHint("مثال 85");
+        float cw = StepTracker.weight(this); if (cw > 0) w.setText(String.format(Locale.ENGLISH, "%.0f", cw));
+        wc.addView(w);
+        TextView ws = Ui.button(this, "احفظ الوزن", true);
+        ws.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            try { float kg = Float.parseFloat(w.getText().toString().trim()); if (kg > 20 && kg < 400) { StepTracker.setWeight(MainActivity.this, kg); Toast.makeText(MainActivity.this, "انحفظ", Toast.LENGTH_SHORT).show(); show("health"); } else Toast.makeText(MainActivity.this, "رقم غير منطقي", Toast.LENGTH_SHORT).show(); } catch (Throwable t) { Toast.makeText(MainActivity.this, "اكتب رقم", Toast.LENGTH_SHORT).show(); }
+        } });
+        wc.addView(ws);
+        root.addView(wc);
+
+        root.addView(Ui.sectionTitle(this, "الأكل"));
+        LinearLayout fc = Ui.card(this);
+        fc.addView(Ui.title(this, FoodLog.todayTotal(this) + " سعرة أكل اليوم", 17, Ui.PRIMARY_DARK));
+        org.json.JSONArray fi = FoodLog.todayItems(this);
+        for (int i = 0; i < fi.length(); i++) { final int idx = i; org.json.JSONObject o = fi.optJSONObject(i); if (o == null) continue;
+            LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView t = Ui.label(this, o.optString("t") + " — " + o.optInt("k") + " سعرة");
+            row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            row.addView(link("حذف", Ui.DANGER, new View.OnClickListener() { @Override public void onClick(View v) { FoodLog.delete(MainActivity.this, idx); show("health"); } }));
+            fc.addView(row);
+        }
+        TextView fa = Ui.button(this, "سجّل أكل", true);
+        fa.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            final EditText nm = new EditText(MainActivity.this); nm.setHint("شو أكلت؟"); nm.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            final EditText kc = new EditText(MainActivity.this); kc.setHint("السعرات (رقم)"); kc.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            LinearLayout bx = new LinearLayout(MainActivity.this); bx.setOrientation(LinearLayout.VERTICAL); bx.addView(nm); bx.addView(kc);
+            int pd = Ui.dp(MainActivity.this, 16); bx.setPadding(pd, 0, pd, 0);
+            new android.app.AlertDialog.Builder(MainActivity.this).setTitle("سجّل أكل").setView(bx)
+                .setPositiveButton("حفظ", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w2) {
+                    try { int k = Integer.parseInt(kc.getText().toString().trim()); String n = nm.getText().toString().trim(); if (n.length() > 0 && k > 0 && k <= 5000) { FoodLog.add(MainActivity.this, n, k); show("health"); } else if (k > 5000) Toast.makeText(MainActivity.this, "رقم سعرات غير منطقي (الحد 5000 للوجبة)", Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) {}
+                } }).setNegativeButton("إلغاء", null).show();
+        } });
+        fc.addView(fa);
+        org.json.JSONArray fh = FoodLog.history(this);
+        if (fh.length() > 0) {
+            fc.addView(Ui.label(this, "آخر ٧ أيام:"));
+            for (int i = fh.length() - 1; i >= 0; i--) { org.json.JSONObject o = fh.optJSONObject(i); if (o == null) continue; fc.addView(Ui.label(this, o.optString("d") + "  —  " + o.optInt("k") + " سعرة")); }
+        }
+        TextView fnote = Ui.label(this, "الأكل بتسجله بإيدك بالسعرات، والمسافة وسعرات الحركة تقديرية.");
+        fnote.setTextSize(12); fnote.setTextColor(Ui.TEXT_DIM); fc.addView(fnote);
+        root.addView(fc);
+    }
+
+    // AI system section: everything about the assistant and the models in one hub.
+    private void buildAi() {
+        final LinearLayout root = page("نظام الذكاء", "فينكس والموديلات والأوفلاين بمكان واحد", true);
+        LinearLayout card = Ui.card(this);
+        card.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        card.addView(listRow(R.drawable.ic_s_phoenix, "#107056", "#E4F3EC", "نبض (المساعد الصوتي)", "المفتاح والصوت والإعدادات", true,
+            new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, PhoenixActivity.class)); } }, null));
+        listDivider(card);
+        card.addView(listRow(R.drawable.ic_s_offline, "#2F6BD7", "#E6EEFB", "الذكاء بدون إنترنت", "أونلاين أو أوفلاين وتنزيل الموديلات", true,
+            new View.OnClickListener() { @Override public void onClick(View v) { settingsSection = "offline"; show("settings"); } }, null));
+        listDivider(card);
+        card.addView(listRow(R.drawable.ic_s_voice, "#8A4FD0", "#F0E8FA", "الصوت والنطق", "اللغة والسرعة والأصوات المحلية", true,
+            new View.OnClickListener() { @Override public void onClick(View v) { settingsSection = "voice"; show("settings"); } }, null));
+        listDivider(card);
+        card.addView(listRow(R.drawable.ic_s_offline, "#1A8F4C", "#E3F4EA", "مكتبة الموديلات", "نزّل أو احذف موديل محلي", true,
+            new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, ModelsActivity.class)); } }, null));
+        listDivider(card);
+        card.addView(listRow(R.drawable.ic_nav_chat, "#0E8C8C", "#DEF3F3", "محادثة أوفلاين", "دردشة نصية بالموديل المحلي", true,
+            new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OfflineChatActivity.class)); } }, null));
+        root.addView(card);
     }
 
     // ---------------- Reminders ----------------
@@ -1015,7 +1662,7 @@ public class MainActivity extends Activity {
         int mode = getSharedPreferences("settings", MODE_PRIVATE).getInt("lock_mode", 0);
         if (mode == 0 || unlockedAt > 0) return false;
         if (mode == 2) return !"settings".equals(name) || true;
-        return "chat".equals(name) || "mem".equals(name);
+        return "chat".equals(name) || "mem".equals(name) || "sync".equals(name) || "health".equals(name);
     }
 
     private void buildLock(final String target) {
@@ -1411,11 +2058,12 @@ public class MainActivity extends Activity {
     }
 
     private TextToSpeech pickTts;
+    @Override protected void onDestroy() { try { if (pickTts != null) { pickTts.stop(); pickTts.shutdown(); pickTts = null; } } catch (Exception ignored) {} super.onDestroy(); }
 
     private void pickEngine() {
         try {
             final SharedPreferences s = getSharedPreferences("settings", MODE_PRIVATE);
-            final java.util.List<TextToSpeech.EngineInfo> engs = new TextToSpeech(this, null).getEngines();
+            TextToSpeech probe = new TextToSpeech(this, null); final java.util.List<TextToSpeech.EngineInfo> engs = probe.getEngines(); try { probe.shutdown(); } catch (Exception ignored) {}
             String[] names = new String[engs.size() + 1];
             final String[] pk = new String[engs.size() + 1];
             names[0] = "الافتراضي"; pk[0] = "";
@@ -1472,14 +2120,29 @@ public class MainActivity extends Activity {
         speechLine.setGravity(Gravity.RIGHT);
         speechLine.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         speechLine.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 10));
-        speechLine.setTag("system"); root.addView(speechLine);
+        LinearLayout stCard = Ui.card(this);
+        stCard.addView(Ui.title(this, "آخر حالة", 17, Ui.PRIMARY_DARK));
+        stCard.addView(speechLine);
+        stCard.setTag("system"); root.addView(stCard);
         LinearLayout conn = Ui.card(this);
-        conn.addView(Ui.title(this, "الاتصال", 17, Ui.PRIMARY_DARK));
+        conn.addView(Ui.title(this, "فحص الأوامر من السيرفر", 17, Ui.PRIMARY_DARK));
         conn.addView(Ui.label(this, "كل قديش يفحص الأوامر"));
         long pv = s.getLong("poll_ms", 30000L);
         addOptions(conn, new String[]{"15 ثانية", "30 ثانية", "دقيقة", "دقيقتين"}, pv <= 15000L ? 0 : pv <= 30000L ? 1 : pv <= 60000L ? 2 : 3,
                 new OnPick() { @Override public void pick(int i) { s.edit().putLong("poll_ms", i == 0 ? 15000L : i == 1 ? 30000L : i == 2 ? 60000L : 120000L).apply(); } });
         conn.setTag("calls"); root.addView(conn);
+
+        LinearLayout secs = Ui.card(this);
+        secs.addView(Ui.title(this, "أقسام التطبيق", 17, Ui.PRIMARY_DARK));
+        secs.addView(Ui.label(this, "فعّل الأقسام اللي بتستعملها وطفي الباقي. القسم المطفي بينخبى من الرئيسية ومن الشريط السفلي."));
+        for (final String[] sec : APP_SECTIONS) {
+            secs.addView(Ui.label(this, sec[1] + " — " + sec[2]));
+            addOptions(secs, new String[]{"مطفي", "شغال"}, secOn(sec[0]) ? 1 : 0, new OnPick() { @Override public void pick(int i) {
+                getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("sec_" + sec[0], i == 1).apply();
+                renderNavigation(screen);
+            } });
+        }
+        secs.setTag("sections"); root.addView(secs);
 
         LinearLayout alarm = Ui.card(this);
         alarm.addView(Ui.title(this, "المنبه", 17, Ui.PRIMARY_DARK));
@@ -1496,7 +2159,7 @@ public class MainActivity extends Activity {
         alarm.setTag("alarm"); root.addView(alarm);
 
         LinearLayout voice = Ui.card(this);
-        voice.addView(Ui.title(this, "الصوت", 17, Ui.PRIMARY_DARK));
+        voice.addView(Ui.title(this, "صوت النطق (صوت النظام)", 17, Ui.PRIMARY_DARK));
         voice.addView(Ui.label(this, "لغة الكلام"));
         addOptions(voice, new String[]{"العربية", "English"}, "ar".equals(s.getString("tts_lang", "ar")) ? 0 : 1,
                 new OnPick() { @Override public void pick(int i) { s.edit().putString("tts_lang", i == 0 ? "ar" : "en").apply(); } });
@@ -1521,7 +2184,7 @@ public class MainActivity extends Activity {
         voice.setTag("voice"); root.addView(voice);
 
         LinearLayout pr = Ui.card(this);
-        pr.addView(Ui.title(this, "الصلاة", 17, Ui.PRIMARY_DARK));
+        pr.addView(Ui.title(this, "تنبيه الصلاة", 17, Ui.PRIMARY_DARK));
         pr.addView(Ui.label(this, "تنبيه وقت الصلاة (إشعار بصوت، مش تسجيل أذان)"));
         addOptions(pr, new String[]{"مطفي", "شغال"}, s.getBoolean("prayer_on", false) ? 1 : 0,
                 new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("prayer_on", i == 1).apply(); } });
@@ -1532,6 +2195,12 @@ public class MainActivity extends Activity {
         int pb = s.getInt("prayer_before", 0);
         addOptions(pr, new String[]{"بدون", "5 دقايق", "10 دقايق", "15 دقيقة"}, pb == 5 ? 1 : pb == 10 ? 2 : pb == 15 ? 3 : 0,
                 new OnPick() { @Override public void pick(int i) { s.edit().putInt("prayer_before", i == 1 ? 5 : i == 2 ? 10 : i == 3 ? 15 : 0).apply(); } });
+        pr.addView(Ui.label(this, "طريقة الحساب"));
+        addOptions(pr, new String[]{"مصرية (الافتراضي)", "رابطة العالم", "كراتشي", "أم القرى"}, Prayer.method(this),
+                new OnPick() { @Override public void pick(int i) { s.edit().putInt("prayer_method", i).apply(); } });
+        pr.addView(Ui.label(this, "التاريخ الهجري من الإنترنت (AlAdhan.com) فقط، والمواقيت تبقى محسوبة على الجوال. بيرسل إحداثيات المدينة والتاريخ، والموقع بيشوف عنوان الـ IP تبعك، وبيحفظ نسخة شهر على الجوال. مش له علاقة بالذكاء الأوفلاين. مطفي افتراضياً، وبيشتغل أوفلاين بالحساب المحلي بدونه."));
+        addOptions(pr, new String[]{"مطفي", "شغال"}, PrayerNet.enabled(this) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { PrayerNet.setEnabled(MainActivity.this, i == 1); if (i == 0) { java.io.File[] cf = new java.io.File(getFilesDir(), "prayer_cache").listFiles(); if (cf != null) for (java.io.File x : cf) x.delete(); } } });
         pr.addView(Ui.label(this, "المدينة"));
         String[] cn = Prayer.CITY_NAMES;
         addOptions(pr, new String[]{cn[0], cn[1], cn[2]}, s.getInt("city", 0) < 3 ? s.getInt("city", 0) : -1,
@@ -1541,7 +2210,7 @@ public class MainActivity extends Activity {
         pr.setTag("prayer"); root.addView(pr);
 
         LinearLayout fc = Ui.card(this);
-        fc.addView(Ui.title(this, "وضع التركيز (الدوام)", 17, Ui.PRIMARY_DARK));
+        fc.addView(Ui.title(this, "التركيز: وقت الدوام", 17, Ui.PRIMARY_DARK));
         fc.addView(Ui.label(this, "بكتم إشعارات التطبيق غير المستعجلة وبمنع الصوت الحكي. المنبه والتذكير بنمط منبه والمستعجل بيضلوا يوصلوا. بعد الانتهاء بيجيك ملخص."));
         addOptions(fc, new String[]{"مطفي", "شغال"}, s.getBoolean("focus_on", false) ? 1 : 0,
                 new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("focus_on", i == 1).apply(); } });
@@ -1550,7 +2219,7 @@ public class MainActivity extends Activity {
         fc.setTag("focus"); root.addView(fc);
 
         LinearLayout sp = Ui.card(this);
-        sp.addView(Ui.title(this, "الصوت لكل التنبيهات", 17, Ui.PRIMARY_DARK));
+        sp.addView(Ui.title(this, "شو بينطق التطبيق بصوت عالي", 17, Ui.PRIMARY_DARK));
         sp.addView(Ui.label(this, "بدل ما تجيك رسالة مكتوبة بس، التطبيق بيقرأ التنبيه بصوت عالي بالعربي (وجبات، مشي، نادي، فرشاة، ورسائل إنستينكت). بيستعمل صوت الوسائط، فإذا صوت الوسائط صفر أو الجهاز بدون صوت عربي ما بتسمع. وضع التركيز بيسكّت غير المستعجل، وإذا فعّلت «احترام عدم الإزعاج» بيسكت معه."));
         addOptions(sp, new String[]{"مطفي", "شغال"}, s.getBoolean("speak_all", false) ? 1 : 0,
                 new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("speak_all", i == 1).apply(); } });
@@ -1599,7 +2268,7 @@ public class MainActivity extends Activity {
         bk.setTag("privacy"); root.addView(bk);
 
         LinearLayout hc = Ui.card(this);
-        hc.addView(Ui.title(this, "تذكير العادات", 17, Ui.PRIMARY_DARK));
+        hc.addView(Ui.title(this, "العادات: التذكير المسائي", 17, Ui.PRIMARY_DARK));
         hc.addView(Ui.label(this, "إشعار لطيف الساعة 9 بالليل إذا في عادات ناقصة، وملخص الأسبوع يوم الجمعة"));
         addOptions(hc, new String[]{"مطفي", "شغال"}, s.getBoolean("habit_notify", true) ? 1 : 0,
                 new OnPick() { @Override public void pick(int i) { s.edit().putBoolean("habit_notify", i == 1).apply(); } });
@@ -1607,17 +2276,24 @@ public class MainActivity extends Activity {
 
         TextView crashBtn = Ui.button(this, "سجل الأخطاء", false);
         crashBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showCrashLog(); } });
-        crashBtn.setTag("system"); root.addView(crashBtn);
 
         LinearLayout sys = Ui.card(this);
         sys.addView(Ui.title(this, "النظام", 17, Ui.PRIMARY_DARK));
         sys.addView(batteryButton());
+        sys.addView(crashBtn);
+        TextView tour = Ui.button(this, "إعادة جولة التعريف بالتطبيق", false);
+        tour.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, OnboardingActivity.class)); } });
+        sys.addView(tour);
         TextView ver = new TextView(this);
-        ver.setText("الإصدار 2.26");
+        String _vn = "2.90";
+        try { _vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { }
+        ver.setText("الإصدار " + _vn);
         ver.setTextSize(13); ver.setTextColor(Ui.TEXT_DIM); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 8), 0, 0);
         sys.addView(ver);
         sys.setTag("system"); root.addView(sys);
+        if ("offline".equals(settingsSection)) { root.addView(OfflineAiUi.build(this), 1); }
+        if ("voice".equals(settingsSection)) { View ov = OfflineVoiceUi.build(this); ov.setTag("voice"); root.addView(ov, root.indexOfChild(sp)); }
         if ("calls".equals(settingsSection)) { View cc = callsCard(); cc.setTag("calls"); root.addView(cc, 1); }
         root.addView(backRow(), 1);
         for (int q = root.getChildCount() - 1; q >= 2; q--) {
@@ -1629,15 +2305,23 @@ public class MainActivity extends Activity {
     private String settingsSection = null;
 
     private static final String[][] SECTIONS = {
-        {"phoenix", "فينكس (المساعد الصوتي)", "هاي فينكس، مفتاح الذكاء الاصطناعي، صوت Orus", "فينكس هاي مساعد ذكاء مفتاح gemini orus"},
-        {"voice", "الصوت والنطق", "اللغة، السرعة، المحرك، نطق التنبيهات", "صوت نطق tts سرعة نبرة لغة محرك تنبيهات"},
-        {"calls", "الاتصال والمكالمات", "فحص الأوامر، أذونات الاتصال والمايك وجهات الاتصال", "اتصال مكالمة اتصل اذونات إذن مايك جهات contacts dialer فحص"},
-        {"alarm", "المنبه", "مدة الرنين، الصوت، عدم الإزعاج", "منبه رنين alarm"},
-        {"prayer", "الصلاة", "أوقات الصلاة والتنبيه والمدينة", "صلاة اذان prayer مدينة"},
-        {"focus", "التركيز والعادات", "وقت الدوام وتذكير العادات", "تركيز دوام عادات تذكير"},
-        {"screen", "وضع الشاشة", "فقاعة فنك فوق التطبيقات", "شاشة فقاعة فنك overlay"},
-        {"privacy", "الخصوصية والنسخ الاحتياطي", "قفل التطبيق، نسخة مشفرة", "خصوصية قفل بصمة نسخة احتياطية تصدير استيراد"},
-        {"system", "النظام والحالة", "حالة الصوت والأوامر، البطارية، سجل الأخطاء", "نظام بطارية سجل أخطاء حالة إصدار"}};
+        {"phoenix", "نبض (المساعد الصوتي)", "هاي فينكس، مفتاح الذكاء الاصطناعي، صوت Orus", "نبض nabd فينكس هاي مساعد ذكاء مفتاح gemini orus", "#107056", "#E4F3EC"},
+        {"offline", "الذكاء بدون إنترنت", "أونلاين أو أوفلاين، فهم الكلام ونماذج المحادثة", "اوفلاين بدون انترنت محلي offline نموذج تنزيل محادثة qwen فهم كلام تحويل تلقائي مقاطعة", "#2F6BD7", "#E6EEFB"},
+        {"voice", "الصوت والنطق", "اللغة والسرعة، الأصوات المحلية، شو بينطق التطبيق", "صوت نطق tts سرعة نبرة لغة محرك تنبيهات وضوح تنزيل صوت محلي", "#8A4FD0", "#F0E8FA"},
+        {"calls", "الاتصال والمكالمات", "الأذونات وفحص الأوامر", "اتصال مكالمة اتصل اذونات إذن مايك جهات contacts dialer فحص", "#1A8F4C", "#E3F4EA"},
+        {"alarm", "المنبه", "مدة الرنين، الصوت، عدم الإزعاج", "منبه رنين alarm", "#E0791B", "#FCEFDD"},
+        {"prayer", "الصلاة", "التنبيه، النطق، المدينة", "صلاة اذان prayer مدينة", "#0E8C8C", "#DEF3F3"},
+        {"focus", "التركيز والعادات", "وقت الدوام وتذكير العادات", "تركيز دوام عادات تذكير", "#D4503E", "#FBE8E5"},
+        {"screen", "وضع الشاشة", "فقاعة فنك فوق التطبيقات", "شاشة فقاعة فنك overlay", "#4E5BD6", "#E8EAFB"},
+        {"privacy", "الخصوصية والنسخ الاحتياطي", "قفل التطبيق، نسخة مشفرة", "خصوصية قفل بصمة نسخة احتياطية تصدير استيراد", "#6A4B2F", "#F3EBE3"},
+        {"system", "النظام والحالة", "الحالة، البطارية، سجل الأخطاء، الإصدار", "نظام بطارية سجل أخطاء حالة إصدار", "#4A5A52", "#E9EEEB"},
+        {"sections", "الأقسام", "شغّل أو طفي أقسام التطبيق", "اقسام تفعيل تعطيل اخفاء تبويبات", "#5A6BD0", "#E9ECFB"}};
+
+    private static final String[][] GROUPS = {
+        {"المساعد والصوت", "phoenix", "offline", "voice"},
+        {"الجوال والتنبيهات", "calls", "alarm", "prayer"},
+        {"الحياة اليومية", "focus", "screen", "sections"},
+        {"الأمان والنظام", "privacy", "system"}};
 
     private String sectionTitle(String key) {
         for (String[] r : SECTIONS) if (r[0].equals(key)) return r[1];
@@ -1645,61 +2329,114 @@ public class MainActivity extends Activity {
     }
 
     private int sectionIcon(String key) {
-        if ("phoenix".equals(key)) return R.drawable.ic_nav_chat;
-        if ("voice".equals(key) || "alarm".equals(key)) return R.drawable.ic_volume;
-        if ("calls".equals(key)) return R.drawable.ic_phone;
-        if ("prayer".equals(key)) return R.drawable.ic_star;
-        if ("focus".equals(key)) return R.drawable.ic_flame;
-        if ("screen".equals(key)) return R.drawable.ic_nav_home;
-        if ("privacy".equals(key)) return R.drawable.ic_lock;
-        return R.drawable.ic_nav_settings;
+        return getResources().getIdentifier("ic_s_" + key, "drawable", getPackageName());
+    }
+
+    private String[] sectionRow(String key) {
+        for (String[] r : SECTIONS) if (r[0].equals(key)) return r;
+        return SECTIONS[0];
     }
 
     private void buildSettingsHub() {
         final LinearLayout root = page("الإعدادات", "اختر القسم اللي بدك تعدله", true);
         final EditText search = Ui.searchField(this, "ابحث عن قسم... مثل الصوت أو الصلاة");
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, -2);
-        searchLp.bottomMargin = Ui.dp(this, 14);
+        searchLp.bottomMargin = Ui.dp(this, 6);
         root.addView(search, searchLp);
-        for (final String[] r : SECTIONS) {
-            LinearLayout row = Ui.card(this);
-            row.setTag(r[1] + " " + r[2] + " " + r[3]);
-            LinearLayout heading = new LinearLayout(this);
-            heading.setOrientation(LinearLayout.HORIZONTAL);
-            heading.setGravity(Gravity.CENTER_VERTICAL);
-            TextView title = Ui.title(this, r[1], 17, Ui.PRIMARY_DARK);
-            heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-            FrameLayout iconWrap = new FrameLayout(this);
-            iconWrap.setBackground(Ui.rounded(Ui.SOFT, 13, this));
-            android.widget.ImageView sectionIcon = Ui.iconView(this, sectionIcon(r[0]), Ui.PRIMARY, 20);
-            iconWrap.addView(sectionIcon, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38));
-            iconLp.setMargins(Ui.dp(this, 8), 0, 0, 0);
-            heading.addView(iconWrap, iconLp);
-            TextView arrow = Ui.title(this, "‹", 27, Ui.PRIMARY);
-            arrow.setGravity(Gravity.CENTER);
-            heading.addView(arrow, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 30)));
-            row.addView(heading);
-            row.addView(Ui.label(this, r[2]));
-            row.setClickable(true);
-            row.setFocusable(true);
-            row.setForeground(new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(Color.rgb(220, 240, 229)), null,
-                    Ui.rounded(Color.WHITE, 20, this)));
-            row.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-                if ("phoenix".equals(r[0])) { startActivity(new Intent(MainActivity.this, PhoenixActivity.class)); return; }
-                settingsSection = r[0]; show("settings");
+        LinearLayout.LayoutParams linkLp = new LinearLayout.LayoutParams(-1, -2);
+        linkLp.bottomMargin = Ui.dp(this, 4);
+        if (secOn("me")) {
+            LinearLayout memoryTile = Ui.actionTile(this, R.drawable.ic_nav_memory, "حسابي وذاكرتي", "ملفك الشخصي والذاكرة المحلية والخصوصية", Ui.PRIMARY, Ui.SOFT);
+            memoryTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { show("mem"); } });
+            root.addView(memoryTile, linkLp);
+        }
+        if (Account.isPublic()) {
+            LinearLayout acctTile = Ui.actionTile(this, R.drawable.ic_sec_sync, "تسجيل الدخول وربط المساعد", "سجّل دخول بحسابك واربط جوالك بمساعدك Instinct", Ui.PRIMARY, Ui.SOFT);
+            acctTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, AccountActivity.class)); } });
+            root.addView(acctTile, linkLp);
+        }
+        { // floating bubble controls moved here from the home status row (home now follows his design)
+            boolean bubOn = screenModeOn();
+            LinearLayout bubTile = Ui.actionTile(this, R.drawable.ic_s_screen, "الفقاعة العائمة",
+                    bubOn ? "مفعّلة: فنك معك بكل تطبيق — اضغط للإيقاف" : "متوقفة: فعّلها ليصير فنك معك بكل تطبيق", Ui.PRIMARY, Ui.SOFT);
+            bubTile.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                if (screenModeOn()) disableScreenMode(); else enableScreenMode();
+                show("settings");
             } });
-            root.addView(row);
+            root.addView(bubTile, linkLp);
+        }
+        final java.util.ArrayList<View[]> groups = new java.util.ArrayList<View[]>();
+        for (String[] g : GROUPS) {
+            TextView gt = Ui.title(this, g[0], 13, Ui.PRIMARY);
+            gt.setPadding(Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 8));
+            root.addView(gt);
+            LinearLayout card = Ui.card(this);
+            card.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+            for (int k = 1; k < g.length; k++) {
+                final String[] r = sectionRow(g[k]);
+                if (k > 1) {
+                    View div = new View(this);
+                    div.setBackgroundColor(Color.rgb(238, 242, 239));
+                    LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1));
+                    dl.setMargins(Ui.dp(this, 72), 0, Ui.dp(this, 14), 0);
+                    div.setTag("div");
+                    card.addView(div, dl);
+                }
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12));
+                row.setTag(r[1] + " " + r[2] + " " + r[3]);
+                FrameLayout tile = new FrameLayout(this);
+                tile.setBackground(Ui.rounded(Color.parseColor(r[5]), 14, this));
+                android.widget.ImageView ic = Ui.iconView(this, sectionIcon(r[0]), Color.parseColor(r[4]), 23);
+                tile.addView(ic, new FrameLayout.LayoutParams(Ui.dp(this, 23), Ui.dp(this, 23), Gravity.CENTER));
+                row.addView(tile, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+                LinearLayout tx = new LinearLayout(this);
+                tx.setOrientation(LinearLayout.VERTICAL);
+                tx.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                TextView t1 = Ui.title(this, r[1], 15.5f, Ui.TEXT);
+                t1.setGravity(Gravity.RIGHT);
+                TextView t2 = new TextView(this);
+                t2.setText(r[2]); t2.setTextSize(12); t2.setTextColor(Ui.TEXT_DIM);
+                t2.setGravity(Gravity.RIGHT); t2.setLineSpacing(Ui.dp(this, 2), 1f);
+                tx.addView(t1); tx.addView(t2);
+                LinearLayout.LayoutParams txLp = new LinearLayout.LayoutParams(0, -2, 1f);
+                txLp.setMargins(Ui.dp(this, 8), 0, Ui.dp(this, 13), 0);
+                row.addView(tx, txLp);
+                TextView arrow = Ui.title(this, "‹", 27, Color.rgb(154, 169, 161));
+                arrow.setGravity(Gravity.CENTER);
+                row.addView(arrow, new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 30)));
+                row.setClickable(true);
+                row.setFocusable(true);
+                row.setForeground(new android.graphics.drawable.RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(Color.rgb(220, 240, 229)), null, null));
+                row.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                    if ("phoenix".equals(r[0])) { startActivity(new Intent(MainActivity.this, PhoenixActivity.class)); return; }
+                    settingsSection = r[0]; show("settings");
+                } });
+                card.addView(row);
+            }
+            root.addView(card);
+            groups.add(new View[]{gt, card});
         }
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence value, int start, int before, int count) {
                 String q = value.toString().trim().toLowerCase(new Locale("ar"));
-                for (int i = 0; i < root.getChildCount(); i++) {
-                    View child = root.getChildAt(i);
-                    if (!(child.getTag() instanceof String)) continue;
-                    child.setVisibility(q.length() == 0 || ((String) child.getTag()).toLowerCase(new Locale("ar")).contains(q) ? View.VISIBLE : View.GONE);
+                for (View[] g : groups) {
+                    LinearLayout card = (LinearLayout) g[1];
+                    boolean any = false;
+                    for (int i = 0; i < card.getChildCount(); i++) {
+                        View child = card.getChildAt(i);
+                        if (!(child.getTag() instanceof String) || "div".equals(child.getTag())) { child.setVisibility(q.length() == 0 ? View.VISIBLE : View.GONE); continue; }
+                        boolean hit = q.length() == 0 || ((String) child.getTag()).toLowerCase(new Locale("ar")).contains(q);
+                        child.setVisibility(hit ? View.VISIBLE : View.GONE);
+                        if (hit) any = true;
+                    }
+                    g[0].setVisibility(any ? View.VISIBLE : View.GONE);
+                    g[1].setVisibility(any ? View.VISIBLE : View.GONE);
                 }
             }
             @Override public void afterTextChanged(Editable value) {}
@@ -1726,6 +2463,13 @@ public class MainActivity extends Activity {
         p1.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             requestPermissions(new String[]{"android.permission.CALL_PHONE", "android.permission.READ_CONTACTS", "android.permission.RECORD_AUDIO"}, 7); } });
         c.addView(p1);
+        c.addView(Ui.label(this, "الاتصال بالاسم: مباشرة فقط لما يتطابق الاسم تماماً، وغير هيك إشعار تأكيد (الأكثر أماناً). خيار 'دايماً مباشر' بيتصل بأقرب اسم حتى لو مش مضبوط (ممكن يتصل بالشخص الغلط). لو في اسمين متقاربين بيسأل دايماً."));
+        final SharedPreferences cs = getSharedPreferences("settings", MODE_PRIVATE);
+        addOptions(c, new String[]{"تأكيد لو مش تام", "دايماً مباشر"}, cs.getBoolean("call_weak_direct", false) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { cs.edit().putBoolean("call_weak_direct", i == 1).apply(); } });
+        c.addView(Ui.label(this, "اتصال برقم مش محفوظ بجهات الاتصال (أمر من إنستينكت): الافتراضي إشعار تأكيد. 'مباشر' بيتصل بأي رقم يوصل بالأمر."));
+        addOptions(c, new String[]{"تأكيد", "مباشر"}, cs.getBoolean("call_unknown_direct", false) ? 1 : 0,
+                new OnPick() { @Override public void pick(int i) { cs.edit().putBoolean("call_unknown_direct", i == 1).apply(); } });
         TextView p2 = Ui.button(this, "إعادة تشغيل شاشة الأذونات الأولى", false);
         p2.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { wizIndex = 0; wizNext(); } });
         c.addView(p2);
@@ -1786,6 +2530,7 @@ public class MainActivity extends Activity {
     }
 
     // ---------------- first-run permission walkthrough ----------------
+    private boolean needWizAfterIntro = false;
     private int wizIndex = -1;
     private boolean wizWaiting = false;
     private static final String[] WIZ_TITLES = {"الإشعارات", "الظهور فوق التطبيقات", "شاشة المنبه الكاملة", "جهات الاتصال", "الاتصال الهاتفي", "المايك (هاي فينكس)", "توفير البطارية"};
@@ -1795,7 +2540,7 @@ public class MainActivity extends Activity {
         "عشان لما أدور على جوالك تطلع شاشة المنبه فوق القفل.",
         "عشان أقدر أدور على الاسم (مثل أبو العز) داخل جوالك. الأسماء ما بتطلع من الجهاز أبداً.",
         "عشان أتصل بالرقم اللي بتطلبه مني مباشرة.",
-        "عشان أسمعك لما تحكي مع فينكس (هاي فينكس). بيشتغل بس لما تشغّله إنت.",
+        "عشان أسمعك لما تشغّل نبض بالضغط. المايك ما بيشتغل لحاله ولا بالخلفية، والاستماع الدائم لـ«هاي فينكس» مطفي إلا إذا شغّلته إنت. لما يشتغل بيستخدم خدمة التعرف على الصوت بالجوال (SpeechRecognizer)، وعلى أغلب الجوالات هي Google فممكن الصوت يروح لخوادمها.",
         "عشان الخدمة ما تتوقف بالخلفية وتوصلك الأوامر على طول."};
 
     private boolean wizGranted(int i) {
@@ -1854,18 +2599,34 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         if (code == 21 && wizIndex >= 0) { wizIndex++; wizNext(); }
+        else if (code == 9) { StepTracker.sample(this, true); updateStepsCard(); }
     }
 
     @Override protected void onResume() {
         super.onResume();
+        if (needWizAfterIntro && getSharedPreferences("settings", MODE_PRIVATE).getBoolean("onboarding_done", false)) {
+            needWizAfterIntro = false; wizIndex = 0; h.post(new Runnable() { @Override public void run() { wizNext(); } });
+        }
         if (wizWaiting) { wizWaiting = false; wizIndex++; h.post(new Runnable() { @Override public void run() { wizNext(); } }); }
         h.postDelayed(refresher, 500);
+        PhoenixService.userOpened(this);
         try { if (PhoenixService.wanted(this) && !PhoenixService.running && wizIndex < 0 && !wizWaiting) { Intent pi = new Intent(this, PhoenixService.class); if (Build.VERSION.SDK_INT >= 26) startForegroundService(pi); else startService(pi); } } catch (Throwable t) { PhoenixService.tapNote(this); }
         SharedPreferences sp1 = getSharedPreferences("settings", MODE_PRIVATE);
         if (sp1.getBoolean("screen_mode_pending", false) && ScreenModeService.canOverlay(this)) enableScreenMode();
         if (CrashLog.unseen(this)) { CrashLog.seen(this); showCrashLog(); }
+        StepTracker.sample(this, false);
+        h.postDelayed(new Runnable() { @Override public void run() { updateStepsCard(); } }, 400);
+        if ("home".equals(screen) && prayerCd != null) { h.removeCallbacks(prayerTick); h.postDelayed(prayerTick, 300); }
     }
-    @Override protected void onPause() { super.onPause(); h.removeCallbacks(refresher); }
+
+    private void updateStepsCard() {
+        if (stepsSummary == null) return;
+        if (!StepTracker.hasSensor(this)) { stepsSummary.setText("الجوال ما عنده حساس عدّ خطوات"); return; }
+        if (!StepTracker.permitted(this)) { stepsSummary.setText("اضغط هون واسمح بتتبع النشاط لبدء العد"); return; }
+        long st = StepTracker.todaySteps(this);
+        stepsSummary.setText(st + " خطوة · " + StepTracker.meters(st) + " متر · " + StepTracker.kcal(this, st) + " سعرة");
+    }
+    @Override protected void onPause() { super.onPause(); h.removeCallbacks(refresher); h.removeCallbacks(prayerTick); }
     @Override protected void onStop() { super.onStop(); if (!authBusy) leftAt = System.currentTimeMillis(); }
     @Override protected void onStart() {
         super.onStart();
@@ -1874,3 +2635,4 @@ public class MainActivity extends Activity {
         }
     }
 }
+

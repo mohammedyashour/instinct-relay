@@ -12,12 +12,14 @@ class SettingsPage extends StatelessWidget {
     required this.onChanged,
     required this.themeMode,
     required this.onThemeChanged,
+    required this.onOpen,
   });
 
   final Map<String, dynamic> data;
   final VoidCallback onChanged;
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeChanged;
+  final ValueChanged<String> onOpen;
 
   static const _cities = [
     'غزة',
@@ -38,6 +40,47 @@ class SettingsPage extends StatelessWidget {
           title: 'الإعدادات',
           subtitle: 'تحكم بطريقة عمل التطبيق وتفضيلاتك',
           padding: EdgeInsets.fromLTRB(2, 4, 2, 14),
+        ),
+        const _GroupLabel(title: 'الحساب والذكاء المحلي'),
+        _GroupedSettingsCard(
+          children: [
+            _ActionRow(
+              icon: Icons.person_outline_rounded,
+              title: 'تسجيل الدخول وحسابي',
+              subtitle: (data['accountEmail']?.toString() ?? '').isNotEmpty
+                  ? 'مسجّل: ${data['accountEmail']}'
+                  : (data['accountLinked'] == true
+                        ? 'الجهاز مربوط بالمساعد'
+                        : 'سجّل دخول بـ Google أو البريد واربط جهازك'),
+              onTap: () => onOpen(
+                (data['accountEmail']?.toString() ?? '').isNotEmpty ||
+                        data['accountLinked'] == true
+                    ? 'account'
+                    : 'auth',
+              ),
+            ),
+            _ActionRow(
+              icon: Icons.hub_outlined,
+              title: 'النماذج والذكاء المحلي',
+              subtitle:
+                  'تنزيل وإدارة نماذج المحادثة والأصوات (${data['installedModelsCount'] ?? 0} مثبّت)',
+              onTap: () => onOpen('models'),
+            ),
+            _ActionRow(
+              icon: Icons.graphic_eq_rounded,
+              title: 'المحادثة الصوتية مع فينكس',
+              subtitle: data['phoenixRunning'] == true
+                  ? 'فينكس يعمل الآن · افتح صفحة المحادثة'
+                  : 'افتح واجهة فينكس الصوتية وإعدادات الصوت',
+              onTap: () => onOpen('phoenix'),
+            ),
+            _ActionRow(
+              icon: Icons.smart_toy_outlined,
+              title: 'المحادثة المحلية (بدون إنترنت)',
+              subtitle: 'تحدث مع النماذج المحفوظة على جهازك',
+              onTap: RelayApi.openOfflineChat,
+            ),
+          ],
         ),
         const _GroupLabel(title: 'المظهر'),
         SurfaceCard(

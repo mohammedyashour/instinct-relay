@@ -13,12 +13,14 @@ class ChatPage extends StatefulWidget {
     super.key,
     required this.onChanged,
     this.onBack,
+    this.onOpenPhoenix,
     this.points = 0,
     this.serviceEnabled = false,
   });
 
   final VoidCallback onChanged;
   final VoidCallback? onBack;
+  final VoidCallback? onOpenPhoenix;
   final int points;
   final bool serviceEnabled;
 
@@ -139,10 +141,34 @@ class _ChatPageState extends State<ChatPage> {
                     ),
                   ),
                 ),
-          trailing: StatusPill(
-            dot: true,
-            label: widget.serviceEnabled ? 'متصل' : 'محلي',
-            color: widget.serviceEnabled ? p.emerald : p.muted,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.onOpenPhoenix != null) ...[
+                PressableScale(
+                  onTap: widget.onOpenPhoenix,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: p.mintSoft,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.graphic_eq_rounded,
+                      color: p.emerald,
+                      size: 19,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              StatusPill(
+                dot: true,
+                label: widget.serviceEnabled ? 'متصل' : 'محلي',
+                color: widget.serviceEnabled ? p.emerald : p.muted,
+              ),
+            ],
           ),
         ),
         Expanded(

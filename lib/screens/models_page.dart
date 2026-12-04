@@ -1,0 +1,494 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../services/relay_api.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ui_kit.dart';
+
+class ModelsPage extends StatefulWidget {
+  const ModelsPage({super.key, required this.onBack});
+
+  final VoidCallback onBack;
+
+  @override
+  State<ModelsPage> createState() => _ModelsPageState();
+}
+
+class _ModelsPageState extends State<ModelsPage> {
+  int _tab = 0;
+  bool _loading = true;
+  Map<String, dynamic> _state = {};
+  Timer? _pollTimer;
+
+  static const _tabs = [
+    ('chat', 'المحادثة'),
+    ('voice', 'الأصوات'),
+    ('asr', 'فهم الكلام'),
+    ('vision', 'الصور والرؤية'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _tickRefresh(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _tickRefresh() async {
+    final active = (_state['activeCount'] as num?)?.toInt() ?? 0;
+    if (active > 0) await _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await RelayApi.modelsState();
+      if (mounted) {
+        setState(() {
+          _state = res;
+          _loading = false;
+        });
+      }
+    } on PlatformException {
+      if (mounted) setState(() => _loading = false);
+    } on MissingPluginException {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _act(String action, String key) async {
+    HapticFeedback.selectionClick();
+    final msg = await RelayApi.modelAction(action, key);
+    if (mounted && msg.isNotEmpty && msg != 'ok') {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
+    await _load();
+  }
+
+  Future<void> _confirmDelete(Map<String, dynamic> model) async {
+    final p = context.palette;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف النموذج'),
+        content: Text('هل تريد حذف "${model['label']}" من ذاكرة الجهاز؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: p.danger),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _act('delete', model['key'].toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final allModels = ((_state['models'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+
+    final currentCategory = _tabs[_tab].$1;
+    final visible = allModels
+        .where((m) => m['category'] == currentCategory)
+        .toList();
+
+    final usedMb = (_state['usedMb'] as num?)?.toDouble() ?? 0.0;
+    final freeGb = (_state['freeGb'] as num?)?.toDouble() ?? 0.0;
+
+    return Column(
+      children: [
+        PageHeader(
+          title: 'النماذج والذكاء المحلي',
+          subtitle: 'تنزيل عند الطلب · يعمل بدون إنترنت',
+          leading: PressableScale(
+            onTap: widget.onBack,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: p.line),
+              ),
+              child: Icon(Icons.arrow_forward_rounded, color: p.ink, size: 20),
+            ),
+          ),
+          trailing: PressableScale(
+            onTap: RelayApi.openOfflineChat,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              decoration: BoxDecoration(
+                color: p.mintSoft,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.smart_toy_outlined, size: 17, color: p.emerald),
+                  const SizedBox(width: 5),
+                  Text(
+                    'محادثة محلية',
+                    style: TextStyle(
+                      color: p.emerald,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [p.heroStart, p.heroMid, p.heroEnd],
+              ),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.memory_rounded,
+                    color: Colors.white,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'تخزين النماذج على الجهاز',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'المستخدم: ${usedMb.toStringAsFixed(1)} MB  ·  المتوفر: ${freeGb.toStringAsFixed(1)} GB',
+                        style: const TextStyle(
+                          color: Color(0xFFD5EFE3),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            itemCount: _tabs.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final selected = i == _tab;
+              final count = allModels
+                  .where((m) => m['category'] == _tabs[i].$1)
+                  .length;
+              return PressableScale(
+                onTap: () => setState(() => _tab = i),
+                child: AnimatedContainer(
+                  duration: RelayMotion.fast,
+                  curve: RelayMotion.easeOut,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected ? p.emerald : p.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: selected ? p.emerald : p.line),
+                  ),
+                  child: Text(
+                    count > 0 ? '${_tabs[i].$2} ($count)' : _tabs[i].$2,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: selected
+                          ? (p.isDark ? const Color(0xFF06251C) : Colors.white)
+                          : p.muted,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: _loading
+              ? Center(child: CircularProgressIndicator(color: p.emerald))
+              : currentCategory == 'vision'
+              ? const EmptyState(
+                  icon: Icons.image_search_outlined,
+                  title: 'نماذج الصور والرؤية: قريباً',
+                  detail:
+                      'عند إضافة نماذج الرؤية المحلية ستظهر هنا مع الحجم والترخيص وخيار التنزيل عند الطلب.',
+                )
+              : visible.isEmpty
+              ? const EmptyState(
+                  icon: Icons.cloud_download_outlined,
+                  title: 'لا توجد نماذج في هذا القسم',
+                  detail: 'جرّب فتح الشاشة على جهاز Android لعرض كل النماذج.',
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+                  itemCount: visible.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 11),
+                  itemBuilder: (context, index) => _ModelCard(
+                    model: visible[index],
+                    onAction: (act) =>
+                        _act(act, visible[index]['key'].toString()),
+                    onDelete: () => _confirmDelete(visible[index]),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ModelCard extends StatelessWidget {
+  const _ModelCard({
+    required this.model,
+    required this.onAction,
+    required this.onDelete,
+  });
+
+  final Map<String, dynamic> model;
+  final ValueChanged<String> onAction;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final installed = model['installed'] == true;
+    final selected = model['selected'] == true;
+    final canSelect = model['canSelect'] == true;
+    final active = model['active'] == true;
+    final paused = model['paused'] == true;
+    final progress = (model['progress'] as num?)?.toInt() ?? 0;
+    final mb = (model['mb'] as num?)?.toInt() ?? 0;
+    final gotMb = (model['gotMb'] as num?)?.toInt() ?? 0;
+    final note = model['note']?.toString() ?? '';
+    final isVoice = model['category'] == 'voice';
+
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      borderColor: selected ? p.emerald.withValues(alpha: 0.5) : p.line,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  model['label']?.toString() ?? '',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15.5,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+              if (selected)
+                StatusPill(
+                  label: 'مفعّل',
+                  color: p.emerald,
+                  icon: Icons.check_circle_rounded,
+                )
+              else if (installed)
+                StatusPill(label: 'جاهز', color: p.emerald),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _TagChip(label: '$mb MB'),
+              _TagChip(label: model['license']?.toString() ?? ''),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Text(
+            model['desc']?.toString() ?? '',
+            style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.45),
+          ),
+          if (active || paused) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: LinearProgressIndicator(
+                value: progress / 100.0,
+                minHeight: 7,
+                backgroundColor: p.mintSoft,
+                color: p.emerald,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              active
+                  ? 'جاري التنزيل ($progress%) · $gotMb / $mb MB'
+                  : 'متوقف مؤقتاً · $gotMb / $mb MB',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: p.emerald,
+              ),
+            ),
+          ],
+          if (note.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              note,
+              style: TextStyle(fontSize: 11.5, color: p.amber),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (active)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => onAction('pause'),
+                    icon: const Icon(Icons.pause_rounded, size: 18),
+                    label: const Text('إيقاف مؤقت'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () => onAction('cancel'),
+                  style: TextButton.styleFrom(foregroundColor: p.danger),
+                  child: const Text('إلغاء'),
+                ),
+              ],
+            )
+          else if (!installed)
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => onAction('download'),
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: Text(
+                      paused ? 'استكمال ($mb MB)' : 'تنزيل ($mb MB)',
+                    ),
+                  ),
+                ),
+                if (paused) ...[
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: () => onAction('cancel'),
+                    style: TextButton.styleFrom(foregroundColor: p.danger),
+                    child: const Text('إلغاء'),
+                  ),
+                ],
+              ],
+            )
+          else
+            Row(
+              children: [
+                if (canSelect && !selected)
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => onAction('select'),
+                      child: const Text('استخدام'),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: null,
+                      child: Text(selected ? 'مفعّل حالياً' : 'مثبت وجاهز'),
+                    ),
+                  ),
+                if (isVoice) ...[
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => onAction('test'),
+                    icon: const Icon(Icons.volume_up_rounded, size: 17),
+                    label: const Text('تجربة'),
+                  ),
+                ],
+                const SizedBox(width: 6),
+                IconButton(
+                  onPressed: onDelete,
+                  icon: Icon(Icons.delete_outline_rounded, color: p.danger),
+                  tooltip: 'حذف',
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TagChip extends StatelessWidget {
+  const _TagChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: p.mintSoft,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: p.emerald,
+        ),
+      ),
+    );
+  }
+}

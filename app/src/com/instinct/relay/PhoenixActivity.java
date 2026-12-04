@@ -29,8 +29,8 @@ public class PhoenixActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         s = getSharedPreferences("settings", MODE_PRIVATE);
+        PhoenixService.userOpened(this);
         if (getIntent().getBooleanExtra("auto", false)) {
-            s.edit().putBoolean("ph_auto", true).apply();
             if (hasMic()) { startPhoenix(false); finish(); return; }
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7);
         }
@@ -49,7 +49,7 @@ public class PhoenixActivity extends Activity {
         Ui.rtl(root);
 
         MaterialToolbar toolbar = new MaterialToolbar(this);
-        toolbar.setTitle("المساعد الصوتي");
+        toolbar.setTitle("نبض (المساعد الصوتي)");
         toolbar.setTitleTextColor(Ui.TEXT);
         toolbar.setTitleTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
         toolbar.setBackgroundColor(Color.TRANSPARENT);
@@ -78,11 +78,30 @@ public class PhoenixActivity extends Activity {
         sms.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { requestPermissions(new String[]{"android.permission.READ_CONTACTS", "android.permission.CALL_PHONE"}, 9); } });
         ctl.addView(sms);
         ctl.addView(Ui.label(this, "بأوامر الصوت بقدر: أتصل بحدا (عبر تطبيق الهاتف الرسمي)، أحط منبه، أفتح تطبيق، أجهّز رسالة واتساب، أو أبعت SMS. للـ SMS بقرألك الرسالة وبسألك، وبعد ما تقول «أرسل» بفتحلك الرسالة جاهزة وإنت بتضغط إرسال."));
-        TextView auto = Ui.button(this, "التشغيل التلقائي: " + (s.getBoolean("ph_auto", true) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);
-        auto.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-            boolean n = !s.getBoolean("ph_auto", true); s.edit().putBoolean("ph_auto", n).apply();
-            ((TextView) v).setText("التشغيل التلقائي: " + (n ? "شغال" : "مطفي") + " (اضغط للتبديل)");
-            if (n && hasMic()) startPhoenix(false);
+        modeStatus = Ui.label(this, "");
+        modeStatus.setTextSize(15);
+        ctl.addView(modeStatus);
+        ctl.addView(Ui.label(this, "فينكس بيحوّل لحاله: أونلاين (Gemini) لما في إنترنت ومفتاح، وأوفلاين (الموديل المحلي) لما ينقطع أو يفشل الأونلاين. ما في شي تختاره."));
+        updateModeStatus();
+        TextView offChat = Ui.button(this, "محادثة نصية بدون إنترنت", false);
+        offChat.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startActivity(new Intent(PhoenixActivity.this, OfflineChatActivity.class)); } });
+        ctl.addView(offChat);
+        TextView auto = Ui.button(this, "الاستماع الدائم لـ«هاي فينكس»: " + (s.getBoolean("ph_listen", false) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);
+        auto.setOnClickListener(new View.OnClickListener() { @Override public void onClick(final View v) {
+            if (s.getBoolean("ph_listen", false)) {
+                s.edit().putBoolean("ph_listen", false).apply();
+                if (PhoenixService.running) startService(new Intent(PhoenixActivity.this, PhoenixService.class).setAction(PhoenixService.ACT_STOP)); // switching it off really stops it
+                ((TextView) v).setText("الاستماع الدائم لـ«هاي فينكس»: مطفي (اضغط للتبديل)");
+                return;
+            }
+            new android.app.AlertDialog.Builder(PhoenixActivity.this).setTitle("الاستماع الدائم")
+                .setMessage("لو شغّلته، المايك بيضل شغال وقت الاستماع لكلمة «هاي فينكس». التطبيق بيستخدم خدمة التعرف على الصوت اللي بجوالك (SpeechRecognizer)، وعلى أغلب الجوالات هي خدمة Google وممكن الصوت يروح لخوادم Google. بيستهلك بطارية. الأفضل تضل مطفية وتشغّل نبض بالضغط وقت الحاجة.")
+                .setPositiveButton("شغّله", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                    s.edit().putBoolean("ph_listen", true).apply();
+                    ((TextView) v).setText("الاستماع الدائم لـ«هاي فينكس»: شغال (اضغط للتبديل)");
+                    PhoenixService.userOpened(PhoenixActivity.this);
+                    if (hasMic()) startPhoenix(false);
+                } }).setNegativeButton("إلغاء", null).show();
         } });
         ctl.addView(auto);
         TextView txt = Ui.button(this, "إظهار النص على الشاشة: " + (s.getBoolean("ph_text", false) ? "شغال" : "مطفي") + " (اضغط للتبديل)", false);
@@ -116,6 +135,7 @@ public class PhoenixActivity extends Activity {
             s.edit().putString("gem_key", key.getText().toString().trim()).putString("ai_base", base.getText().toString().trim())
                 .putString("ai_key", akey.getText().toString().trim()).putString("ai_model", model.getText().toString().trim())
                 .putString("gem_tts_model", tm.getText().toString().trim()).apply();
+            PhoenixScreen.setError(null);
             Toast.makeText(PhoenixActivity.this, "انحفظ", Toast.LENGTH_SHORT).show();
         } });
         ai.addView(save);
@@ -198,8 +218,22 @@ public class PhoenixActivity extends Activity {
             + (s.getString("gem_tts_ok", "").length() > 0 ? "\nنموذج الصوت الشغال: " + s.getString("gem_tts_ok", "") : ""));
     }
 
+    private TextView modeStatus;
+    private final android.os.Handler modeH = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable modeTick = new Runnable() { @Override public void run() { updateModeStatus(); modeH.postDelayed(this, 4000L); } };
+    private void updateModeStatus() {
+        if (modeStatus == null) return;
+        String t;
+        if (OfflineAi.offlineMode(this)) t = "الحالة الحالية: أوفلاين 🛡 (مثبّت من إعدادات الذكاء، ما بيطلع شي من الجوال)";
+        else if (OfflineVoice.online(this) && Phoenix.key(this).length() >= 10) t = "الحالة الحالية: أونلاين ☁️ (Gemini)";
+        else if (OfflineAi.ready(this)) t = "الحالة الحالية: أوفلاين 🛡 (تلقائي، " + (OfflineVoice.online(this) ? "ما في مفتاح Gemini" : "ما في إنترنت") + ")";
+        else t = "الحالة الحالية: " + (OfflineVoice.online(this) ? "أونلاين بدون مفتاح Gemini" : "ما في إنترنت") + " ولا في نماذج أوفلاين منزّلة، نزّلها من نظام الذكاء";
+        modeStatus.setText(t);
+    }
+    @Override protected void onPause() { super.onPause(); modeH.removeCallbacks(modeTick); }
     @Override protected void onResume() {
-        super.onResume(); refresh();
+        super.onResume(); refresh(); modeH.removeCallbacks(modeTick); modeH.post(modeTick);
         if (!getIntent().getBooleanExtra("auto", false) && PhoenixService.wanted(this) && !PhoenixService.running) startPhoenix(false); // visible, so Android allows the microphone service
     }
 }
+

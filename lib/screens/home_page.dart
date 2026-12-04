@@ -91,6 +91,8 @@ class HomePage extends StatelessWidget {
             completedHabits: completedHabits,
             points: points,
             steps: (data['steps'] as num?)?.toInt(),
+            meters: (data['stepMeters'] as num?)?.toInt(),
+            kcal: (data['stepKcal'] as num?)?.toInt(),
             onTap: () => onOpen('habits'),
           ),
           const SizedBox(height: 18),
@@ -208,11 +210,11 @@ class HomePage extends StatelessWidget {
               _ShortcutPillCard(
                 icon: Icons.flag_rounded,
                 title: 'اسأل فينكس',
-                subtitle: 'افتح المساعد',
+                subtitle: 'واجهة الصوت السريعة',
                 accent: const Color(0xFF2563EB),
                 onTap: () {
                   HapticFeedback.selectionClick();
-                  RelayApi.openAssistant();
+                  onOpen('phoenix');
                 },
               ),
             ],
@@ -1066,18 +1068,22 @@ class _DailyActivityBar extends StatelessWidget {
     required this.points,
     required this.onTap,
     this.steps,
+    this.meters,
+    this.kcal,
   });
 
   final int completedHabits;
   final int points;
   final int? steps;
+  final int? meters;
+  final int? kcal;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final detail = steps != null
-        ? '$steps خطوة  ·  $completedHabits من 4 عادات  ·  $points نقطة'
+    final detail = (steps != null && steps! > 0)
+        ? '$steps خطوة  ·  ${meters ?? 0} متر  ·  ${kcal ?? 0} سعرة'
         : 'أكملت $completedHabits من 4 عادات اليوم  ·  $points نقطة';
 
     return SurfaceCard(
