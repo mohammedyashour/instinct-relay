@@ -108,13 +108,8 @@ class _RelayShellState extends State<RelayShell> {
   bool _loading = true;
   Timer? _refreshTimer;
 
-  static const _navKeys = [
-    'home',
-    'memory',
-    'habits',
-    'reminders',
-    'settings',
-  ];
+  /// Bottom bar slots, first = right-most in RTL. The middle slot is the raised chat button.
+  static const _navKeys = ['home', 'reminders', 'chat', 'habits', 'settings'];
 
   @override
   void initState() {
@@ -258,6 +253,8 @@ class _RelayShellState extends State<RelayShell> {
     final activeIndex = _navKeys.indexOf(_page);
     final selectedIndex = switch (_page) {
       'models' || 'account' || 'auth' || 'auth_recover' || 'profile_edit' || 'pair' => 4,
+      'memory' || 'log' => 0,
+      'phoenix' => 2,
       _ => activeIndex < 0 ? 0 : activeIndex,
     };
 
@@ -370,77 +367,142 @@ class _ModernBottomNav extends StatelessWidget {
 
   static const _items = [
     (Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
-    (Icons.bookmark_border_rounded, Icons.bookmark_rounded, 'الذاكرة'),
-    (Icons.check_rounded, Icons.check_circle_rounded, 'العادات'),
     (Icons.notifications_none_rounded, Icons.notifications_rounded, 'التذكيرات'),
+    (Icons.chat_bubble_rounded, Icons.chat_bubble_rounded, 'المحادثة'), // center, raised
+    (Icons.check_rounded, Icons.check_circle_rounded, 'العادات'),
     (Icons.settings_outlined, Icons.settings_rounded, 'الإعدادات'),
   ];
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: palette.surface,
-        border: Border(top: BorderSide(color: palette.line)),
+  Widget _tab(int i) {
+    final item = _items[i];
+    final active = i == selectedIndex;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: active,
+        label: item.$3,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onSelect(i),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: RelayMotion.fast,
+                curve: RelayMotion.easeOut,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                decoration: BoxDecoration(
+                  color: active ? palette.mintSoft : Colors.transparent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  active ? item.$2 : item.$1,
+                  size: 22,
+                  color: active ? palette.emerald : palette.muted,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                item.$3,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                  color: active ? palette.emerald : palette.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 68,
+    );
+  }
+
+  /// Label slot under the raised button (the button itself is drawn above the bar so it stays tappable).
+  Widget _centerLabel() {
+    final active = selectedIndex == 2;
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onSelect(2),
+        child: Align(
+          alignment: Alignment.bottomCenter,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            child: Row(
-              children: List.generate(_items.length, (i) {
-                final item = _items[i];
-                final active = i == selectedIndex;
-                return Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onSelect(i),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AnimatedContainer(
-                          duration: RelayMotion.fast,
-                          curve: RelayMotion.easeOut,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: active
-                                ? palette.mintSoft
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(
-                            active ? item.$2 : item.$1,
-                            size: 21,
-                            color: active ? palette.emerald : palette.muted,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          item.$3,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: active
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                            color: active ? palette.emerald : palette.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text(
+              'المحادثة',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                color: active ? palette.emerald : palette.muted,
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _centerButton() {
+    return Semantics(
+      button: true,
+      selected: selectedIndex == 2,
+      label: 'المحادثة',
+      child: GestureDetector(
+        onTap: () => onSelect(2),
+        child: Container(
+          width: 60,
+          height: 60,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [palette.emerald, palette.emeraldDeep],
+            ),
+            border: Border.all(color: palette.surface, width: 4),
+            boxShadow: [
+              BoxShadow(
+                color: palette.emerald.withValues(alpha: 0.35),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: const Icon(Icons.chat_bubble_rounded, color: Colors.white, size: 26),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return SizedBox(
+      height: 68 + 24 + bottom,
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 68 + bottom,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(6, 6, 6, 6 + bottom),
+              decoration: BoxDecoration(
+                color: palette.surface,
+                border: Border(top: BorderSide(color: palette.line)),
+              ),
+              child: Row(
+                children: [_tab(0), _tab(1), _centerLabel(), _tab(3), _tab(4)],
+              ),
+            ),
+          ),
+          Positioned(top: 0, child: _centerButton()),
+        ],
       ),
     );
   }
