@@ -66,7 +66,7 @@ public class PollService extends Service {
 
     private final Runnable pollLoop = new Runnable() {
         @Override public void run() {
-            doPoll();
+            try { doPoll(); } catch (Throwable e) { CrashLog.record(PollService.this, "poll loop", e); }
             SharedPreferences ss = settings(PollService.this);
             long gap = System.currentTimeMillis() < ss.getLong("fast_until", 0) ? 5000L : ss.getLong("poll_ms", 30000L);
             if (Account.isPublic()) gap = Math.max(gap, System.currentTimeMillis() < ss.getLong("fast_until", 0) ? 20000L : 300000L); // free-plan budget: 5 min background, 20 s while chatting
@@ -76,7 +76,7 @@ public class PollService extends Service {
 
     private final Runnable tickLoop = new Runnable() {
         @Override public void run() {
-            try { tick(); } catch (Exception ignored) {}
+            try { tick(); } catch (Throwable e) { CrashLog.record(PollService.this, "tick loop", e); }
             if (worker != null) worker.postDelayed(this, 10000L);
         }
     };
@@ -235,7 +235,7 @@ public class PollService extends Service {
          .setSmallIcon(android.R.drawable.stat_notify_sync)
          .setContentIntent(pi)
          .setOngoing(true);
-        startForeground(1, b.build());
+        try { startForeground(1, b.build()); } catch (Throwable e) { CrashLog.record(this, "start foreground", e); }
         thread = new HandlerThread("poll");
         thread.start();
         worker = new Handler(thread.getLooper());
