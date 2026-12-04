@@ -172,7 +172,7 @@ public class AskActivity extends Activity {
         if (!withScreen) {
             if (q.isEmpty()) { Toast.makeText(this, "اكتب سؤالك أول", Toast.LENGTH_SHORT).show(); return; }
             if (Uplink.configured(this)) { askInApp(q); return; }
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(FlutterBridgeActivity.WA + "?text=" + Uri.encode(q)))); } catch (Exception ignored) {}
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(assistantWa() + "?text=" + Uri.encode(q)))); } catch (Exception ignored) {}
             finish();
             return;
         }
@@ -257,7 +257,8 @@ public class AskActivity extends Activity {
         String q = input.getText().toString().trim();
         try {
             Uri u = FileProvider.getUriForFile(this, "com.instinct.relay.files", f);
-            String num = FlutterBridgeActivity.WA.substring(FlutterBridgeActivity.WA.lastIndexOf('/') + 1);
+            String wa = assistantWa();
+            String num = wa.substring(wa.lastIndexOf('/') + 1);
             Intent s = new Intent(Intent.ACTION_SEND);
             s.setType("image/png");
             s.putExtra(Intent.EXTRA_STREAM, u);
@@ -274,6 +275,14 @@ public class AskActivity extends Activity {
             Toast.makeText(this, "ما قدرت أجهز الصورة للإرسال", Toast.LENGTH_LONG).show();
         }
         finish();
+    }
+
+    private static String assistantWa() {
+        try {
+            Object v = Class.forName("com.instinct.relay.FlutterBridgeActivity").getField("WA").get(null);
+            if (v instanceof String && !((String) v).isEmpty()) return (String) v;
+        } catch (Throwable ignored) {}
+        return App.WA;
     }
 
     @Override protected void onDestroy() {
