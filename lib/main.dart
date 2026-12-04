@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:country_picker/country_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'widgets/fanak_mascot.dart';
 import 'screens/account_page.dart';
 import 'screens/auth_page.dart';
 import 'screens/chat_page.dart';
@@ -10,17 +13,25 @@ import 'screens/habits_page.dart';
 import 'screens/home_page.dart';
 import 'screens/log_page.dart';
 import 'screens/memory_page.dart';
+import 'screens/notifications_page.dart';
 import 'screens/models_page.dart';
 import 'screens/pair_instinct_page.dart';
-import 'screens/phoenix_siri_page.dart';
+import 'screens/levels_page.dart';
 import 'screens/pet_page.dart';
+import 'screens/phoenix_siri_page.dart';
 import 'screens/profile_setup_page.dart';
 import 'screens/reminders_page.dart';
 import 'screens/settings_page.dart';
+import 'screens/steps_page.dart';
 import 'services/relay_api.dart';
 import 'theme/app_theme.dart';
+import 'theme/theme_controller.dart';
 
-void main() => runApp(const InstinctRelayApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  FanakOutfit.instance.load();
+  runApp(const InstinctRelayApp());
+}
 
 class InstinctRelayApp extends StatefulWidget {
   const InstinctRelayApp({super.key});
@@ -30,52 +41,43 @@ class InstinctRelayApp extends StatefulWidget {
 }
 
 class _InstinctRelayAppState extends State<InstinctRelayApp> {
-  ThemeMode _themeMode = ThemeMode.system;
+  final _theme = ThemeController.instance;
 
-  void _setThemeMode(ThemeMode mode) {
-    setState(() => _themeMode = mode);
-    final raw = switch (mode) {
-      ThemeMode.light => 'light',
-      ThemeMode.dark => 'dark',
-      ThemeMode.system => 'system',
-    };
-    RelayApi.preference('ui_theme', raw).catchError((_) => false);
-  }
-
-  void _toggleLightDark(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    _setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark);
-  }
-
-  void _syncThemeFromDashboard(Map<String, dynamic> data) {
-    final saved = data['uiTheme']?.toString();
-    final target = switch (saved) {
-      'light' => ThemeMode.light,
-      'dark' => ThemeMode.dark,
-      'system' => ThemeMode.system,
-      _ => null,
-    };
-    if (target != null && target != _themeMode) {
-      setState(() => _themeMode = target);
-    }
+  @override
+  void initState() {
+    super.initState();
+    _theme.load();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Instinct Relay',
-      debugShowCheckedModeBanner: false,
-      themeMode: _themeMode,
-      theme: buildRelayTheme(Brightness.light),
-      darkTheme: buildRelayTheme(Brightness.dark),
-      builder: (context, child) =>
-          Directionality(textDirection: TextDirection.rtl, child: child!),
-      home: Builder(
-        builder: (ctx) => RelayShell(
-          themeMode: _themeMode,
-          onThemeChanged: _setThemeMode,
-          onToggleTheme: () => _toggleLightDark(ctx),
-          onDashboardLoaded: _syncThemeFromDashboard,
+    return ListenableBuilder(
+      listenable: _theme,
+      builder: (context, _) => MaterialApp(
+        title: 'Instinct Relay',
+        debugShowCheckedModeBanner: false,
+        themeMode: _theme.mode,
+        theme: buildRelayTheme(Brightness.light, paletteId: _theme.paletteId),
+        darkTheme: buildRelayTheme(Brightness.dark, paletteId: _theme.paletteId),
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: const [
+          CountryLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        builder: (context, child) =>
+            Directionality(textDirection: TextDirection.rtl, child: child!),
+        home: Builder(
+          builder: (ctx) => RelayShell(
+            themeMode: _theme.mode,
+            onThemeChanged: _theme.setMode,
+            onToggleTheme: () =>
+                _theme.toggleLightDark(Theme.of(ctx).brightness),
+            onDashboardLoaded: (d) =>
+                _theme.applyRemoteMode(d['uiTheme']?.toString()),
+          ),
         ),
       ),
     );
@@ -101,6 +103,7 @@ class RelayShell extends StatefulWidget {
 }
 
 class _RelayShellState extends State<RelayShell> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   String _page = 'home';
   // First-run gate: loading -> auth -> profile -> pair (optional) -> app
   String _gate = 'loading';
@@ -213,9 +216,28 @@ class _RelayShellState extends State<RelayShell> {
     _refresh();
   }
 
+  static String _pageTitle(String page) => switch (page) {
+        'home' => 'الرئيسية',
+        'reminders' => 'التذكيرات',
+        'habits' => 'العادات',
+        'settings' => 'الإعدادات',
+        'memory' => 'الذاكرة',
+        'log' => 'سجل الأوامر',
+        'models' => 'النماذج',
+        'account' || 'auth' || 'auth_recover' || 'pair' => 'الحساب',
+        'profile_edit' => 'البيانات الشخصية',
+        'pet' => 'فنك',
+        'steps' => 'الخطوات',
+        'levels' => 'المستويات',
+        _ => 'Instinct Relay',
+      };
+
   String _backTarget() {
     return switch (_page) {
       'models' || 'account' || 'profile_edit' => 'settings',
+      'notifications' => 'home',
+      'pet' || 'steps' => 'home',
+      'levels' => 'pet',
       'auth' || 'auth_recover' => 'settings',
       'pair' => 'account',
       _ => 'home',
@@ -254,9 +276,8 @@ class _RelayShellState extends State<RelayShell> {
     final activeIndex = _navKeys.indexOf(_page);
     final selectedIndex = switch (_page) {
       'models' || 'account' || 'auth' || 'auth_recover' || 'profile_edit' || 'pair' => 4,
-      'memory' || 'log' => 0,
+      'memory' || 'log' || 'pet' || 'levels' || 'steps' => 0,
       'phoenix' => 2,
-      'pet' => 0,
       _ => activeIndex < 0 ? 0 : activeIndex,
     };
 
@@ -269,6 +290,7 @@ class _RelayShellState extends State<RelayShell> {
         serviceEnabled: _data['serviceEnabled'] == true,
       ),
       'memory' => const MemoryPage(),
+      'notifications' => NotificationsPage(onBack: () => _go('home')),
       'habits' => HabitsPage(data: _data, onChanged: _refresh),
       'reminders' => RemindersPage(onChanged: _refresh),
       'settings' => SettingsPage(
@@ -280,9 +302,15 @@ class _RelayShellState extends State<RelayShell> {
       ),
       'models' => ModelsPage(onBack: () => _go('settings')),
       'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
+      'steps' => StepsPage(data: _data, onBack: () => _go('home')),
       'pet' => PetPage(
-        points: (_data['points'] as num?)?.toInt() ?? 0,
+        data: _data,
         onBack: () => _go('home'),
+        onOpenLevels: () => _go('levels'),
+      ),
+      'levels' => LevelsPage(
+        points: (_data['points'] as num?)?.toInt() ?? 0,
+        onBack: () => _go('pet'),
       ),
       'auth' => AuthPage(
         onBack: () => _go('settings'),
@@ -330,6 +358,10 @@ class _RelayShellState extends State<RelayShell> {
     };
 
     final hideNavBar = _page == 'phoenix';
+    final showTopBar = _page != 'phoenix' && _page != 'chat' && _page != 'notifications' &&
+        _page != 'pet' &&
+        _page != 'levels' &&
+        _page != 'steps';
 
     return PopScope(
       canPop: _page == 'home',
@@ -337,15 +369,36 @@ class _RelayShellState extends State<RelayShell> {
         if (!didPop && _page != 'home') _go(_backTarget());
       },
       child: Scaffold(
+        key: _scaffoldKey,
+        // In RTL the end drawer opens from the physical left, next to the hamburger.
+        endDrawer: _RelayDrawer(
+          current: _page,
+          onSelect: (key) {
+            Navigator.of(context).pop();
+            _go(key);
+          },
+        ),
         body: SafeArea(
-          child: TweenAnimationBuilder<double>(
-            key: ValueKey(_page),
-            tween: Tween(begin: 0.0, end: 1.0),
-            duration: RelayMotion.fast,
-            curve: RelayMotion.easeOut,
-            builder: (context, opacity, child) =>
-                Opacity(opacity: opacity, child: child),
-            child: page,
+          child: Column(
+            children: [
+              if (showTopBar)
+                _TopBar(
+                  title: _pageTitle(_page),
+                  onMenu: () => _scaffoldKey.currentState?.openEndDrawer(),
+                  onNotifications: () => _go('notifications'),
+                ),
+              Expanded(
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey(_page),
+                  tween: Tween(begin: 0.0, end: 1.0),
+                  duration: RelayMotion.fast,
+                  curve: RelayMotion.easeOut,
+                  builder: (context, opacity, child) =>
+                      Opacity(opacity: opacity, child: child),
+                  child: page,
+                ),
+              ),
+            ],
           ),
         ),
         bottomNavigationBar: hideNavBar
@@ -509,6 +562,137 @@ class _ModernBottomNav extends StatelessWidget {
           ),
           Positioned(top: 0, child: _centerButton()),
         ],
+      ),
+    );
+  }
+}
+
+
+/// Top bar: hamburger on the physical left, notifications on the physical right.
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.title,
+    required this.onMenu,
+    required this.onNotifications,
+  });
+
+  final String title;
+  final VoidCallback onMenu;
+  final VoidCallback onNotifications;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    Widget btn(IconData icon, String label, VoidCallback onTap) => Semantics(
+          button: true,
+          label: label,
+          child: IconButton(
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            tooltip: label,
+            icon: Icon(icon, color: p.ink),
+            style: IconButton.styleFrom(
+              backgroundColor: p.surface,
+              side: BorderSide(color: p.line),
+              fixedSize: const Size(44, 44),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(
+          children: [
+            btn(Icons.menu_rounded, 'القائمة', onMenu),
+            Expanded(
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+            ),
+            btn(Icons.notifications_none_rounded, 'الإشعارات', onNotifications),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RelayDrawer extends StatelessWidget {
+  const _RelayDrawer({required this.current, required this.onSelect});
+
+  final String current;
+  final ValueChanged<String> onSelect;
+
+  static const _items = [
+    ('home', Icons.home_rounded, 'الرئيسية'),
+    ('reminders', Icons.alarm_rounded, 'التذكيرات'),
+    ('habits', Icons.check_circle_rounded, 'العادات'),
+    ('memory', Icons.psychology_alt_rounded, 'الذاكرة'),
+    ('log', Icons.history_rounded, 'سجل الأوامر'),
+    ('notifications', Icons.notifications_rounded, 'الإشعارات'),
+    ('account', Icons.person_rounded, 'الحساب'),
+    ('settings', Icons.settings_rounded, 'الإعدادات'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Drawer(
+      backgroundColor: p.canvas,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 14),
+              child: Text(
+                'Instinct Relay',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  color: p.emerald,
+                ),
+              ),
+            ),
+            for (final it in _items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: ListTile(
+                  selected: it.$1 == current,
+                  selectedTileColor: p.mintSoft,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  leading: Icon(
+                    it.$2,
+                    color: it.$1 == current ? p.emerald : p.muted,
+                  ),
+                  title: Text(
+                    it.$3,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: it.$1 == current ? p.emerald : p.ink,
+                    ),
+                  ),
+                  onTap: () => onSelect(it.$1),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

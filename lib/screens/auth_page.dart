@@ -314,6 +314,15 @@ class _AuthPageState extends State<AuthPage> {
             ],
           ),
         ),
+        if (_needsVerify) ...[
+          const SizedBox(height: 14),
+          _ActivationNotice(
+            email: _email.text.trim(),
+            message: _statusText,
+            busy: _busy,
+            onContinue: _verifyAndContinue,
+          ),
+        ],
         const SizedBox(height: 14),
         if (!firebaseReady)
           SurfaceCard(
@@ -477,14 +486,6 @@ class _AuthPageState extends State<AuthPage> {
                           ),
                   ),
                 ),
-                if (_needsVerify) ...[
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : _verifyAndContinue,
-                    icon: const Icon(Icons.mark_email_read_outlined),
-                    label: const Text('فعّلت الإيميل، متابعة'),
-                  ),
-                ],
                 const SizedBox(height: 12),
                 Center(
                   child: TextButton(
@@ -509,7 +510,7 @@ class _AuthPageState extends State<AuthPage> {
               ],
             ),
           ),
-        if (_statusText.isNotEmpty) ...[
+        if (_statusText.isNotEmpty && !_needsVerify) ...[
           const SizedBox(height: 14),
           SurfaceCard(
             color: _isError
@@ -588,6 +589,87 @@ class _ModeTab extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Big, hard-to-miss notice shown after sign-up until the e-mail is activated.
+class _ActivationNotice extends StatelessWidget {
+  const _ActivationNotice({
+    required this.email,
+    required this.message,
+    required this.busy,
+    required this.onContinue,
+  });
+
+  final String email;
+  final String message;
+  final bool busy;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+      decoration: BoxDecoration(
+        color: p.amberSoft,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: p.amber, width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                color: p.amber.withValues(alpha: 0.18),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.mark_email_unread_rounded, size: 42, color: p.amber),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'فعّل بريدك الإلكتروني الآن',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: p.ink),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            email.isEmpty
+                ? 'أرسلنا لك رسالة تفعيل. افتح بريدك واضغط على رابط التفعيل، ثم ارجع هنا.'
+                : 'أرسلنا رسالة تفعيل إلى $email. افتح بريدك واضغط على رابط التفعيل، ثم ارجع هنا.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14.5, height: 1.5, color: p.ink, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'إذا لم تجدها، تفقّد مجلد الرسائل غير المرغوبة (Spam).',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.5, color: p.muted),
+          ),
+          if (message.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: p.muted),
+            ),
+          ],
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 54,
+            child: FilledButton.icon(
+              onPressed: busy ? null : onContinue,
+              icon: const Icon(Icons.mark_email_read_outlined),
+              label: const Text('فعّلت الإيميل، متابعة', style: TextStyle(fontSize: 16)),
+            ),
+          ),
+        ],
       ),
     );
   }

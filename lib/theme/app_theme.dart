@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'palettes.dart';
+
 /// Shared motion & design constants aligned with responsive UI timing (< 300ms).
 abstract final class RelayMotion {
   static const Duration press = Duration(milliseconds: 130);
@@ -174,9 +176,9 @@ extension RelayThemeContext on BuildContext {
       Theme.of(this).extension<RelayPalette>() ?? RelayPalette.light;
 }
 
-ThemeData buildRelayTheme(Brightness brightness) {
+ThemeData buildRelayTheme(Brightness brightness, {String paletteId = 'emerald'}) {
   final isDark = brightness == Brightness.dark;
-  final p = isDark ? RelayPalette.dark : RelayPalette.light;
+  final p = paletteFor(paletteId, brightness);
   final scheme = ColorScheme.fromSeed(
     seedColor: p.emerald,
     brightness: brightness,

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 enum FanakMood { happy, cheer, sad, sleepy }
 
@@ -90,6 +91,43 @@ abstract final class FanakProgression {
   }
 }
 
+/// Which unlocked items Fanak wears. Item k is the item unlocked at level k
+/// (2 keffiyeh, 3 headband, 4 medal, 5 cape, 6 crown). By default he wears
+/// everything he has unlocked; the wardrobe lets the user take items off.
+class FanakOutfit extends ChangeNotifier {
+  FanakOutfit._();
+  static final FanakOutfit instance = FanakOutfit._();
+  static const _key = 'fanak_outfit_off';
+  static const items = [2, 3, 4, 5, 6];
+
+  final Set<int> _off = {};
+
+  bool isOn(int item) => !_off.contains(item);
+
+  /// Items that are visible at [level].
+  Set<int> worn(int level) =>
+      {for (final i in items) if (i <= level && !_off.contains(i)) i};
+
+  Future<void> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _off
+        ..clear()
+        ..addAll((prefs.getStringList(_key) ?? const []).map(int.parse));
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> toggle(int item) async {
+    if (!_off.remove(item)) _off.add(item);
+    notifyListeners();
+    try {
+      (await SharedPreferences.getInstance())
+          .setStringList(_key, _off.map((e) => '$e').toList());
+    } catch (_) {}
+  }
+}
+
 /// Pure vector Fanak fennec fox rendered on a 200x200 coordinate space.
 class FanakMascot extends StatefulWidget {
   const FanakMascot({
@@ -98,8 +136,11 @@ class FanakMascot extends StatefulWidget {
     this.mood = FanakMood.happy,
     this.size = 76,
     this.animate = true,
+    this.useOutfit = true,
   });
 
+  /// When true the wardrobe choices decide which unlocked items are drawn.
+  final bool useOutfit;
   final int points;
   final FanakMood mood;
   final double size;
@@ -141,6 +182,17 @@ class _FanakMascotState extends State<FanakMascot>
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.useOutfit) return _paint(context, null);
+    return ListenableBuilder(
+      listenable: FanakOutfit.instance,
+      builder: (context, _) => _paint(
+        context,
+        FanakOutfit.instance.worn(FanakProgression.levelOf(widget.points)),
+      ),
+    );
+  }
+
+  Widget _paint(BuildContext context, Set<int>? outfit) {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final level = FanakProgression.levelOf(widget.points);
     return RepaintBoundary(
@@ -152,6 +204,7 @@ class _FanakMascotState extends State<FanakMascot>
                 painter: _FanakPainter(
                   mood: widget.mood,
                   level: level,
+                  outfit: outfit,
                   breath: 0.5,
                 ),
               )
@@ -165,6 +218,7 @@ class _FanakMascotState extends State<FanakMascot>
                       painter: _FanakPainter(
                         mood: widget.mood,
                         level: level,
+                        outfit: outfit,
                         breath: eased,
                       ),
                     ),
@@ -181,11 +235,16 @@ class _FanakPainter extends CustomPainter {
     required this.mood,
     required this.level,
     required this.breath,
+    this.outfit,
   });
 
   final FanakMood mood;
   final int level;
   final double breath;
+  final Set<int>? outfit;
+
+  bool shows(int item) =>
+      level >= item && (outfit == null || outfit!.contains(item));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -222,7 +281,7 @@ class _FanakPainter extends CustomPainter {
     }
 
     // Level 5+ cape behind body
-    if (level >= 5) {
+    if (shows(5)) {
       canvas.drawPath(
         poly([72, 118, 128, 118, 150, 188, 50, 188]),
         fill(const Color(0xFFBE3C32)),
@@ -255,7 +314,7 @@ class _FanakPainter extends CustomPainter {
     canvas.drawOval(const Rect.fromLTRB(55, 84, 145, 136), fill(cream));
 
     // Level 3+ headband
-    if (level >= 3) {
+    if (shows(3)) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           const Rect.fromLTRB(46, 50, 154, 62),
@@ -267,7 +326,7 @@ class _FanakPainter extends CustomPainter {
     }
 
     // Level 6 crown
-    if (level >= 6) {
+    if (shows(6)) {
       canvas.drawPath(
         poly([78, 46, 78, 20, 90, 33, 100, 14, 110, 33, 122, 20, 122, 46]),
         fill(gold),
@@ -352,7 +411,7 @@ class _FanakPainter extends CustomPainter {
     }
 
     // Level 2+ keffiyeh
-    if (level >= 2) {
+    if (shows(2)) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           const Rect.fromLTRB(60, 128, 140, 148),
@@ -388,7 +447,7 @@ class _FanakPainter extends CustomPainter {
     }
 
     // Level 4+ medal
-    if (level >= 4) {
+    if (shows(4)) {
       final ribbon = stroke(const Color(0xFFBE3C32), 4);
       canvas.drawLine(const Offset(92, 148), const Offset(100, 162), ribbon);
       canvas.drawLine(const Offset(108, 148), const Offset(100, 162), ribbon);
@@ -407,5 +466,9 @@ class _FanakPainter extends CustomPainter {
   bool shouldRepaint(covariant _FanakPainter oldDelegate) =>
       oldDelegate.mood != mood ||
       oldDelegate.level != level ||
+      !_sameSet(oldDelegate.outfit, outfit) ||
       oldDelegate.breath != breath;
 }
+
+bool _sameSet(Set<int>? a, Set<int>? b) =>
+    a == b || (a != null && b != null && a.length == b.length && a.containsAll(b));

@@ -28,6 +28,8 @@ class ChatPage extends StatefulWidget {
   State<ChatPage> createState() => _ChatPageState();
 }
 
+enum ChatMode { instinct, offline, online }
+
 class _ChatPageState extends State<ChatPage> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
@@ -35,6 +37,11 @@ class _ChatPageState extends State<ChatPage> {
   Timer? _timer;
   bool _sending = false;
   bool _initialLoad = true;
+  ChatMode _mode = ChatMode.instinct;
+  // Online answers live only in this session (not saved to the Instinct chat).
+  final List<Map<String, dynamic>> _online = [];
+  Map<String, dynamic>? _replyTo;
+  bool _mirror = false;
 
   static const _suggestions = [
     'ذكرني بعد ساعة أشرب مي',
@@ -46,6 +53,9 @@ class _ChatPageState extends State<ChatPage> {
   void initState() {
     super.initState();
     _load();
+    RelayApi.getMirror().then((v) {
+      if (mounted) setState(() => _mirror = v);
+    }).catchError((_) {});
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _load());
   }
 
@@ -71,11 +81,40 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Future<void> _send([String? preset]) async {
-    final text = (preset ?? _controller.text).trim();
-    if (text.isEmpty || _sending) return;
+    var text = (preset ?? _controller.text).trim();
+    if (text.isEmpty || _sending || _mode == ChatMode.offline) return;
+    if (_replyTo != null) {
+      final q = (_replyTo!['text']?.toString() ?? '').replaceAll('\n', ' ');
+      final short = q.length > 80 ? '${q.substring(0, 80)}…' : q;
+      text = '↩ «$short»\n$text';
+    }
     if (preset == null) _controller.clear();
     HapticFeedback.lightImpact();
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _replyTo = null;
+    });
+    if (_mode == ChatMode.online) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      setState(() => _online.add({'in': false, 'text': text, 't': now}));
+      _scrollDown();
+      Map<String, dynamic> res = {};
+      try {
+        res = await RelayApi.phoenixAskText(text, speak: false);
+      } catch (_) {}
+      if (!mounted) return;
+      final answer = (res['answer'] ?? res['error'] ?? '').toString();
+      setState(() {
+        _sending = false;
+        _online.add({
+          'in': true,
+          'text': answer.isEmpty ? 'ما وصل رد من الإنترنت. تأكد من الاتصال ومن مفتاح الذكاء الاصطناعي.' : answer,
+          't': DateTime.now().millisecondsSinceEpoch,
+        });
+      });
+      _scrollDown();
+      return;
+    }
     final ok = await RelayApi.send(text);
     if (!mounted) return;
     setState(() => _sending = false);
@@ -88,6 +127,89 @@ class _ChatPageState extends State<ChatPage> {
         ),
       );
     }
+  }
+
+  void _scrollDown() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: RelayMotion.fast,
+          curve: RelayMotion.easeOut,
+        );
+      }
+    });
+  }
+
+  Future<void> _toggleMirror(bool want) async {
+    if (want) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('نسخ المحادثة إلى واتساب؟'),
+          content: const Text(
+            'محادثتك مغلقة افتراضياً ولا تغادر الجهاز. إذا فعّلت هذا الخيار ستُنسخ رسائل المحادثة إلى واتساب. تقدر توقفه بأي وقت.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('تفعيل')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    setState(() => _mirror = want);
+    try {
+      await RelayApi.setMirror(want);
+    } catch (_) {
+      if (mounted) setState(() => _mirror = !want);
+    }
+  }
+
+  void _messageActions(Map<String, dynamic> item) {
+    final text = item['text']?.toString() ?? '';
+    HapticFeedback.selectionClick();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.copy_rounded),
+              title: const Text('نسخ'),
+              onTap: () async {
+                Navigator.pop(c);
+                await Clipboard.setData(ClipboardData(text: text));
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('تم نسخ الرسالة')),
+                  );
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.reply_rounded),
+              title: const Text('رد'),
+              onTap: () {
+                Navigator.pop(c);
+                setState(() => _replyTo = item);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.send_to_mobile_rounded),
+              title: const Text('إرسال إلى واتساب'),
+              subtitle: const Text('يفتح واتساب والرسالة جاهزة، وأنت تختار الجهة'),
+              onTap: () {
+                Navigator.pop(c);
+                RelayApi.whatsapp(text);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -105,7 +227,11 @@ class _ChatPageState extends State<ChatPage> {
       children: [
         PageHeader(
           title: 'المحادثة',
-          subtitle: 'رسائلك مع إنستينكت محفوظة على الجهاز',
+          subtitle: switch (_mode) {
+            ChatMode.instinct => 'رسائلك مع إنستينكت محفوظة على الجهاز',
+            ChatMode.offline => 'نموذج على جهازك، بدون إنترنت',
+            ChatMode.online => 'ترسل رسائلك عبر الإنترنت',
+          },
           leading: widget.onBack != null
               ? PressableScale(
                   onTap: widget.onBack,
@@ -148,16 +274,26 @@ class _ChatPageState extends State<ChatPage> {
                 PressableScale(
                   onTap: widget.onOpenPhoenix,
                   child: Container(
-                    width: 36,
                     height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
                       color: p.mintSoft,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(
-                      Icons.graphic_eq_rounded,
-                      color: p.emerald,
-                      size: 19,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.graphic_eq_rounded, color: p.emerald, size: 18),
+                        const SizedBox(width: 5),
+                        Text(
+                          'فينكس',
+                          style: TextStyle(
+                            color: p.emerald,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -171,213 +307,358 @@ class _ChatPageState extends State<ChatPage> {
             ],
           ),
         ),
-        Expanded(
-          child: _items.isEmpty
-              ? ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                  children: [
-                    const EmptyState(
-                      icon: Icons.forum_outlined,
-                      title: 'ابدأ المحادثة مع إنستينكت',
-                      detail: 'اكتب أي رسالة أو اختر من الاقتراحات الجاهزة أدناه.',
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _suggestions
-                          .map(
-                            (text) => PressableScale(
-                              onTap: () => _send(text),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: p.surface,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: p.line),
-                                ),
-                                child: Text(
-                                  text,
-                                  style: TextStyle(
-                                    color: p.emerald,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ],
-                )
-              : ListView.builder(
-                  controller: _scroll,
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  itemCount: _items.length,
-                  itemBuilder: (context, index) {
-                    final item = _items[index];
-                    final incoming = item['in'] == true;
-                    final text = item['text']?.toString() ?? '';
-                    final ts = (item['t'] as num?)?.toInt() ?? 0;
-                    final timeText = ts > 0
-                        ? formatClock(DateTime.fromMillisecondsSinceEpoch(ts))
-                        : null;
+        _ModeBar(
+          mode: _mode,
+          onChanged: (m) => setState(() {
+            _mode = m;
+            _replyTo = null;
+          }),
+        ),
+        _MirrorRow(on: _mirror, onChanged: _toggleMirror),
+        Expanded(child: _buildBody(p)),
+        if (_mode != ChatMode.offline) _buildComposer(p),
+      ],
+    );
+  }
 
-                    return Align(
-                      alignment: incoming
-                          ? AlignmentDirectional.centerStart
-                          : AlignmentDirectional.centerEnd,
-                      child: GestureDetector(
-                        onLongPress: () async {
-                          await Clipboard.setData(ClipboardData(text: text));
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('تم نسخ الرسالة')),
-                            );
-                          }
-                        },
-                        child: Container(
-                          constraints: BoxConstraints(
-                            maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-                          ),
-                          margin: const EdgeInsets.symmetric(vertical: 4),
-                          padding: const EdgeInsets.fromLTRB(14, 11, 14, 9),
-                          decoration: BoxDecoration(
-                            color: incoming ? p.surface : p.emerald,
-                            border: incoming
-                                ? Border.all(color: p.line)
-                                : null,
-                            borderRadius: BorderRadiusDirectional.only(
-                              topStart: const Radius.circular(20),
-                              topEnd: const Radius.circular(20),
-                              bottomStart: Radius.circular(incoming ? 6 : 20),
-                              bottomEnd: Radius.circular(incoming ? 20 : 6),
-                            ),
-                            boxShadow: p.isDark
-                                ? null
-                                : [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.03,
-                                      ),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                text,
-                                style: TextStyle(
-                                  color: incoming
-                                      ? p.ink
-                                      : (p.isDark
-                                            ? const Color(0xFF06251C)
-                                            : Colors.white),
-                                  fontSize: 14.5,
-                                  height: 1.45,
-                                ),
-                              ),
-                              if (timeText != null) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  timeText,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    color: incoming
-                                        ? p.muted
-                                        : (p.isDark
-                                              ? const Color(0xFF0A382B)
-                                              : Colors.white.withValues(
-                                                  alpha: 0.72,
-                                                )),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+  Widget _buildBody(RelayPalette p) {
+    if (_mode == ChatMode.offline) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        children: [
+          const EmptyState(
+            icon: Icons.cloud_off_rounded,
+            title: 'المحادثة المحلية',
+            detail:
+                'تعمل بالكامل على جهازك بدون إنترنت. ما ترسل شيئاً للسحابة ولا تتحول إلى أي خدمة أخرى.',
+          ),
+          const SizedBox(height: 12),
+          Center(
+            child: FilledButton.icon(
+              onPressed: RelayApi.openOfflineChat,
+              icon: const Icon(Icons.smart_toy_outlined),
+              label: const Text('افتح المحادثة المحلية'),
+            ),
+          ),
+        ],
+      );
+    }
+    final items = _mode == ChatMode.online ? _online : _items;
+    if (items.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        children: [
+          EmptyState(
+            icon: Icons.forum_outlined,
+            title: _mode == ChatMode.online
+                ? 'اسأل عبر الإنترنت'
+                : 'ابدأ المحادثة مع إنستينكت',
+            detail: _mode == ChatMode.online
+                ? 'رسائل هذا الوضع تُرسل للإنترنت ولا تُحفظ في محادثتك.'
+                : 'اكتب أي رسالة أو اختر من الاقتراحات الجاهزة أدناه.',
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: _suggestions
+                .map(
+                  (text) => PressableScale(
+                    onTap: () => _send(text),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: p.surface,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: p.line),
+                      ),
+                      child: Text(
+                        text,
+                        style: TextStyle(
+                          color: p.emerald,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
                         ),
                       ),
-                    );
-                  },
-                ),
-        ),
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-          decoration: BoxDecoration(
-            color: p.surface,
-            border: Border(top: BorderSide(color: p.line)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _controller,
-                  minLines: 1,
-                  maxLines: 4,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _send(),
-                  decoration: InputDecoration(
-                    hintText: 'اكتب رسالتك هنا…',
-                    filled: true,
-                    fillColor: p.canvas,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(22),
-                      borderSide: BorderSide(color: p.line),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(22),
-                      borderSide: BorderSide(color: p.line),
                     ),
                   ),
+                )
+                .toList(),
+          ),
+        ],
+      );
+    }
+    return ListView.builder(
+      controller: _scroll,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final incoming = item['in'] == true;
+        final text = item['text']?.toString() ?? '';
+        final ts = (item['t'] as num?)?.toInt() ?? 0;
+        final timeText = ts > 0
+            ? formatClock(DateTime.fromMillisecondsSinceEpoch(ts))
+            : null;
+        final fg = incoming
+            ? p.ink
+            : (p.isDark ? const Color(0xFF06251C) : Colors.white);
+        return Align(
+          alignment: incoming
+              ? AlignmentDirectional.centerStart
+              : AlignmentDirectional.centerEnd,
+          child: GestureDetector(
+            onLongPress: () => _messageActions(item),
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+              ),
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.fromLTRB(14, 11, 14, 9),
+              decoration: BoxDecoration(
+                color: incoming ? p.surface : p.emerald,
+                border: incoming ? Border.all(color: p.line) : null,
+                borderRadius: BorderRadiusDirectional.only(
+                  topStart: const Radius.circular(20),
+                  topEnd: const Radius.circular(20),
+                  bottomStart: Radius.circular(incoming ? 6 : 20),
+                  bottomEnd: Radius.circular(incoming ? 20 : 6),
                 ),
               ),
-              const SizedBox(width: 8),
-              PressableScale(
-                onTap: _sending ? null : () => _send(),
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: p.emerald,
-                    borderRadius: BorderRadius.circular(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    text,
+                    style: TextStyle(color: fg, fontSize: 14.5, height: 1.45),
                   ),
-                  child: Center(
-                    child: _sending
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Icon(
-                            Icons.send_rounded,
-                            size: 21,
-                            color: p.isDark
-                                ? const Color(0xFF06251C)
-                                : Colors.white,
+                  if (timeText != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      timeText,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: incoming ? p.muted : fg.withValues(alpha: 0.72),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildComposer(RelayPalette p) {
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border(top: BorderSide(color: p.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_replyTo != null)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                decoration: BoxDecoration(
+                  color: p.mintSoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.reply_rounded, size: 16, color: p.emerald),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _replyTo!['text']?.toString() ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, color: p.ink),
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.close_rounded, size: 18, color: p.muted),
+                      onPressed: () => setState(() => _replyTo = null),
+                    ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      minLines: 1,
+                      maxLines: 4,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
+                      decoration: InputDecoration(
+                        hintText: _mode == ChatMode.online
+                            ? 'اسأل عبر الإنترنت…'
+                            : 'اكتب رسالتك هنا…',
+                        filled: true,
+                        fillColor: p.canvas,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(22),
+                          borderSide: BorderSide(color: p.line),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(22),
+                          borderSide: BorderSide(color: p.line),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Material(
+                      color: p.emerald,
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: _sending ? null : () => _send(),
+                        child: Center(
+                          child: _sending
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.send_rounded,
+                                  size: 21,
+                                  color: p.isDark
+                                      ? const Color(0xFF06251C)
+                                      : Colors.white,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeBar extends StatelessWidget {
+  const _ModeBar({required this.mode, required this.onChanged});
+  final ChatMode mode;
+  final ValueChanged<ChatMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    const labels = {
+      ChatMode.instinct: ('Instinct', Icons.auto_awesome_rounded),
+      ChatMode.offline: ('محلي', Icons.cloud_off_rounded),
+      ChatMode.online: ('إنترنت', Icons.public_rounded),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Row(
+        children: [
+          for (final m in ChatMode.values)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: PressableScale(
+                  onTap: () => onChanged(m),
+                  child: AnimatedContainer(
+                    duration: RelayMotion.fast,
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    decoration: BoxDecoration(
+                      color: mode == m ? p.emerald : p.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: mode == m ? p.emerald : p.line),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          labels[m]!.$2,
+                          size: 16,
+                          color: mode == m
+                              ? (p.isDark ? const Color(0xFF06251C) : Colors.white)
+                              : p.muted,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          labels[m]!.$1,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: mode == m
+                                ? (p.isDark ? const Color(0xFF06251C) : Colors.white)
+                                : p.ink,
                           ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MirrorRow extends StatelessWidget {
+  const _MirrorRow({required this.on, required this.onChanged});
+  final bool on;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 10, 4),
+      child: Row(
+        children: [
+          Icon(on ? Icons.lock_open_rounded : Icons.lock_rounded, size: 15, color: on ? p.amber : p.muted),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              on ? 'نسخ المحادثة إلى واتساب: مفعّل' : 'المحادثة مغلقة، لا تُنسخ لأي مكان',
+              style: TextStyle(fontSize: 11.5, color: p.muted),
+            ),
           ),
-        ),
-      ],
+          Transform.scale(
+            scale: 0.8,
+            child: Switch(value: on, onChanged: onChanged),
+          ),
+        ],
+      ),
     );
   }
 }

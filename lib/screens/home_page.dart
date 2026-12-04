@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
-import '../widgets/fanak_mascot.dart';
 import '../theme/app_theme.dart';
+import '../widgets/fanak_mascot.dart';
+import '../widgets/fanak_state.dart';
 import '../widgets/ui_kit.dart';
 
 class HomePage extends StatelessWidget {
@@ -65,93 +66,13 @@ class HomePage extends StatelessWidget {
             onStartTap: () => onOpen('chat'),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: SurfaceCard(
-                  radius: 20,
-                  padding: const EdgeInsets.all(12),
-                  onTap: () => onOpen('pet'),
-                  child: Row(
-                    children: [
-                      FanakMascot(points: points, size: 54),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              FanakProgression.titleForLevel(
-                                FanakProgression.levelOf(points),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w900,
-                                color: p.ink,
-                              ),
-                            ),
-                            Text(
-                              'المستوى ${FanakProgression.levelOf(points)} · $points نقطة',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: p.ink.withOpacity(0.65),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SurfaceCard(
-                  radius: 20,
-                  padding: const EdgeInsets.all(12),
-                  onTap: () => onOpen('phoenix'),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: p.mintSoft,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(Icons.mic_rounded, color: p.emerald),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'فينيكس',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w900,
-                                color: p.ink,
-                              ),
-                            ),
-                            Text(
-                              'المساعد الصوتي',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: p.ink.withOpacity(0.65),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+          _PetHeroCard(
+            points: points,
+            mood: fanakMoodFor(data),
+            onTap: () => onOpen('pet'),
           ),
+          const SizedBox(height: 12),
+          _PhoenixCard(onTap: () => onOpen('phoenix')),
           const SizedBox(height: 12),
           _StatusRow(
             connected: connected,
@@ -180,13 +101,17 @@ class HomePage extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
+          _StepsCard(
+            steps: (data['steps'] as num?)?.toInt() ?? 0,
+            meters: (data['stepMeters'] as num?)?.toInt() ?? 0,
+            kcal: (data['stepKcal'] as num?)?.toInt() ?? 0,
+            onTap: () => onOpen('steps'),
+          ),
+          const SizedBox(height: 12),
           _DailyActivityBar(
             completedHabits: completedHabits,
             totalHabits: habitKeys.length,
             points: points,
-            steps: (data['steps'] as num?)?.toInt(),
-            meters: (data['stepMeters'] as num?)?.toInt(),
-            kcal: (data['stepKcal'] as num?)?.toInt(),
             onTap: () => onOpen('habits'),
           ),
           const SizedBox(height: 18),
@@ -301,18 +226,210 @@ class HomePage extends StatelessWidget {
                   } catch (_) {}
                 },
               ),
-              _ShortcutPillCard(
-                icon: Icons.flag_rounded,
-                title: 'اسأل فينكس',
-                subtitle: 'واجهة الصوت السريعة',
-                accent: const Color(0xFF2563EB),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onOpen('phoenix');
-                },
-              ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PetHeroCard extends StatelessWidget {
+  const _PetHeroCard({
+    required this.points,
+    required this.mood,
+    required this.onTap,
+  });
+
+  final int points;
+  final FanakMood mood;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final level = FanakProgression.levelOf(points);
+    final toNext = FanakProgression.pointsToNext(points);
+    return PressableScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [p.heroStart, p.heroMid, p.heroEnd],
+          ),
+          borderRadius: BorderRadius.circular(26),
+        ),
+        child: Row(
+          children: [
+            FanakMascot(points: points, mood: mood, size: 130),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'فنك، رفيقك',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'المستوى $level · ${FanakProgression.titleForLevel(level)}',
+                    style: const TextStyle(
+                      color: Color(0xFF7AF0BE),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: FanakProgression.progressToNext(points),
+                      minHeight: 8,
+                      backgroundColor: Colors.white.withValues(alpha: 0.22),
+                      valueColor: const AlwaysStoppedAnimation(Color(0xFF7AF0BE)),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    toNext == null ? '$points نقطة' : '$points نقطة · باقي $toNext',
+                    style: const TextStyle(color: Color(0xFFD5EFE3), fontSize: 11.5),
+                  ),
+                  const SizedBox(height: 10),
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'افتح صفحة فنك',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(width: 5),
+                      Icon(Icons.arrow_back_rounded, color: Colors.white, size: 15),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StepsCard extends StatelessWidget {
+  const _StepsCard({
+    required this.steps,
+    required this.meters,
+    required this.kcal,
+    required this.onTap,
+  });
+
+  final int steps;
+  final int meters;
+  final int kcal;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SurfaceCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: p.mintSoft,
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Icon(Icons.directions_walk_rounded, color: p.emerald, size: 25),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'الخطوات اليوم',
+                  style: TextStyle(color: p.ink, fontWeight: FontWeight.w800, fontSize: 15),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  steps > 0
+                      ? '$steps خطوة  ·  $meters متر  ·  $kcal سعرة'
+                      : 'ما فيه خطوات مسجلة بعد. اضغط للتفاصيل والتفعيل.',
+                  style: TextStyle(color: p.muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_left_rounded, color: p.muted),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhoenixCard extends StatelessWidget {
+  const _PhoenixCard({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SurfaceCard(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: p.mintSoft,
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Icon(Icons.graphic_eq_rounded, color: p.emerald, size: 25),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'فينكس، المساعد الصوتي',
+                  style: TextStyle(
+                    color: p.ink,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'اضغط وتحدث مع المساعد بصوتك',
+                  style: TextStyle(color: p.muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_left_rounded, color: p.muted),
         ],
       ),
     );
@@ -1162,25 +1279,17 @@ class _DailyActivityBar extends StatelessWidget {
     required this.totalHabits,
     required this.points,
     required this.onTap,
-    this.steps,
-    this.meters,
-    this.kcal,
   });
 
   final int completedHabits;
   final int totalHabits;
   final int points;
-  final int? steps;
-  final int? meters;
-  final int? kcal;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final detail = (steps != null && steps! > 0)
-        ? '$steps خطوة  ·  ${meters ?? 0} متر  ·  ${kcal ?? 0} سعرة'
-        : 'أكملت $completedHabits من $totalHabits عادات اليوم  ·  $points نقطة';
+    final detail = 'أكملت $completedHabits من $totalHabits عادات اليوم  ·  $points نقطة';
 
     return SurfaceCard(
       radius: 20,
@@ -1207,7 +1316,7 @@ class _DailyActivityBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'الخطوات اليوم',
+                  'عاداتك اليوم',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,

@@ -134,29 +134,46 @@ class _ModelsPageState extends State<ModelsPage> {
               child: Icon(Icons.arrow_forward_rounded, color: p.ink, size: 20),
             ),
           ),
-          trailing: PressableScale(
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: SurfaceCard(
             onTap: RelayApi.openOfflineChat,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              decoration: BoxDecoration(
-                color: p.mintSoft,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.smart_toy_outlined, size: 17, color: p.emerald),
-                  const SizedBox(width: 5),
-                  Text(
-                    'محادثة محلية',
-                    style: TextStyle(
-                      color: p.emerald,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                    ),
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: p.mintSoft,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                ],
-              ),
+                  child: Icon(Icons.smart_toy_outlined, color: p.emerald, size: 24),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'المحادثة المحلية (بدون إنترنت)',
+                        style: TextStyle(
+                          color: p.ink,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'تحدث مع النموذج المحمّل على جهازك',
+                        style: TextStyle(color: p.muted, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_left_rounded, color: p.muted),
+              ],
             ),
           ),
         ),

@@ -1,8 +1,10 @@
+import 'package:country_picker/country_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
 import '../theme/app_theme.dart';
+import '../widgets/location_pickers.dart';
 import '../widgets/ui_kit.dart';
 
 class ProfileSetupPage extends StatefulWidget {
@@ -37,33 +39,11 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
   String? _error;
   bool _saving = false;
 
-  static const _countries = [
-    'فلسطين',
-    'الأردن',
-    'مصر',
-    'السعودية',
-    'الإمارات',
-    'الكويت',
-    'قطر',
-    'البحرين',
-    'عُمان',
-    'اليمن',
-    'العراق',
-    'سوريا',
-    'لبنان',
-    'السودان',
-    'ليبيا',
-    'تونس',
-    'الجزائر',
-    'المغرب',
-    'موريتانيا',
-    'تركيا',
-    'ألمانيا',
-    'فرنسا',
-    'بريطانيا',
-    'الولايات المتحدة',
-    'كندا',
-  ];
+  /// Prayer-city index used by the native layer for the six built-in cities.
+  static const _prayerCities = ['غزة', 'نابلس', 'القدس', 'الخليل', 'رام الله', 'عمّان'];
+
+  Country? _countryObj;
+  String _city = '';
 
   @override
   void initState() {
@@ -73,6 +53,12 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
     _birthDate = widget.initialBirthDate;
     _religion = widget.initialReligion == 'christian' ? 'christian' : 'muslim';
     _loadExisting();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _countryObj ??= findCountryByArabicName(context, _country);
   }
 
   Future<void> _loadExisting() async {
@@ -85,6 +71,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
         }
         if (_country.isEmpty && (prof['country']?.toString() ?? '').isNotEmpty) {
           _country = prof['country'].toString();
+          _countryObj = findCountryByArabicName(context, _country);
         }
         if (_birthDate.isEmpty &&
             (prof['birthDate']?.toString() ?? '').isNotEmpty) {
@@ -102,89 +89,30 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
     super.dispose();
   }
 
-  Future<void> _pickCountry() async {
-    HapticFeedback.selectionClick();
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) {
-        final p = ctx.palette;
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.65,
-          maxChildSize: 0.9,
-          builder: (ctx, scroll) => Padding(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: p.line,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'اختر الدولة',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: p.ink,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: ListView.separated(
-                    controller: scroll,
-                    itemCount: _countries.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (_, i) {
-                      final item = _countries[i];
-                      final active = item == _country;
-                      return SurfaceCard(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 13,
-                        ),
-                        color: active ? p.mintSoft : p.canvas,
-                        borderColor: active ? p.emerald : p.line,
-                        onTap: () => Navigator.pop(ctx, item),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                item,
-                                style: TextStyle(
-                                  fontWeight: active
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                  color: active ? p.emerald : p.ink,
-                                ),
-                              ),
-                            ),
-                            if (active)
-                              Icon(Icons.check_rounded, color: p.emerald),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
+  void _pickCountry() {
+    pickCountry(
+      context,
+      onSelect: (c) {
+        final name = countryArabicName(context, c);
+        setState(() {
+          if (_countryObj?.countryCode != c.countryCode) _city = '';
+          _countryObj = c;
+          _country = name;
+          _error = null;
+        });
       },
     );
-    if (chosen != null) {
+  }
+
+  Future<void> _pickCity() async {
+    if (_countryObj == null) {
+      setState(() => _error = 'اختر الدولة أولاً.');
+      return;
+    }
+    final chosen = await pickCity(context, countryCode: _countryObj!.countryCode);
+    if (chosen != null && mounted) {
       setState(() {
-        _country = chosen;
+        _city = chosen;
         _error = null;
       });
     }
@@ -227,6 +155,10 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
       setState(() => _error = 'يرجى اختيار الدولة.');
       return;
     }
+    if (_city.isEmpty) {
+      setState(() => _error = 'يرجى اختيار المدينة.');
+      return;
+    }
     if (_birthDate.isEmpty) {
       setState(() => _error = 'يرجى اختيار تاريخ الميلاد.');
       return;
@@ -242,6 +174,14 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
       birthDate: _birthDate,
       religion: _religion,
     );
+    // City is stored as extra preferences; the native layer reads them for prayer times.
+    await RelayApi.preference('city_name', _city).catchError((_) => false);
+    await RelayApi.preference('country_code', _countryObj?.countryCode ?? '')
+        .catchError((_) => false);
+    final idx = _prayerCities.indexOf(_city);
+    if (idx >= 0) {
+      await RelayApi.preference('city', idx).catchError((_) => false);
+    }
     if (!mounted) return;
     setState(() => _saving = false);
     widget.onDone();
@@ -359,7 +299,9 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                 onTap: _pickCountry,
                 child: Row(
                   children: [
-                    Icon(Icons.public_rounded, color: p.emerald, size: 21),
+                    _countryObj == null
+                        ? Icon(Icons.public_rounded, color: p.emerald, size: 21)
+                        : Text(_countryObj!.flagEmoji, style: const TextStyle(fontSize: 24)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -385,6 +327,39 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                       Icons.keyboard_arrow_down_rounded,
                       color: p.muted,
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              SurfaceCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                radius: 16,
+                color: p.canvas,
+                onTap: _pickCity,
+                child: Row(
+                  children: [
+                    Icon(Icons.location_city_rounded, color: p.emerald, size: 21),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('المدينة', style: TextStyle(fontSize: 11.5, color: p.muted)),
+                          const SizedBox(height: 2),
+                          Text(
+                            _city.isEmpty
+                                ? (_countryObj == null ? 'اختر الدولة أولاً' : 'اختر مدينتك')
+                                : _city,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14.5,
+                              color: _city.isEmpty ? p.muted : p.ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.keyboard_arrow_down_rounded, color: p.muted),
                   ],
                 ),
               ),

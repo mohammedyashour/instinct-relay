@@ -2,153 +2,210 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/fanak_mascot.dart';
+import '../widgets/fanak_state.dart';
 import '../widgets/ui_kit.dart';
+import 'levels_page.dart';
 
-/// The pet page: Fanak at its current level, progress to the next level and the list of levels with what each one unlocks.
+/// Fanak's page: big pet, mood, level progress and the wardrobe of unlocked items.
 class PetPage extends StatelessWidget {
   const PetPage({
     super.key,
-    required this.points,
+    required this.data,
     required this.onBack,
-    this.completedToday = 0,
-    this.totalHabits = 0,
+    required this.onOpenLevels,
   });
 
-  final int points;
-  final int completedToday;
-  final int totalHabits;
+  final Map<String, dynamic> data;
   final VoidCallback onBack;
+  final VoidCallback onOpenLevels;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final points = fanakPoints(data);
     final level = FanakProgression.levelOf(points);
-    final mood = FanakProgression.inferMood(
-      completedToday: completedToday,
-      totalHabits: totalHabits,
-    );
+    final mood = fanakMoodFor(data);
     final toNext = FanakProgression.pointsToNext(points);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+    final quote = FanakProgression.quote(mood, DateTime.now().day);
+    return Column(
       children: [
-        Row(
-          children: [
-            PressableScale(
-              onTap: onBack,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: p.line),
-                ),
-                child: Icon(Icons.arrow_forward_rounded, color: p.ink, size: 20),
+        PageHeader(
+          title: 'فنك',
+          subtitle: FanakProgression.titleForLevel(level),
+          leading: PressableScale(
+            onTap: onBack,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: p.line),
               ),
+              child: Icon(Icons.arrow_forward_rounded, color: p.ink, size: 20),
             ),
-            const SizedBox(width: 12),
-            Text(
-              'فنك',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: p.ink,
-              ),
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: 16),
-        SurfaceCard(
-          radius: 24,
-          padding: const EdgeInsets.all(18),
-          child: Column(
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
             children: [
-              FanakMascot(points: points, mood: mood, size: 170),
-              const SizedBox(height: 10),
-              Text(
-                FanakProgression.titleForLevel(level),
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: p.ink,
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [p.heroStart, p.heroMid, p.heroEnd],
+                  ),
+                  borderRadius: BorderRadius.circular(28),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'المستوى $level  ·  $points نقطة',
-                style: TextStyle(fontSize: 13, color: p.ink.withOpacity(0.65)),
+                child: Column(
+                  children: [
+                    FanakMascot(points: points, mood: mood, size: 200),
+                    const SizedBox(height: 10),
+                    Text(
+                      quote,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        height: 1.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: FanakProgression.progressToNext(points),
+                        minHeight: 10,
+                        backgroundColor: Colors.white.withValues(alpha: 0.22),
+                        valueColor: const AlwaysStoppedAnimation(Color(0xFF7AF0BE)),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'المستوى $level · $points نقطة'
+                      '${toNext == null ? '' : ' · باقي $toNext للمستوى التالي'}',
+                      style: const TextStyle(color: Color(0xFFD5EFE3), fontSize: 12.5),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 14),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: FanakProgression.progressToNext(points),
-                  minHeight: 10,
-                  backgroundColor: p.mintSoft,
-                  valueColor: AlwaysStoppedAnimation<Color>(p.emerald),
+              SurfaceCard(
+                onTap: onOpenLevels,
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Icon(Icons.emoji_events_rounded, color: p.amber, size: 26),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'المستويات والمكافآت',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: p.ink,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.chevron_left_rounded, color: p.muted),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                toNext == null
-                    ? 'وصلت لأعلى مستوى'
-                    : 'باقي $toNext نقطة للمستوى التالي',
-                style: TextStyle(fontSize: 12.5, color: p.ink.withOpacity(0.65)),
+              const SizedBox(height: 18),
+              const SectionTitle(
+                title: 'خزانة فنك',
+                subtitle: 'البس ما فتحته بمستوياتك أو اخلعه',
+              ),
+              const SizedBox(height: 10),
+              ListenableBuilder(
+                listenable: FanakOutfit.instance,
+                builder: (context, _) => Column(
+                  children: [
+                    for (final item in FanakOutfit.items)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _WardrobeRow(
+                          level: item,
+                          unlocked: level >= item,
+                          on: FanakOutfit.instance.isOn(item),
+                          onToggle: () => FanakOutfit.instance.toggle(item),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          'المستويات',
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w900,
-            color: p.ink,
+      ],
+    );
+  }
+}
+
+class _WardrobeRow extends StatelessWidget {
+  const _WardrobeRow({
+    required this.level,
+    required this.unlocked,
+    required this.on,
+    required this.onToggle,
+  });
+
+  final int level;
+  final bool unlocked;
+  final bool on;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final name = FanakProgression.unlockForLevel(level);
+    return SurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: unlocked ? p.mintSoft : p.surfaceAlt,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(
+              unlocked ? fanakItemIcon(level) : Icons.lock_outline_rounded,
+              color: unlocked ? p.emerald : p.muted,
+              size: 20,
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        for (var i = 0; i < FanakProgression.levelNames.length; i++) ...[
-          SurfaceCard(
-            radius: 16,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  i + 1 <= level
-                      ? Icons.check_circle_rounded
-                      : Icons.lock_outline_rounded,
-                  color: i + 1 <= level ? p.emerald : p.ink.withOpacity(0.35),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'المستوى ${i + 1}: ${FanakProgression.levelNames[i]}',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: p.ink,
-                        ),
-                      ),
-                      Text(
-                        'يفتح: ${FanakProgression.unlocks[i]}  ·  من ${FanakProgression.thresholds[i]} نقطة',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: p.ink.withOpacity(0.6),
-                        ),
-                      ),
-                    ],
+                Text(
+                  name,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    color: unlocked ? p.ink : p.muted,
                   ),
+                ),
+                Text(
+                  unlocked
+                      ? (on ? 'يلبسه الآن' : 'مخلوع')
+                      : 'يُفتح عند المستوى $level (${FanakProgression.thresholds[level - 1]} نقطة)',
+                  style: TextStyle(fontSize: 12, color: p.muted),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          if (unlocked)
+            Switch(value: on, onChanged: (_) => onToggle()),
         ],
-      ],
+      ),
     );
   }
 }
