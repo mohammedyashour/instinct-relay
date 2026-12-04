@@ -56,6 +56,7 @@ void main() {
             case 'dashboard':
               return {
                 'serviceEnabled': serviceEnabled,
+                'screenMode': false,
                 'lastOk': DateTime.now().millisecondsSinceEpoch,
                 'lastError': '',
                 'lastCommand': 'عرض المواقيت',
@@ -134,23 +135,26 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
-  testWidgets('Home dashboard renders RTL, Fanak, prayer card, and navigates all tabs', (
+  testWidgets('Home dashboard matches redesign and navigates all screens', (
     tester,
   ) async {
     await tester.pumpWidget(const InstinctRelayApp());
     await pumpUi(tester);
 
-    expect(find.text('فَنَك معك'), findsOneWidget);
-    expect(find.text('الخدمة متصلة'), findsOneWidget);
+    expect(find.text('كل يومك'), findsOneWidget);
+    expect(find.text('بمكان واحد'), findsOneWidget);
+    expect(find.text('اتصال إنستينكت'), findsOneWidget);
+    expect(find.text('متصل'), findsOneWidget);
+    expect(find.text('القائمة العائلية'), findsOneWidget);
     expect(find.textContaining('مواقيت الصلاة · غزة'), findsOneWidget);
 
-    // Toggle service via hero button
-    await tester.tap(find.text('إيقاف الاتصال'));
+    // Toggle service via connection card
+    await tester.tap(find.text('اتصال إنستينكت'));
     await pumpUi(tester);
     expect(serviceEnabled, isFalse);
-    expect(find.text('تشغيل الاتصال'), findsOneWidget);
+    expect(find.text('متوقف'), findsOneWidget);
 
-    // Navigate to Log page and back
+    // Scroll to sections and open Log page
     await tester.scrollUntilVisible(
       find.text('سجل الأوامر'),
       200,
@@ -163,10 +167,10 @@ void main() {
     expect(find.text('تم تفعيل الخدمة'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
     await pumpUi(tester);
-    expect(find.text('فَنَك معك'), findsOneWidget);
+    expect(find.text('كل يومك'), findsOneWidget);
 
-    // Navigate to Chat and send a message
-    await tester.tap(find.text('المحادثة').last);
+    // Open Chat from Hero CTA and send a message
+    await tester.tap(find.text('لنبدأ معاً'));
     await pumpUi(tester);
     expect(find.text('أهلاً! كيف بقدر أساعدك اليوم؟'), findsOneWidget);
 
@@ -175,7 +179,7 @@ void main() {
     await pumpUi(tester);
     expect(find.text('مرحبا فنك'), findsOneWidget);
 
-    // Navigate to Memory and filter by section
+    // Navigate via bottom bar to Memory and filter
     await tester.tap(find.text('الذاكرة').last);
     await pumpUi(tester);
     expect(find.text('اجتماع الفريق كل أحد'), findsOneWidget);
@@ -184,7 +188,7 @@ void main() {
     expect(find.text('اجتماع الفريق كل أحد'), findsNothing);
     expect(find.text('شرب 2 لتر ماء يومياً'), findsOneWidget);
 
-    // Navigate to Habits and verify Fanak level & habits
+    // Navigate to Habits
     await tester.tap(find.text('العادات').last);
     await pumpUi(tester);
     expect(find.text('11,000 خطوة'), findsOneWidget);

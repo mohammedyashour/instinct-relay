@@ -101,7 +101,6 @@ class _RelayShellState extends State<RelayShell> {
 
   static const _navKeys = [
     'home',
-    'chat',
     'memory',
     'habits',
     'reminders',
@@ -156,6 +155,7 @@ class _RelayShellState extends State<RelayShell> {
     final Widget page = switch (_page) {
       'chat' => ChatPage(
         onChanged: _refresh,
+        onBack: () => _go('home'),
         points: (_data['points'] as num?)?.toInt() ?? 0,
         serviceEnabled: _data['serviceEnabled'] == true,
       ),
@@ -212,19 +212,10 @@ class _ModernBottomNav extends StatelessWidget {
 
   static const _items = [
     (Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
-    (Icons.chat_bubble_outline_rounded, Icons.chat_rounded, 'المحادثة'),
-    (Icons.auto_awesome_outlined, Icons.auto_awesome_rounded, 'الذاكرة'),
-    (
-      Icons.local_fire_department_outlined,
-      Icons.local_fire_department_rounded,
-      'العادات',
-    ),
-    (
-      Icons.notifications_none_rounded,
-      Icons.notifications_active_rounded,
-      'التذكيرات',
-    ),
-    (Icons.tune_rounded, Icons.tune_rounded, 'الإعدادات'),
+    (Icons.bookmark_border_rounded, Icons.bookmark_rounded, 'الذاكرة'),
+    (Icons.check_rounded, Icons.check_circle_rounded, 'العادات'),
+    (Icons.notifications_none_rounded, Icons.notifications_rounded, 'التذكيرات'),
+    (Icons.settings_outlined, Icons.settings_rounded, 'الإعدادات'),
   ];
 
   @override

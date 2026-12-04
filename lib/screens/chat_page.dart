@@ -12,11 +12,13 @@ class ChatPage extends StatefulWidget {
   const ChatPage({
     super.key,
     required this.onChanged,
+    this.onBack,
     this.points = 0,
     this.serviceEnabled = false,
   });
 
   final VoidCallback onChanged;
+  final VoidCallback? onBack;
   final int points;
   final bool serviceEnabled;
 
@@ -102,23 +104,41 @@ class _ChatPageState extends State<ChatPage> {
         PageHeader(
           title: 'المحادثة',
           subtitle: 'رسائلك مع إنستينكت محفوظة على الجهاز',
-          leading: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: p.mintSoft,
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: p.line),
-            ),
-            child: Center(
-              child: FanakMascot(
-                points: widget.points,
-                mood: FanakMood.happy,
-                size: 38,
-                animate: false,
-              ),
-            ),
-          ),
+          leading: widget.onBack != null
+              ? PressableScale(
+                  onTap: widget.onBack,
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: p.line),
+                    ),
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
+                      color: p.ink,
+                      size: 20,
+                    ),
+                  ),
+                )
+              : Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: p.mintSoft,
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: p.line),
+                  ),
+                  child: Center(
+                    child: FanakMascot(
+                      points: widget.points,
+                      mood: FanakMood.happy,
+                      size: 38,
+                      animate: false,
+                    ),
+                  ),
+                ),
           trailing: StatusPill(
             dot: true,
             label: widget.serviceEnabled ? 'متصل' : 'محلي',
