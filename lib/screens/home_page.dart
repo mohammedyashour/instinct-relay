@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
+import '../widgets/fanak_mascot.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
 
@@ -62,6 +63,94 @@ class HomePage extends StatelessWidget {
           const SizedBox(height: 20),
           _HeroBannerCard(
             onStartTap: () => onOpen('chat'),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: SurfaceCard(
+                  radius: 20,
+                  padding: const EdgeInsets.all(12),
+                  onTap: () => onOpen('pet'),
+                  child: Row(
+                    children: [
+                      FanakMascot(points: points, size: 54),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              FanakProgression.titleForLevel(
+                                FanakProgression.levelOf(points),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w900,
+                                color: p.ink,
+                              ),
+                            ),
+                            Text(
+                              'المستوى ${FanakProgression.levelOf(points)} · $points نقطة',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: p.ink.withOpacity(0.65),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SurfaceCard(
+                  radius: 20,
+                  padding: const EdgeInsets.all(12),
+                  onTap: () => onOpen('phoenix'),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: p.mintSoft,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(Icons.mic_rounded, color: p.emerald),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'فينيكس',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w900,
+                                color: p.ink,
+                              ),
+                            ),
+                            Text(
+                              'المساعد الصوتي',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: p.ink.withOpacity(0.65),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           _StatusRow(

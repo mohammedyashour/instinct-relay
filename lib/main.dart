@@ -13,6 +13,7 @@ import 'screens/memory_page.dart';
 import 'screens/models_page.dart';
 import 'screens/pair_instinct_page.dart';
 import 'screens/phoenix_siri_page.dart';
+import 'screens/pet_page.dart';
 import 'screens/profile_setup_page.dart';
 import 'screens/reminders_page.dart';
 import 'screens/settings_page.dart';
@@ -255,6 +256,7 @@ class _RelayShellState extends State<RelayShell> {
       'models' || 'account' || 'auth' || 'auth_recover' || 'profile_edit' || 'pair' => 4,
       'memory' || 'log' => 0,
       'phoenix' => 2,
+      'pet' => 0,
       _ => activeIndex < 0 ? 0 : activeIndex,
     };
 
@@ -278,6 +280,10 @@ class _RelayShellState extends State<RelayShell> {
       ),
       'models' => ModelsPage(onBack: () => _go('settings')),
       'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
+      'pet' => PetPage(
+        points: (_data['points'] as num?)?.toInt() ?? 0,
+        onBack: () => _go('home'),
+      ),
       'auth' => AuthPage(
         onBack: () => _go('settings'),
         onChanged: _refresh,
