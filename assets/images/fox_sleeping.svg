@@ -1,0 +1,217 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="42 86 428 438" width="512" height="512" data-svg-declared-viewbox="0 0 512 512">
+  <defs>
+    
+    <radialGradient id="bgGlow" cx="50%" cy="62%" r="44%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.22"></stop>
+      <stop offset="65%" stop-color="#0B7A5C" stop-opacity="0.06"></stop>
+      <stop offset="100%" stop-color="#065F46" stop-opacity="0"></stop>
+    </radialGradient>
+
+    
+    <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#042F2E" stop-opacity="0.34"></stop>
+      <stop offset="70%" stop-color="#065F46" stop-opacity="0.12"></stop>
+      <stop offset="100%" stop-color="#065F46" stop-opacity="0"></stop>
+    </radialGradient>
+
+    
+    <linearGradient id="furMain" x1="25%" y1="10%" x2="75%" y2="95%">
+      <stop offset="0%" stop-color="#FFA95E"></stop>
+      <stop offset="48%" stop-color="#F68B3C"></stop>
+      <stop offset="100%" stop-color="#D9641E"></stop>
+    </linearGradient>
+
+    <linearGradient id="furWarm" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFB470"></stop>
+      <stop offset="60%" stop-color="#F68B3C"></stop>
+      <stop offset="100%" stop-color="#C85614"></stop>
+    </linearGradient>
+
+    <linearGradient id="furShadow" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#E06D22"></stop>
+      <stop offset="100%" stop-color="#A8430C"></stop>
+    </linearGradient>
+
+    <linearGradient id="earDark" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#3B231A"></stop>
+      <stop offset="55%" stop-color="#7A3B1E"></stop>
+      <stop offset="100%" stop-color="#D9641E"></stop>
+    </linearGradient>
+
+    
+    <linearGradient id="creamFur" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFF7F0"></stop>
+      <stop offset="55%" stop-color="#FDE8D8"></stop>
+      <stop offset="100%" stop-color="#ECC5A8"></stop>
+    </linearGradient>
+
+    <linearGradient id="tailTip" x1="10%" y1="20%" x2="90%" y2="80%">
+      <stop offset="0%" stop-color="#FFFFFF"></stop>
+      <stop offset="62%" stop-color="#FDE8D8"></stop>
+      <stop offset="100%" stop-color="#F0C7A8"></stop>
+    </linearGradient>
+
+    
+    <linearGradient id="hoodieMain" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="#0E8A68"></stop>
+      <stop offset="48%" stop-color="#065F46"></stop>
+      <stop offset="100%" stop-color="#033B2C"></stop>
+    </linearGradient>
+
+    <linearGradient id="hoodieHighlight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981"></stop>
+      <stop offset="55%" stop-color="#0B7A5C"></stop>
+      <stop offset="100%" stop-color="#065F46"></stop>
+    </linearGradient>
+
+    <linearGradient id="hoodieCowl" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#10B981"></stop>
+      <stop offset="45%" stop-color="#0B7A5C"></stop>
+      <stop offset="100%" stop-color="#044735"></stop>
+    </linearGradient>
+
+    <linearGradient id="hoodieInner" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#022C22"></stop>
+      <stop offset="100%" stop-color="#064E3B"></stop>
+    </linearGradient>
+
+    
+    <radialGradient id="noseGrad" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#523A34"></stop>
+      <stop offset="45%" stop-color="#261714"></stop>
+      <stop offset="100%" stop-color="#120A08"></stop>
+    </radialGradient>
+
+    <linearGradient id="zGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34D399"></stop>
+      <stop offset="55%" stop-color="#10B981"></stop>
+      <stop offset="100%" stop-color="#0B7A5C"></stop>
+    </linearGradient>
+
+    <linearGradient id="letterAGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"></stop>
+      <stop offset="100%" stop-color="#D1FAE5"></stop>
+    </linearGradient>
+  </defs>
+
+  
+  <circle cx="256" cy="310" r="210" fill="url(#bgGlow)"></circle>
+
+  
+  <ellipse cx="256" cy="442" rx="192" ry="24" fill="url(#floorShadow)"></ellipse>
+
+  
+  <g id="sleep-zzz" fill="url(#zGrad)">
+    
+    <path d="M312 184 H329 C331 184, 332 186.5, 330.6 188.2 L318.2 203.5 H329.5 C331.4 203.5, 332.8 204.9, 332.8 206.8 C332.8 208.7, 331.4 210, 329.5 210 H311.5 C309.5 210, 308.5 207.5, 309.9 205.8 L322.3 190.5 H312 C310.1 190.5, 308.8 189.1, 308.8 187.2 C308.8 185.3, 310.1 184, 312 184 Z" opacity="0.72"></path>
+
+    
+    <path d="M342 142 H365 C367.5 142, 368.8 145, 367.1 147.1 L350.5 167.5 H365.5 C367.9 167.5, 369.7 169.3, 369.7 171.7 C369.7 174.1, 367.9 175.8, 365.5 175.8 H341.5 C339 175.8, 337.7 172.8, 339.4 170.7 L356 150.3 H342 C339.6 150.3, 337.8 148.5, 337.8 146.1 C337.8 143.7, 339.6 142, 342 142 Z" opacity="0.86"></path>
+
+    
+    <path d="M376 90 H406 C409.2 90, 410.8 93.8, 408.7 96.4 L387 123 H406.5 C409.5 123, 411.8 125.3, 411.8 128.3 C411.8 131.3, 409.5 133.5, 406.5 133.5 H375.5 C372.3 133.5, 370.7 129.7, 372.8 127.1 L394.5 100.5 H376 C373 100.5, 370.7 98.2, 370.7 95.2 C370.7 92.2, 373 90, 376 90 Z" opacity="0.98"></path>
+  </g>
+
+  
+  <g id="curled-body">
+    
+    <path d="M168 258 C188 242, 224 238, 250 248 L244 294 L164 290 Z" fill="url(#hoodieInner)"></path>
+
+    
+    <path d="M164 282 C136 304, 126 352, 146 392 C164 426, 224 434, 294 428 C354 422, 386 396, 386 356 C386 312, 342 276, 272 274 C228 272, 190 274, 164 282 Z" fill="url(#hoodieMain)"></path>
+
+    
+    <path d="M214 284 C264 280, 326 290, 358 318 C374 332, 378 352, 370 368 C338 354, 276 346, 212 346 Z" fill="url(#hoodieHighlight)" opacity="0.45"></path>
+
+    
+    <g id="hoodie-emblem" transform="translate(278, 326) rotate(14)">
+      <circle cx="0" cy="0" r="20" fill="#10B981" opacity="0.16"></circle>
+      <path d="M0 -14 C1.9 -14, 3.4 -12.9, 4.2 -11 L12.8 10.2 C13.7 12.3, 12.2 14.5, 9.9 14.5 C8.4 14.5, 7.2 13.6, 6.6 12.2 L4.8 7.5 L-4.8 7.5 L-6.6 12.2 C-7.2 13.6, -8.4 14.5, -9.9 14.5 C-12.2 14.5, -13.7 12.3, -12.8 10.2 L-4.2 -11 C-3.4 -12.9, -1.9 -14, 0 -14 Z M0 -6.4 L-3.1 2 L3.1 2 Z" fill="url(#letterAGrad)" opacity="0.92"></path>
+    </g>
+
+    
+    <path d="M156 266 C148 286, 162 316, 198 326 C228 334, 254 316, 256 292 C258 270, 234 256, 202 254 C178 252, 162 256, 156 266 Z" fill="url(#hoodieCowl)"></path>
+    <path d="M162 276 C168 302, 196 318, 234 318" fill="none" stroke="#34D399" stroke-width="2.5" stroke-opacity="0.45" stroke-linecap="round"></path>
+
+    
+    <path d="M186 318 C178 330, 174 342, 174 352" fill="none" stroke="#E6F4F1" stroke-width="3.8" stroke-linecap="round"></path>
+    <rect x="171" y="348" width="6" height="9" rx="3" fill="#10B981"></rect>
+
+    
+    <path d="M152 308 C134 326, 134 360, 158 376 C178 388, 208 384, 224 372 C234 364, 230 348, 214 344 C196 340, 180 332, 174 312 Z" fill="url(#hoodieMain)"></path>
+    <path d="M206 344 C218 346, 226 358, 222 372 C214 378, 202 378, 196 372 C202 362, 204 352, 206 344 Z" fill="#033527"></path>
+    
+    <path d="M214 348 C230 346, 244 354, 244 365 C244 375, 230 380, 214 376 C206 374, 206 350, 214 348 Z" fill="url(#furWarm)"></path>
+  </g>
+
+  
+  <g id="sleeping-head">
+    
+    <g id="ear-back">
+      <path d="M166 218 C126 184, 102 138, 106 116 C110 100, 136 108, 174 144 C192 160, 202 176, 206 190 Z" fill="url(#furMain)"></path>
+      <path d="M106 116 C108 102, 126 106, 148 122 C134 120, 122 128, 118 144 C109 132, 105 122, 106 116 Z" fill="url(#earDark)"></path>
+      <path d="M166 208 C138 180, 122 146, 124 132 C128 120, 148 128, 174 156 C186 168, 194 180, 196 192 Z" fill="url(#creamFur)"></path>
+      <path d="M162 206 C162 192, 168 184, 176 190 C178 180, 186 178, 192 188 C188 202, 174 210, 162 206 Z" fill="#FFF8F2"></path>
+    </g>
+
+    
+    <g id="ear-front">
+      <path d="M254 202 C284 162, 314 122, 334 114 C348 108, 352 134, 326 180 C314 200, 300 214, 286 222 Z" fill="url(#furMain)"></path>
+      <path d="M334 114 C346 110, 350 128, 342 152 C338 138, 328 130, 312 134 C320 122, 328 116, 334 114 Z" fill="url(#earDark)"></path>
+      <path d="M262 198 C286 168, 308 138, 322 132 C332 128, 334 148, 314 182 C304 198, 292 210, 280 214 Z" fill="url(#creamFur)"></path>
+      <path d="M264 198 C268 184, 276 180, 282 188 C288 180, 296 182, 298 194 C290 206, 274 210, 264 198 Z" fill="#FFF8F2"></path>
+    </g>
+
+    
+    <path d="M214 176 C248 172, 282 186, 296 214 C312 220, 320 232, 310 242 C318 252, 312 268, 294 274 C280 296, 256 308, 230 310 C204 312, 180 304, 162 286 C144 284, 134 268, 142 258 C130 250, 134 236, 150 226 C158 196, 182 180, 214 176 Z" fill="url(#furMain)"></path>
+
+    
+    <ellipse cx="218" cy="202" rx="42" ry="20" transform="rotate(-6 218 202)" fill="#FFB878" opacity="0.45"></ellipse>
+
+    
+    <path d="M146 258 C158 248, 180 246, 198 252 C210 242, 240 240, 254 248 C272 238, 294 236, 306 244 C312 256, 304 268, 290 274 C278 296, 256 308, 230 310 C204 312, 182 304, 166 284 C152 282, 142 270, 146 258 Z" fill="url(#creamFur)"></path>
+
+    
+    
+    <path d="M174 224 C182 219, 193 219, 200 223" fill="none" stroke="#9A3E12" stroke-width="3.6" stroke-linecap="round"></path>
+    <path d="M242 219 C250 214, 261 213, 268 217" fill="none" stroke="#9A3E12" stroke-width="3.6" stroke-linecap="round"></path>
+
+    
+    <path d="M174 236 C182 245, 196 244, 203 234" fill="none" stroke="#261714" stroke-width="4.5" stroke-linecap="round"></path>
+    <path d="M174 239 L169 242" fill="none" stroke="#261714" stroke-width="3" stroke-linecap="round"></path>
+
+    <path d="M242 231 C250 240, 264 238, 270 228" fill="none" stroke="#261714" stroke-width="4.5" stroke-linecap="round"></path>
+    <path d="M270 231 L275 234" fill="none" stroke="#261714" stroke-width="3" stroke-linecap="round"></path>
+
+    
+    <ellipse cx="174" cy="256" rx="13" ry="7" transform="rotate(-6 174 256)" fill="#F472B6" opacity="0.28"></ellipse>
+    <ellipse cx="278" cy="248" rx="13" ry="7" transform="rotate(-6 278 248)" fill="#F472B6" opacity="0.28"></ellipse>
+
+    
+    <ellipse cx="226" cy="254" rx="21" ry="14" transform="rotate(-6 226 254)" fill="#FFF9F5"></ellipse>
+
+    
+    <path d="M210 268 C216 274, 224 274, 228 268 C233 273, 241 272, 246 265" fill="none" stroke="#261714" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"></path>
+    
+    <line x1="227" y1="261" x2="228" y2="268" stroke="#261714" stroke-width="3.2" stroke-linecap="round"></line>
+
+    
+    <path d="M216 253 C216 248, 237 246, 237 251 C238 257, 231 262, 227 262 C223 263, 216 258, 216 253 Z" fill="url(#noseGrad)"></path>
+    <ellipse cx="223" cy="251" rx="4.2" ry="1.8" transform="rotate(-6 223 251)" fill="#FFFFFF" opacity="0.55"></ellipse>
+  </g>
+
+  
+  <g id="wrapped-tail">
+    
+    <path d="M366 318 C406 334, 418 384, 384 416 C352 444, 266 452, 198 440 C158 432, 138 408, 152 384 C164 364, 196 364, 226 372 C264 382, 314 374, 344 352 C356 342, 362 330, 366 318 Z" fill="url(#furWarm)"></path>
+
+    
+    <path d="M396 368 C398 390, 386 410, 364 422 C320 444, 244 450, 194 438 C166 432, 150 416, 150 398 C176 414, 234 420, 296 412 C346 406, 380 388, 396 368 Z" fill="url(#furShadow)" opacity="0.5"></path>
+
+    
+    <path d="M244 382 C286 386, 332 376, 362 352 C352 372, 326 388, 286 394 C266 396, 250 390, 244 382 Z" fill="#FFB878" opacity="0.45"></path>
+
+    
+    <path d="M148 394 C144 376, 162 362, 192 364 C216 366, 244 374, 258 386 C248 394, 240 386, 232 396 C224 406, 214 394, 204 404 C194 414, 184 400, 174 410 C162 420, 152 408, 148 394 Z" fill="url(#tailTip)"></path>
+  </g>
+</svg>

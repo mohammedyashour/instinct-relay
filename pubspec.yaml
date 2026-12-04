@@ -69,6 +69,8 @@ flutter:
     - assets/images/mosque_sunset.svg
     - assets/images/fox_wave.svg
     - assets/images/fox_thumbsup.svg
+    - assets/images/fox_sleeping.svg
+    - assets/images/mosque_night.svg
 
   # To add assets to your application, add an assets section, like this:
   # assets:

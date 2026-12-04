@@ -1,0 +1,298 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <defs>
+    
+    <linearGradient id="skyGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#04392C"></stop>
+      <stop offset="22%" stop-color="#065F46"></stop>
+      <stop offset="52%" stop-color="#0B7A5C"></stop>
+      <stop offset="76%" stop-color="#2D9B78"></stop>
+      <stop offset="90%" stop-color="#E8A86B"></stop>
+      <stop offset="100%" stop-color="#FDBA74"></stop>
+    </linearGradient>
+
+    
+    <radialGradient id="sunsetHalo" cx="28%" cy="84%" r="52%">
+      <stop offset="0%" stop-color="#FEF3C7" stop-opacity="0.92"></stop>
+      <stop offset="28%" stop-color="#FDBA74" stop-opacity="0.65"></stop>
+      <stop offset="60%" stop-color="#F68B3C" stop-opacity="0.22"></stop>
+      <stop offset="100%" stop-color="#0B7A5C" stop-opacity="0"></stop>
+    </radialGradient>
+
+    
+    <radialGradient id="sunDisc" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#FFFBEB"></stop>
+      <stop offset="55%" stop-color="#FDE68A"></stop>
+      <stop offset="100%" stop-color="#FDBA74"></stop>
+    </radialGradient>
+
+    
+    <linearGradient id="cloudWarm" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDBA74" stop-opacity="0.32"></stop>
+      <stop offset="100%" stop-color="#0B7A5C" stop-opacity="0.06"></stop>
+    </linearGradient>
+
+    <linearGradient id="cloudTeal" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#065F46" stop-opacity="0.45"></stop>
+      <stop offset="60%" stop-color="#0B7A5C" stop-opacity="0.25"></stop>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.08"></stop>
+    </linearGradient>
+
+    
+    <linearGradient id="distantCity" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#0A5C46" stop-opacity="0.58"></stop>
+      <stop offset="100%" stop-color="#064E3B" stop-opacity="0.88"></stop>
+    </linearGradient>
+
+    
+    <linearGradient id="mosqueMain" x1="25%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#08664D"></stop>
+      <stop offset="45%" stop-color="#064E3B"></stop>
+      <stop offset="100%" stop-color="#032C22"></stop>
+    </linearGradient>
+
+    <linearGradient id="mosqueShadow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#054232"></stop>
+      <stop offset="100%" stop-color="#02241B"></stop>
+    </linearGradient>
+
+    <linearGradient id="domeRim" x1="0%" y1="20%" x2="90%" y2="85%">
+      <stop offset="0%" stop-color="#FDBA74" stop-opacity="0.65"></stop>
+      <stop offset="35%" stop-color="#10B981" stop-opacity="0.28"></stop>
+      <stop offset="100%" stop-color="#032C22" stop-opacity="0"></stop>
+    </linearGradient>
+
+    
+    <radialGradient id="windowGlow" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#FFFBEB"></stop>
+      <stop offset="60%" stop-color="#FDE68A"></stop>
+      <stop offset="100%" stop-color="#FDBA74"></stop>
+    </radialGradient>
+
+    
+    <linearGradient id="groundReflect" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#043327"></stop>
+      <stop offset="35%" stop-color="#03261D"></stop>
+      <stop offset="100%" stop-color="#021A14"></stop>
+    </linearGradient>
+
+    <linearGradient id="sunReflection" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FDBA74" stop-opacity="0.42"></stop>
+      <stop offset="55%" stop-color="#10B981" stop-opacity="0.14"></stop>
+      <stop offset="100%" stop-color="#021A14" stop-opacity="0"></stop>
+    </linearGradient>
+  </defs>
+
+  
+  <rect width="800" height="450" fill="url(#skyGrad)"></rect>
+  <rect width="800" height="450" fill="url(#sunsetHalo)"></rect>
+
+  
+  <g id="stars" fill="#FEF3C7">
+    
+    <path d="M510 56 C511 62, 513 64, 519 65 C513 66, 511 68, 510 74 C509 68, 507 66, 501 65 C507 64, 509 62, 510 56 Z" opacity="0.85"></path>
+    <path d="M685 44 C686 49, 688 51, 693 52 C688 53, 686 55, 685 60 C684 55, 682 53, 677 52 C682 51, 684 49, 685 44 Z" opacity="0.78"></path>
+    <path d="M362 42 C362.8 46, 364 47.2, 368 48 C364 48.8, 362.8 50, 362 54 C361.2 50, 360 48.8, 356 48 C360 47.2, 361.2 46, 362 42 Z" opacity="0.65"></path>
+    <path d="M742 112 C742.8 116, 744 117.2, 748 118 C744 118.8, 742.8 120, 742 124 C741.2 120, 740 118.8, 736 118 C740 117.2, 741.2 116, 742 112 Z" opacity="0.72"></path>
+
+    
+    <circle cx="432" cy="76" r="1.8" opacity="0.72"></circle>
+    <circle cx="574" cy="42" r="1.5" opacity="0.6"></circle>
+    <circle cx="618" cy="96" r="2.1" opacity="0.78"></circle>
+    <circle cx="718" cy="78" r="1.6" opacity="0.68"></circle>
+    <circle cx="472" cy="118" r="1.5" opacity="0.52"></circle>
+    <circle cx="294" cy="64" r="1.6" opacity="0.5"></circle>
+    <circle cx="764" cy="58" r="1.8" opacity="0.65"></circle>
+    <circle cx="648" cy="136" r="1.4" opacity="0.48"></circle>
+  </g>
+
+  
+  <g id="clouds">
+    <path d="M340 156 C368 144, 412 146, 444 156 C468 152, 496 156, 514 166 C482 170, 418 170, 340 156 Z" fill="url(#cloudTeal)"></path>
+    <path d="M546 184 C584 170, 646 172, 688 184 C716 180, 748 186, 768 196 C722 200, 624 200, 546 184 Z" fill="url(#cloudTeal)"></path>
+    <path d="M22 232 C56 220, 108 222, 146 234 C112 240, 62 240, 22 232 Z" fill="url(#cloudWarm)"></path>
+    <path d="M326 266 C364 254, 422 256, 464 268 C426 274, 372 274, 326 266 Z" fill="url(#cloudWarm)"></path>
+  </g>
+
+  
+  <g id="sunset-sun">
+    
+    <circle cx="226" cy="336" r="128" fill="#FDBA74" opacity="0.22"></circle>
+    <circle cx="226" cy="336" r="96" fill="#FDE68A" opacity="0.32"></circle>
+    
+    <circle cx="226" cy="336" r="72" fill="url(#sunDisc)"></circle>
+  </g>
+
+  
+  <g id="horizon-backdrop" fill="url(#distantCity)">
+    
+    <path d="M0 364 C58 354, 118 358, 178 362 L352 362 C418 356, 488 352, 558 358 C638 364, 720 356, 800 362 L800 382 L0 382 Z"></path>
+    
+    <rect x="468" y="346" width="38" height="22" rx="3"></rect>
+    <path d="M474 346 C474 336, 494 336, 494 346 Z"></path>
+    <rect x="524" y="350" width="46" height="18" rx="3"></rect>
+    <rect x="612" y="344" width="42" height="24" rx="3"></rect>
+    <path d="M620 344 C620 333, 646 333, 646 344 Z"></path>
+    <rect x="674" y="349" width="54" height="19" rx="3"></rect>
+    <rect x="742" y="346" width="36" height="22" rx="3"></rect>
+
+    
+    <g opacity="0.72">
+      <path d="M592 364 Q595 338 598 318" fill="none" stroke="#064E3B" stroke-width="3" stroke-linecap="round"></path>
+      <path d="M598 318 C586 314, 578 320, 574 326 M598 318 C588 310, 578 310, 572 314 M598 318 C608 312, 618 316, 622 323 M598 318 C608 309, 618 310, 623 314" fill="none" stroke="#064E3B" stroke-width="2.4" stroke-linecap="round"></path>
+    </g>
+  </g>
+
+  
+  <g id="mosque">
+    
+    <g id="minaret">
+      
+      <path d="M98 380 L102 288 L128 288 L132 380 Z" fill="url(#mosqueMain)"></path>
+      <rect x="99" y="284" width="32" height="6" rx="3" fill="#04392C"></rect>
+
+      
+      <path d="M104 284 L107 204 L123 204 L126 284 Z" fill="url(#mosqueMain)"></path>
+
+      
+      <path d="M100 204 L130 204 L126 211 L104 211 Z" fill="#032C22"></path>
+      <rect x="98" y="198" width="34" height="6" rx="3" fill="url(#mosqueMain)"></rect>
+      
+      <rect x="100" y="193" width="30" height="5" rx="2" fill="#08664D"></rect>
+
+      
+      <path d="M108 193 L110 138 L120 138 L122 193 Z" fill="url(#mosqueMain)"></path>
+
+      
+      <path d="M104 138 L126 138 L123 143 L107 143 Z" fill="#032C22"></path>
+      <rect x="102" y="133" width="26" height="5" rx="2.5" fill="#08664D"></rect>
+
+      
+      <rect x="109" y="114" width="12" height="19" rx="2" fill="url(#mosqueMain)"></rect>
+      
+      <path d="M113 128 L113 120 C113 117.5, 117 117.5, 117 120 L117 128 Z" fill="url(#windowGlow)"></path>
+      
+      <path d="M108 114 L115 78 L122 114 Z" fill="url(#mosqueMain)"></path>
+      
+      <line x1="115" y1="78" x2="115" y2="65" stroke="#064E3B" stroke-width="2.2" stroke-linecap="round"></line>
+      <circle cx="115" cy="72" r="2.2" fill="#064E3B"></circle>
+      <path d="M115 57 A5 5 0 1 0 119 64 A3.8 3.8 0 1 1 115 57 Z" fill="#064E3B"></path>
+
+      
+      <path d="M122 114 L120 138 M122 143 L123 193 M126 211 L128 284" fill="none" stroke="#FDBA74" stroke-width="1.5" stroke-opacity="0.5" stroke-linecap="round"></path>
+    </g>
+
+    
+    <g id="main-dome">
+      
+      <line x1="226" y1="168" x2="226" y2="146" stroke="#064E3B" stroke-width="2.6" stroke-linecap="round"></line>
+      <circle cx="226" cy="161" r="3" fill="#064E3B"></circle>
+      <circle cx="226" cy="154" r="2.2" fill="#064E3B"></circle>
+      <path d="M226 135 A7 7 0 1 0 232 145 A5.4 5.4 0 1 1 226 135 Z" fill="#064E3B"></path>
+
+      
+      <path d="M150 264 C150 206, 188 178, 226 168 C264 178, 302 206, 302 264 Z" fill="url(#mosqueMain)"></path>
+
+      
+      <path d="M152 262 C152 208, 188 180, 226 169 C264 180, 300 208, 300 262" fill="none" stroke="url(#domeRim)" stroke-width="3" stroke-linecap="round"></path>
+
+      
+      <rect x="146" y="262" width="160" height="22" rx="4" fill="url(#mosqueMain)"></rect>
+      <rect x="143" y="260" width="166" height="5" rx="2.5" fill="#08664D"></rect>
+
+      
+      <g fill="url(#windowGlow)">
+        <path d="M162 280 L162 272 C162 269.5, 167 269.5, 167 272 L167 280 Z"></path>
+        <path d="M182 280 L182 272 C182 269.5, 187 269.5, 187 272 L187 280 Z"></path>
+        <path d="M203 280 L203 272 C203 269.5, 208 269.5, 208 272 L208 280 Z"></path>
+        <path d="M223.5 280 L223.5 272 C223.5 269.5, 228.5 269.5, 228.5 272 L228.5 280 Z"></path>
+        <path d="M244 280 L244 272 C244 269.5, 249 269.5, 249 272 L249 280 Z"></path>
+        <path d="M265 280 L265 272 C265 269.5, 270 269.5, 270 272 L270 280 Z"></path>
+        <path d="M285 280 L285 272 C285 269.5, 290 269.5, 290 272 L290 280 Z"></path>
+      </g>
+    </g>
+
+    
+    <g id="mosque-hall">
+      
+      <rect x="64" y="308" width="76" height="72" rx="4" fill="url(#mosqueShadow)"></rect>
+      
+      <rect x="62" y="304" width="80" height="6" rx="3" fill="#064E3B"></rect>
+
+      
+      <rect x="134" y="284" width="184" height="96" rx="4" fill="url(#mosqueMain)"></rect>
+      
+      <rect x="130" y="282" width="192" height="6" rx="3" fill="#097055"></rect>
+
+      
+      <rect x="314" y="310" width="96" height="70" rx="4" fill="url(#mosqueShadow)"></rect>
+      <rect x="312" y="306" width="100" height="6" rx="3" fill="#064E3B"></rect>
+
+      
+      
+      <path d="M210 380 L210 342 C210 326, 242 326, 242 342 L242 380 Z" fill="#02241B"></path>
+      <path d="M215 380 L215 345 C215 333, 237 333, 237 345 L237 380 Z" fill="url(#windowGlow)" opacity="0.88"></path>
+
+      
+      <g fill="url(#windowGlow)">
+        
+        <path d="M154 322 L154 306 C154 301, 163 301, 163 306 L163 322 Z"></path>
+        <path d="M180 322 L180 306 C180 301, 189 301, 189 306 L189 322 Z"></path>
+        <path d="M154 364 L154 346 C154 341, 163 341, 163 346 L163 364 Z"></path>
+        <path d="M180 364 L180 346 C180 341, 189 341, 189 346 L189 364 Z"></path>
+
+        
+        <path d="M263 322 L263 306 C263 301, 272 301, 272 306 L272 322 Z"></path>
+        <path d="M289 322 L289 306 C289 301, 298 301, 298 306 L298 322 Z"></path>
+        <path d="M263 364 L263 346 C263 341, 272 341, 272 346 L272 364 Z"></path>
+        <path d="M289 364 L289 346 C289 341, 298 341, 298 346 L298 364 Z"></path>
+
+        
+        <path d="M78 352 L78 336 C78 332, 85 332, 85 336 L85 352 Z" opacity="0.85"></path>
+
+        
+        <path d="M332 356 L332 338 C332 333, 340 333, 340 338 L340 356 Z" opacity="0.9"></path>
+        <path d="M358 356 L358 338 C358 333, 366 333, 366 338 L366 356 Z" opacity="0.9"></path>
+        <path d="M384 356 L384 338 C384 333, 392 333, 392 338 L392 356 Z" opacity="0.85"></path>
+      </g>
+    </g>
+  </g>
+
+  
+  <g id="ground-reflection">
+    
+    <rect x="0" y="380" width="800" height="70" fill="url(#groundReflect)"></rect>
+
+    
+    <line x1="0" y1="380" x2="800" y2="380" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.32"></line>
+
+    
+    <ellipse cx="226" cy="404" rx="145" ry="26" fill="url(#sunReflection)"></ellipse>
+
+    
+    <g opacity="0.24" fill="#021712">
+      
+      <rect x="64" y="380" width="346" height="26" rx="4"></rect>
+      
+      <path d="M152 406 C152 432, 188 444, 226 448 C264 444, 300 432, 300 406 Z"></path>
+      
+      <path d="M104 380 L110 446 L120 446 L126 380 Z"></path>
+    </g>
+
+    
+    <g fill="#FDBA74" opacity="0.26">
+      <ellipse cx="226" cy="396" rx="14" ry="8"></ellipse>
+      <ellipse cx="168" cy="392" rx="10" ry="4"></ellipse>
+      <ellipse cx="282" cy="392" rx="10" ry="4"></ellipse>
+      <ellipse cx="362" cy="390" rx="18" ry="3.5"></ellipse>
+    </g>
+
+    
+    <g stroke="#34D399" stroke-linecap="round" opacity="0.16">
+      <line x1="120" y1="394" x2="310" y2="394" stroke-width="1.5"></line>
+      <line x1="165" y1="408" x2="295" y2="408" stroke-width="1.5"></line>
+      <line x1="88" y1="421" x2="250" y2="421" stroke-width="1.2"></line>
+      <line x1="330" y1="402" x2="460" y2="402" stroke-width="1.2"></line>
+      <line x1="520" y1="395" x2="680" y2="395" stroke-width="1.2"></line>
+    </g>
+  </g>
+</svg>
