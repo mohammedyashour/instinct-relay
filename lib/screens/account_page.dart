@@ -354,25 +354,43 @@ class _AccountPageState extends State<AccountPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: _busy ? null : _linkPhone,
-                  icon: const Icon(Icons.qr_code_2_rounded),
-                  label: const Text('إصدار QR وإرساله لواتساب إنستينكت'),
-                ),
-                if (widget.onOpenPair != null) ...[
+                if (linked)
+                  OutlinedButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => _confirmAction(
+                            'فصل المساعد',
+                            'سيتوقف المساعد عن إرسال الأوامر لهذا الهاتف فوراً.',
+                            'revoke',
+                          ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: p.danger,
+                      side: BorderSide(color: p.danger.withValues(alpha: 0.4)),
+                    ),
+                    icon: const Icon(Icons.link_off_rounded),
+                    label: const Text('فصل المساعد'),
+                  )
+                else ...[
+                  FilledButton.icon(
+                    onPressed: _busy ? null : _linkPhone,
+                    icon: const Icon(Icons.qr_code_2_rounded),
+                    label: const Text('إصدار QR وإرساله لواتساب إنستينكت'),
+                  ),
+                  if (widget.onOpenPair != null) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: widget.onOpenPair,
+                      icon: const Icon(Icons.qr_code_scanner_rounded),
+                      label: const Text('فتح شاشة الربط الكاملة'),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
-                    onPressed: widget.onOpenPair,
-                    icon: const Icon(Icons.qr_code_scanner_rounded),
-                    label: const Text('فتح شاشة الربط الكاملة'),
+                    onPressed: RelayApi.openDeliveryCheck,
+                    icon: const Icon(Icons.verified_outlined),
+                    label: const Text('فحص وصول الأوامر والتطبيق مغلق'),
                   ),
                 ],
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: RelayApi.openDeliveryCheck,
-                  icon: const Icon(Icons.verified_outlined),
-                  label: const Text('فحص وصول الأوامر والتطبيق مغلق'),
-                ),
               ],
             ),
           ),
