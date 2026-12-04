@@ -179,21 +179,27 @@ class _RelayShellState extends State<RelayShell> {
       ),
     };
 
-    return Scaffold(
-      body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: RelayMotion.fast,
-          switchInCurve: RelayMotion.easeOut,
-          switchOutCurve: RelayMotion.easeOut,
-          transitionBuilder: (child, anim) =>
-              FadeTransition(opacity: anim, child: child),
-          child: KeyedSubtree(key: ValueKey(_page), child: page),
+    return PopScope(
+      canPop: _page == 'home',
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _page != 'home') _go('home');
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: AnimatedSwitcher(
+            duration: RelayMotion.fast,
+            switchInCurve: RelayMotion.easeOut,
+            switchOutCurve: RelayMotion.easeOut,
+            transitionBuilder: (child, anim) =>
+                FadeTransition(opacity: anim, child: child),
+            child: KeyedSubtree(key: ValueKey(_page), child: page),
+          ),
         ),
-      ),
-      bottomNavigationBar: _ModernBottomNav(
-        selectedIndex: selectedIndex,
-        onSelect: (i) => _go(_navKeys[i]),
-        palette: p,
+        bottomNavigationBar: _ModernBottomNav(
+          selectedIndex: selectedIndex,
+          onSelect: (i) => _go(_navKeys[i]),
+          palette: p,
+        ),
       ),
     );
   }
