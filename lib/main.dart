@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:country_picker/country_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -462,15 +463,11 @@ class _ModernBottomNav extends StatelessWidget {
   final RelayPalette palette;
 
   static const _items = [
-    (Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
-    (
-      Icons.notifications_none_rounded,
-      Icons.notifications_rounded,
-      'التذكيرات',
-    ),
-    (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'المحادثة'),
-    (Icons.check_rounded, Icons.check_circle_rounded, 'العادات'),
-    (Icons.settings_outlined, Icons.settings_rounded, 'الإعدادات'),
+    ('nav-home', 'الرئيسية'),
+    ('nav-reminders', 'التذكيرات'),
+    ('nav-chat', 'المحادثة'),
+    ('nav-habits', 'العادات'),
+    ('nav-settings', 'الإعدادات'),
   ];
 
   Widget _tab(int i) {
@@ -481,7 +478,7 @@ class _ModernBottomNav extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: active,
-        label: item.$3,
+        label: item.$2,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => onSelect(i),
@@ -497,10 +494,15 @@ class _ModernBottomNav extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(active ? item.$2 : item.$1, size: 23, color: fg),
+                  SvgPicture.asset(
+                    'assets/svg/${item.$1}.svg',
+                    width: 24,
+                    height: 24,
+                    colorFilter: ColorFilter.mode(fg, BlendMode.srcIn),
+                  ),
                   const SizedBox(height: 2),
                   Text(
-                    item.$3,
+                    item.$2,
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,

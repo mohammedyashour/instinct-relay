@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
@@ -119,6 +120,7 @@ class HomePage extends StatelessWidget {
             childAspectRatio: 2.15,
             children: [
               _SectionMenuCard(
+                svg: 'icon-chat',
                 icon: Icons.chat_bubble_rounded,
                 title: 'المحادثة',
                 subtitle: 'محادثتك مع المساعد',
@@ -126,6 +128,7 @@ class HomePage extends StatelessWidget {
                 onTap: () => onOpen('chat'),
               ),
               _SectionMenuCard(
+                svg: 'icon-reminders',
                 icon: Icons.notifications_active_rounded,
                 title: 'التذكيرات',
                 subtitle: 'تنظيم مهامك ومواعيدك',
@@ -147,6 +150,7 @@ class HomePage extends StatelessWidget {
                 onTap: () => onOpen('memory'),
               ),
               _SectionMenuCard(
+                svg: 'icon-account',
                 icon: Icons.person_rounded,
                 title: 'حسابي',
                 subtitle: 'إدارة حسابك',
@@ -175,6 +179,7 @@ class HomePage extends StatelessWidget {
                 onTap: () => onOpen('pair'),
               ),
               _SectionMenuCard(
+                svg: 'icon-command-log',
                 icon: Icons.history_rounded,
                 title: 'سجل الأوامر',
                 subtitle: 'آخر النشاط',
@@ -189,6 +194,7 @@ class HomePage extends StatelessWidget {
                 onTap: () => onOpen('settings'),
               ),
               _SectionMenuCard(
+                svg: 'icon-finix',
                 icon: Icons.graphic_eq_rounded,
                 title: 'فينكس',
                 subtitle: 'المساعد الصوتي',
@@ -1010,12 +1016,14 @@ class _MosquePrayerCard extends StatelessWidget {
               top: 0,
               bottom: 34,
               child: IgnorePointer(
-                child: Image.asset(
-                  'assets/images/mosque_card.png',
+                child: SvgPicture.asset(
+                  context.palette.isDark
+                      ? 'assets/svg/mosque-night.svg'
+                      : 'assets/svg/mosque-sunset.svg',
                   width: 170,
                   fit: BoxFit.cover,
                   alignment: Alignment.centerLeft,
-                  errorBuilder: (_, _, _) => const SizedBox(
+                  placeholderBuilder: (_) => const SizedBox(
                     width: 170,
                     child: CustomPaint(painter: _MosquePainter()),
                   ),
@@ -1337,9 +1345,11 @@ class _SectionMenuCard extends StatelessWidget {
     required this.subtitle,
     required this.iconColor,
     required this.onTap,
+    this.svg,
   });
 
   final IconData icon;
+  final String? svg;
   final String title;
   final String subtitle;
   final Color iconColor;
@@ -1354,15 +1364,18 @@ class _SectionMenuCard extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: p.isDark ? 0.22 : 0.13),
-              shape: BoxShape.circle,
+          if (svg != null)
+            SvgPicture.asset('assets/svg/$svg.svg', width: 46, height: 46)
+          else
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: p.isDark ? 0.22 : 0.13),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: iconColor, size: 22),
             ),
-            child: Icon(icon, color: iconColor, size: 22),
-          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

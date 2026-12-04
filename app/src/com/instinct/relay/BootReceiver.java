@@ -38,7 +38,8 @@ public class BootReceiver extends BroadcastReceiver {
         } catch (Exception ignored) {
             // Android 12+ can refuse a background foreground-service start unless the app is exempt from battery optimization
         }
-        try { if (PhoenixService.wanted(ctx) && !PhoenixService.running) PhoenixService.startBest(ctx); } catch (Throwable ignored) {}
+        // Android 14+ forbids starting a microphone foreground service from the background (boot/watchdog): Phoenix resumes when the app is opened.
+        if (Build.VERSION.SDK_INT < 34) try { if (PhoenixService.wanted(ctx) && !PhoenixService.running) PhoenixService.startBest(ctx); } catch (Throwable ignored) {}
         scheduleWatchdog(ctx);
     }
 }
