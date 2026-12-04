@@ -116,6 +116,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "phoenixToggleListen": phoenixToggleListen(call, result); break;
                 case "phoenixSaveConfig": phoenixSaveConfig(call, result); break;
                 case "openPhoenixScreen": PhoenixScreen.open(this); result.success(true); break;
+                case "getMirror": result.success(Mailbox.mirrorOn(this)); break;
+                case "setMirror": Mailbox.setMirror(this, Boolean.TRUE.equals(call.argument("on"))); result.success(true); break;
                 case "askNotifications": {
                     SharedPreferences np = getSharedPreferences("settings", MODE_PRIVATE);
                     Map<String, Object> o = new HashMap<>();
@@ -412,6 +414,19 @@ public class FlutterBridgeActivity extends FlutterActivity {
         String text = stringArg(call, "text").trim();
         if (text.isEmpty()) { result.success(false); return; }
         Store.chat(this, false, text);
+        if (Account.linked(this)) { // linked phone: seal the message into the encrypted mailbox (server sees only ciphertext)
+            final String t = text;
+            new Thread(() -> {
+                boolean ok = false;
+                try { ok = Mailbox.sendReply(this, new org.json.JSONObject().put("type", "chat").put("text", t).put("ts", System.currentTimeMillis() / 1000L)); } catch (Throwable ignored) {}
+                final boolean fok = ok;
+                runOnUiThread(() -> {
+                    if (!fok) Store.chat(this, true, "تنبيه: الرسالة ما وصلت، تأكد من الإنترنت وحاول مرة ثانية.");
+                    result.success(fok);
+                });
+            }).start();
+            return;
+        }
         Uplink.send(this, text, "app", ok -> runOnUiThread(() -> {
             if (!ok) Store.chat(this, true, "تنبيه: الرسالة ما وصلت، تأكد من اتصال الخدمة وحاول مرة ثانية.");
             result.success(ok);

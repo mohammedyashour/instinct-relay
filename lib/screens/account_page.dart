@@ -30,11 +30,46 @@ class _AccountPageState extends State<AccountPage> {
   Map<String, dynamic> _profile = {};
   bool _loading = true;
   bool _busy = false;
+  bool _mirror = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    RelayApi.getMirror()
+        .then((v) {
+          if (mounted) setState(() => _mirror = v);
+        })
+        .catchError((_) {});
+  }
+
+  /// Explicit consent: off by default; turning it on lets Instinct send the WhatsApp conversation to this phone.
+  Future<void> _toggleMirror(bool want) async {
+    if (want) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('عرض محادثة واتساب هنا؟'),
+          content: const Text(
+            'إذا وافقت، سيرسل إنستينكت رسائل محادثتك معه على واتساب (رسائلك وردوده) إلى هذا الهاتف '
+            'مشفّرة، لتظهر في محادثة التطبيق وتُحفظ على جهازك فقط. يمكنك إيقافها في أي وقت.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('لا'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('أوافق'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await RelayApi.setMirror(want);
+    if (mounted) setState(() => _mirror = want);
   }
 
   Future<void> _load() async {
@@ -354,6 +389,14 @@ class _AccountPageState extends State<AccountPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (linked)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('عرض محادثة واتساب مع إنستينكت هنا'),
+                    subtitle: const Text('اختياري ومعطّل افتراضياً'),
+                    value: _mirror,
+                    onChanged: _toggleMirror,
+                  ),
                 if (linked)
                   OutlinedButton.icon(
                     onPressed: _busy

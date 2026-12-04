@@ -133,6 +133,12 @@ class RelayApi {
   static Future<void> openPhoenixScreen() =>
       _channel.invokeMethod<void>('openPhoenixScreen');
 
+  static Future<bool> getMirror() async =>
+      (await _channel.invokeMethod<bool>('getMirror')) ?? false;
+
+  static Future<void> setMirror(bool on) =>
+      _channel.invokeMethod<void>('setMirror', {'on': on});
+
   static Future<Map<String, dynamic>> askNotifications() async =>
       Map<String, dynamic>.from(
         await _channel.invokeMethod<Map>('askNotifications') ?? {},

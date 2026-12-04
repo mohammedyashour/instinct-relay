@@ -64,6 +64,13 @@ final class Mailbox {
             long ts = cmd.optLong("ts", 0), now = System.currentTimeMillis() / 1000L;
             long win = ("message".equals(ty) || "remind".equals(ty) || "memory".equals(ty)) ? 86400L : 600L; // same windows as the old relay
             if (ts <= 0 || now - ts > win || ts - now > 300L) return;
+            if ("chat_mirror".equals(ty)) { // opt-in only: dropped unless the user switched mirroring on, on THIS phone
+                if (!mirrorOn(c)) return;
+                String t = cmd.optString("text", "");
+                if (t.isEmpty() || t.length() > 4000) return;
+                Store.chat(c, !"user".equals(cmd.optString("role")), t); // role "user" = something he wrote on WhatsApp
+                return;
+            }
             if ("memory".equals(ty)) { // an encrypted memory snapshot from the assistant: same validation as the Drive path
                 JSONObject snap = cmd.optJSONObject("snap");
                 if (snap != null) Memory.apply(c, snap.toString());
@@ -71,6 +78,16 @@ final class Mailbox {
             }
             new Handler(Looper.getMainLooper()).post(new Runnable() { @Override public void run() { PollService.execute(c, cmd); } });
         } catch (Throwable ignored) {}
+    }
+
+    // ---- WhatsApp mirror in the app chat: default OFF, phone-held, tells the assistant its state ----
+    static boolean mirrorOn(Context c) { return c.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("mirror_on", false); }
+    static void setMirror(final Context c, boolean on) {
+        c.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("mirror_on", on).commit();
+        final boolean v = on;
+        new Thread(new Runnable() { @Override public void run() {
+            try { sendReply(c, new JSONObject().put("type", "settings").put("mirror", v).put("ts", System.currentTimeMillis() / 1000L)); } catch (Throwable ignored) {}
+        } }).start();
     }
 
     // ---- bootstrap QR: valid 10 minutes, exactly one rekey, then the QR key is dead ----
