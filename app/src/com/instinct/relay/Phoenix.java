@@ -27,9 +27,8 @@ public class Phoenix {
         + "بحقل say لا تحكي إنك خلصت (مثل أرسلت)، قول عم أو بدي.";
 
     static String key(Context c) {
-        SharedPreferences s = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
-        String k = s.getString("ai_key", "").trim();
-        return k.length() > 0 ? k : s.getString("gem_key", "").trim();
+        String k = SecureStore.getKey(c, "ai_key");
+        return k.length() > 0 ? k : SecureStore.getKey(c, "gem_key");
     }
 
     static String base(Context c) {

@@ -24,7 +24,7 @@ public class Orus {
     static volatile AudioTrack curTrack;
     static void stop() { halted = true; AudioTrack t = curTrack; if (t != null) { try { t.stop(); } catch (Exception ignored) {} } }
 
-    static String key(Context c) { return c.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("gem_key", "").trim(); }
+    static String key(Context c) { return SecureStore.getKey(c, "gem_key"); }
 
     static boolean enabled(Context c) {
         SharedPreferences s = c.getSharedPreferences("settings", Context.MODE_PRIVATE);

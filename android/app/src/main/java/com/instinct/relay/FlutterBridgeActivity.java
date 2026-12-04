@@ -116,6 +116,24 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "phoenixToggleListen": phoenixToggleListen(call, result); break;
                 case "phoenixSaveConfig": phoenixSaveConfig(call, result); break;
                 case "openPhoenixScreen": PhoenixScreen.open(this); result.success(true); break;
+                case "askNotifications": {
+                    SharedPreferences np = getSharedPreferences("settings", MODE_PRIVATE);
+                    Map<String, Object> o = new HashMap<>();
+                    boolean needPerm = android.os.Build.VERSION.SDK_INT >= 33
+                            && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED;
+                    if (needPerm && !np.getBoolean("notif_asked", false)) {
+                        np.edit().putBoolean("notif_asked", true).apply();
+                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 31);
+                    }
+                    o.put("showBatteryHint", !np.getBoolean("battery_hint", false));
+                    np.edit().putBoolean("battery_hint", true).apply();
+                    result.success(o);
+                    break;
+                }
+                case "openBatterySettings":
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Throwable ignored) {}
+                    result.success(true);
+                    break;
                 case "openPhoenixSettings": startActivity(new Intent(this, PhoenixActivity.class)); result.success(true); break;
                 // Auth & Account Linking
                 case "authState": result.success(authState()); break;
@@ -643,9 +661,9 @@ public class FlutterBridgeActivity extends FlutterActivity {
         out.put("pendingAction", PhoenixActions.pending != null);
         out.put("status", s.getString("ph_status", "جاهز للاستماع"));
         out.put("speechStatus", s.getString("speech_status", ""));
-        out.put("gemKey", s.getString("gem_key", ""));
+        out.put("gemKey", SecureStore.getKey(this, "gem_key"));
         out.put("aiBase", s.getString("ai_base", ""));
-        out.put("aiKey", s.getString("ai_key", ""));
+        out.put("aiKey", SecureStore.getKey(this, "ai_key"));
         out.put("aiModel", s.getString("ai_model", ""));
         out.put("gemTtsModel", s.getString("gem_tts_model", ""));
         out.put("orusOn", s.getBoolean("orus_on", true));
@@ -731,9 +749,9 @@ public class FlutterBridgeActivity extends FlutterActivity {
 
     private void phoenixSaveConfig(MethodCall call, MethodChannel.Result result) {
         SharedPreferences.Editor e = getSharedPreferences("settings", MODE_PRIVATE).edit();
-        if (call.argument("gemKey") != null) e.putString("gem_key", stringArg(call, "gemKey").trim());
+        if (call.argument("gemKey") != null) SecureStore.putKey(e, "gem_key", stringArg(call, "gemKey"));
         if (call.argument("aiBase") != null) e.putString("ai_base", stringArg(call, "aiBase").trim());
-        if (call.argument("aiKey") != null) e.putString("ai_key", stringArg(call, "aiKey").trim());
+        if (call.argument("aiKey") != null) SecureStore.putKey(e, "ai_key", stringArg(call, "aiKey"));
         if (call.argument("aiModel") != null) e.putString("ai_model", stringArg(call, "aiModel").trim());
         if (call.argument("gemTtsModel") != null) e.putString("gem_tts_model", stringArg(call, "gemTtsModel").trim());
         if (call.argument("orusOn") != null) e.putBoolean("orus_on", Boolean.TRUE.equals(call.argument("orusOn")));

@@ -133,6 +133,14 @@ class RelayApi {
   static Future<void> openPhoenixScreen() =>
       _channel.invokeMethod<void>('openPhoenixScreen');
 
+  static Future<Map<String, dynamic>> askNotifications() async =>
+      Map<String, dynamic>.from(
+        await _channel.invokeMethod<Map>('askNotifications') ?? {},
+      );
+
+  static Future<void> openBatterySettings() =>
+      _channel.invokeMethod<void>('openBatterySettings');
+
   static Future<void> openPhoenixSettings() =>
       _channel.invokeMethod<void>('openPhoenixSettings');
 

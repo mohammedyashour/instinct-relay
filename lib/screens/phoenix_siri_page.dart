@@ -284,10 +284,8 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
         },
       ),
     );
-    gemCtrl.dispose();
-    baseCtrl.dispose();
-    keyCtrl.dispose();
-    modelCtrl.dispose();
+    // Controllers are NOT disposed here: the sheet is still animating out and its TextFields still listen to them
+    // (disposing them caused the red "_dependents.isEmpty" assertion screen). They have no other listeners and are garbage collected.
   }
 
   @override
@@ -467,14 +465,26 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
                         color: const Color(0xFF28C692).withValues(alpha: 0.3),
                       ),
                     ),
-                    child: Text(
-                      answerText,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xFFE3F5EE),
-                        fontSize: 15.5,
-                        height: 1.55,
-                      ),
+                    child: Column(
+                      children: [
+                        Text(
+                          answerText,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFFE3F5EE),
+                            fontSize: 15.5,
+                            height: 1.55,
+                          ),
+                        ),
+                        if (answerText.contains('مفتاح')) ...[
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: _openSettingsSheet,
+                            icon: const Icon(Icons.key_rounded),
+                            label: const Text('إدخال مفتاح AI الآن'),
+                          ),
+                        ],
+                      ],
                     ),
                   )
                 else

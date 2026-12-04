@@ -103,6 +103,7 @@ class _RelayShellState extends State<RelayShell> {
   String _page = 'home';
   // First-run gate: loading -> auth -> profile -> pair (optional) -> app
   String _gate = 'loading';
+  bool _prompted = false;
   Map<String, dynamic> _data = {};
   bool _loading = true;
   Timer? _refreshTimer;
@@ -156,6 +157,35 @@ class _RelayShellState extends State<RelayShell> {
     } on MissingPluginException {
       if (mounted) setState(() => _gate = 'app');
     }
+  }
+
+  /// Once, right after login: ask for the notification permission, then explain battery/autostart for background commands.
+  Future<void> _postLoginPrompts() async {
+    try {
+      final res = await RelayApi.askNotifications();
+      if (!mounted || res['showBatteryHint'] != true) return;
+      final open = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('كي تصلك أوامر إنستينكت بالخلفية'),
+          content: const Text(
+            'اجعل التطبيق "بدون قيود" في إعدادات البطارية وفعّل التشغيل التلقائي، '
+            'وإلا قد تتأخر الأوامر والتنبيهات عند إغلاق الشاشة.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('لاحقاً'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('فتح الإعدادات'),
+            ),
+          ],
+        ),
+      );
+      if (open == true) await RelayApi.openBatterySettings();
+    } catch (_) {}
   }
 
   Future<void> _skipPair() async {
@@ -220,6 +250,10 @@ class _RelayShellState extends State<RelayShell> {
           },
         ),
       );
+    }
+    if (!_prompted) {
+      _prompted = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _postLoginPrompts());
     }
     final activeIndex = _navKeys.indexOf(_page);
     final selectedIndex = switch (_page) {

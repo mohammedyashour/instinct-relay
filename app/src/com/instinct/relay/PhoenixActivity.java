@@ -123,17 +123,17 @@ public class PhoenixActivity extends Activity {
         LinearLayout ai = Ui.card(this);
         ai.addView(Ui.title(this, "الذكاء الاصطناعي والصوت", 17, Ui.PRIMARY_DARK));
         ai.addView(Ui.label(this, "مفتاح Gemini API (بتحصل عليه من Google AI Studio). بينحفظ على هالجهاز بس، وما بيروح لأي مكان غير Google. بيشغل الأجوبة وصوت Orus."));
-        final EditText key = field(ai, "مفتاح Gemini", s.getString("gem_key", ""), true);
+        final EditText key = field(ai, "مفتاح Gemini", SecureStore.getKey(this, "gem_key"), true);
         ai.addView(Ui.label(this, "اختياري: مزود ثاني متوافق مع OpenAI للأجوبة بس (رابط، مفتاح، نموذج). اتركهم فاضيين لاستعمال Gemini."));
         final EditText base = field(ai, "رابط المزود (مثال https://api.openai.com/v1)", s.getString("ai_base", ""), false);
-        final EditText akey = field(ai, "مفتاح المزود الثاني", s.getString("ai_key", ""), true);
+        final EditText akey = field(ai, "مفتاح المزود الثاني", SecureStore.getKey(this, "ai_key"), true);
         final EditText model = field(ai, "اسم النموذج (الافتراضي " + Phoenix.DEFAULT_MODEL + ")", s.getString("ai_model", ""), false);
         ai.addView(Ui.label(this, "نموذج الصوت لـ Orus (اتركه فاضي للتلقائي)"));
         final EditText tm = field(ai, "نموذج TTS", s.getString("gem_tts_model", ""), false);
         TextView save = Ui.button(this, "حفظ", true);
         save.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-            s.edit().putString("gem_key", key.getText().toString().trim()).putString("ai_base", base.getText().toString().trim())
-                .putString("ai_key", akey.getText().toString().trim()).putString("ai_model", model.getText().toString().trim())
+            SecureStore.putKey(SecureStore.putKey(s.edit(), "gem_key", key.getText().toString()), "ai_key", akey.getText().toString()).putString("ai_base", base.getText().toString().trim())
+                .putString("ai_model", model.getText().toString().trim())
                 .putString("gem_tts_model", tm.getText().toString().trim()).apply();
             PhoenixScreen.setError(null);
             Toast.makeText(PhoenixActivity.this, "انحفظ", Toast.LENGTH_SHORT).show();

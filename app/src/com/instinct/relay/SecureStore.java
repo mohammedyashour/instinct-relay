@@ -45,4 +45,21 @@ final class SecureStore {
         c.updateAAD(label.getBytes("UTF-8"));
         return new String(c.doFinal(Base64.decode(p[2], Base64.NO_WRAP)), "UTF-8");
     }
+
+    // ---- API keys kept in the "settings" prefs: encrypted at rest, plain values migrate on first read, never cleared by sign-out ----
+    static String getKey(android.content.Context c, String name) {
+        try {
+            android.content.SharedPreferences sp = c.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE);
+            String v = sp.getString(name, "");
+            if (v == null || v.isEmpty()) return "";
+            String plain = dec("key:" + name, v).trim();
+            if (!isEnc(v) && !plain.isEmpty()) { try { sp.edit().putString(name, enc("key:" + name, plain)).apply(); } catch (Throwable ignored) {} }
+            return plain;
+        } catch (Throwable e) { return ""; }
+    }
+    static android.content.SharedPreferences.Editor putKey(android.content.SharedPreferences.Editor e, String name, String v) {
+        v = v == null ? "" : v.trim();
+        if (v.isEmpty()) return e.putString(name, "");
+        try { return e.putString(name, enc("key:" + name, v)); } catch (Throwable t) { return e.putString(name, v); } // never lose the key if the Keystore fails
+    }
 }
