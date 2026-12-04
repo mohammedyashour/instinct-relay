@@ -18,7 +18,7 @@ class PhoenixSiriPage extends StatefulWidget {
 }
 
 class _PhoenixSiriPageState extends State<PhoenixSiriPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _orbController;
   final _textController = TextEditingController();
   Timer? _pollTimer;
@@ -38,6 +38,7 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _orbController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 4200),
@@ -51,10 +52,22 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stopMic(); // the mic belongs to this page only
     _pollTimer?.cancel();
     _orbController.dispose();
     _textController.dispose();
     super.dispose();
+  }
+
+  /// Privacy: stop and release the microphone (and the always-listening service) whenever this page is left or the app goes to the background.
+  void _stopMic() {
+    RelayApi.phoenixToggleListen(false).catchError((_) => false);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _stopMic();
   }
 
   Future<void> _load() async {
