@@ -24,6 +24,9 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.GoogleAuthProvider;
 import com.google.firebase.auth.UserInfo;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
 
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
@@ -35,8 +38,12 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import androidx.core.content.FileProvider;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -128,6 +135,10 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "openPrayer": startActivity(new Intent(this, PrayerActivity.class)); result.success(true); break;
                 case "openSteps": startActivity(new Intent(this, StepsActivity.class)); result.success(true); break;
                 case "openDeliveryCheck": startActivity(new Intent(this, DeliveryCheckActivity.class)); result.success(true); break;
+                // Profile & QR WhatsApp share
+                case "getProfile": result.success(getProfile()); break;
+                case "saveProfile": saveProfile(call, result); break;
+                case "sharePairQrWhatsApp": sharePairQrWhatsApp(call, result); break;
                 default: result.notImplemented();
             }
         } catch (Exception e) {
@@ -271,14 +282,30 @@ public class FlutterBridgeActivity extends FlutterActivity {
         data.put("accountLinked", Account.linked(this));
         data.put("accountBound", settings.getBoolean("acct_bound", false));
         data.put("accountBaked", Account.baked());
+        boolean profileDone = isProfileDoneForCurrentUser(settings);
+        data.put("pairSkipped", profileDone && settings.getBoolean("pair_skipped", false));
+        data.put("profileDone", profileDone);
+        data.put("religion", settings.getString("religion", "muslim"));
+        Map<String, Object> prof = getProfile();
+        data.put("profileName", prof.get("name"));
+        data.put("profileCountry", prof.get("country"));
+        data.put("profileBirth", prof.get("birthDate"));
+        boolean signedIn = false;
         String email = "";
+        String displayName = "";
         try {
             if (FirebaseBoot.init(this)) {
                 FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
-                if (u != null && u.getEmail() != null) email = u.getEmail();
+                if (u != null) {
+                    signedIn = true;
+                    if (u.getEmail() != null) email = u.getEmail();
+                    if (u.getDisplayName() != null) displayName = u.getDisplayName();
+                }
             }
         } catch (Throwable ignored) {}
+        data.put("signedIn", signedIn);
         data.put("accountEmail", email);
+        data.put("accountDisplayName", displayName);
         data.put("chat", collection("chat"));
         data.put("reminders", collection("rem"));
         data.put("logs", collection("log"));
@@ -728,12 +755,30 @@ public class FlutterBridgeActivity extends FlutterActivity {
         out.put("googleReady", fb && !FirebaseBoot.webClientId(this).isEmpty());
         out.put("signedIn", u != null);
         out.put("email", u != null && u.getEmail() != null ? u.getEmail() : "");
+        out.put("displayName", u != null && u.getDisplayName() != null ? u.getDisplayName() : "");
         out.put("emailVerified", u != null && u.isEmailVerified());
         out.put("linked", Account.linked(this));
         out.put("bound", sp.getBoolean("acct_bound", false));
         out.put("baked", Account.baked());
         out.put("pairingEnabled", PairApi.enabled());
+        out.put("profileDone", isProfileDoneForCurrentUser(sp));
+        out.put("pairSkipped", sp.getBoolean("pair_skipped", false));
+        out.put("religion", sp.getString("religion", "muslim"));
         return out;
+    }
+
+    private boolean isProfileDoneForCurrentUser(SharedPreferences sp) {
+        if (!sp.getBoolean("profile_done", false)) return false;
+        try {
+            if (FirebaseBoot.init(this)) {
+                FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+                String savedUid = sp.getString("profile_uid", "");
+                if (u != null && !savedUid.isEmpty() && !u.getUid().equals(savedUid)) {
+                    return false;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return true;
     }
 
     private void authReply(MethodChannel.Result result, boolean ok, String message, boolean needsVerify) {
@@ -835,6 +880,11 @@ public class FlutterBridgeActivity extends FlutterActivity {
                     return;
                 }
                 FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+                getSharedPreferences("settings", MODE_PRIVATE).edit()
+                    .putBoolean("profile_done", false)
+                    .putBoolean("pair_skipped", false)
+                    .putString("profile_uid", u != null ? u.getUid() : "")
+                    .apply();
                 if (u != null) u.sendEmailVerification();
                 authReply(result, false, "تم إرسال رابط التفعيل إلى بريدك. افتحه ثم اضغط «فعّلت الإيميل، متابعة».", true);
             });
@@ -857,6 +907,10 @@ public class FlutterBridgeActivity extends FlutterActivity {
         try {
             if (FirebaseBoot.init(this)) FirebaseAuth.getInstance().signOut();
         } catch (Throwable ignored) {}
+        getSharedPreferences("settings", MODE_PRIVATE).edit()
+            .putBoolean("acct_bound", false)
+            .putBoolean("pair_skipped", false)
+            .apply();
         authReply(result, true, "تم تسجيل الخروج من الحساب.", false);
     }
 
@@ -890,9 +944,18 @@ public class FlutterBridgeActivity extends FlutterActivity {
                     Arrays.fill(key, (byte) 0);
                     String blobStr = "instinct-assistant1:" + PairCrypto.b64u(blob.toString().getBytes(StandardCharsets.UTF_8));
                     PollService.kick(this);
+                    byte[] qrBytes = buildQrPng(blobStr);
+                    if (qrBytes != null) {
+                        File shareDir = new File(getCacheDir(), "share");
+                        shareDir.mkdirs();
+                        try (FileOutputStream fos = new FileOutputStream(new File(shareDir, "instinct-pair-qr.png"))) {
+                            fos.write(qrBytes);
+                        }
+                    }
                     out.put("ok", true);
                     out.put("blob", blobStr);
-                    out.put("message", "تم ربط الجهاز بنجاح.");
+                    if (qrBytes != null) out.put("qrPng", qrBytes);
+                    out.put("message", "تم إنشاء رمز الربط بنجاح.");
                 } catch (Throwable e) {
                     Mailbox.forgetLocal(this);
                     out.put("ok", false);
@@ -938,6 +1001,108 @@ public class FlutterBridgeActivity extends FlutterActivity {
             }).start();
         } else {
             result.success(new HashMap<String, Object>());
+        }
+    }
+
+    private Map<String, Object> getProfile() {
+        SharedPreferences sp = getSharedPreferences("settings", MODE_PRIVATE);
+        Map<String, Object> out = new HashMap<>();
+        String n = "", c = "", b = "", r = sp.getString("religion", "");
+        try {
+            String raw = Store.sp(this).getString("profile", "");
+            if (raw.length() > 0) {
+                JSONObject o = new JSONObject(SecureStore.dec("profile", raw));
+                n = o.optString("n", "");
+                c = o.optString("c", "");
+                b = o.optString("b", "");
+                if (r.isEmpty()) r = o.optString("r", "");
+            }
+        } catch (Throwable ignored) {}
+        out.put("name", n);
+        out.put("country", c);
+        out.put("birthDate", b);
+        out.put("religion", r);
+        out.put("profileDone", sp.getBoolean("profile_done", false));
+        return out;
+    }
+
+    private void saveProfile(MethodCall call, MethodChannel.Result result) {
+        String n = stringArg(call, "name").trim().replace('\n', ' ');
+        String c = stringArg(call, "country").trim().replace('\n', ' ');
+        String b = stringArg(call, "birthDate").trim();
+        String r = stringArg(call, "religion").trim();
+        if (!"christian".equals(r)) r = "muslim";
+        try {
+            JSONObject o = new JSONObject().put("n", n).put("c", c).put("b", b).put("r", r);
+            Store.sp(this).edit().putString("profile", SecureStore.enc("profile", o.toString())).apply();
+            LocalMemory.putPinned(this, "profile_name", n.length() > 0 ? "اسم المستخدم: " + n : "");
+            LocalMemory.putPinned(this, "profile_birth", b.length() > 0 ? "تاريخ ميلاد المستخدم: " + b : "");
+            LocalMemory.putPinned(this, "profile_country", c.length() > 0 ? "دولة المستخدم: " + c : "");
+            LocalMemory.putPinned(this, "profile_religion", "christian".equals(r) ? "الديانة: مسيحي" : "الديانة: مسلم");
+        } catch (Throwable ignored) {}
+        String uid = "";
+        try {
+            if (FirebaseBoot.init(this)) {
+                FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+                if (u != null) uid = u.getUid();
+            }
+        } catch (Throwable ignored) {}
+        SharedPreferences.Editor ed = getSharedPreferences("settings", MODE_PRIVATE).edit()
+            .putBoolean("profile_done", true)
+            .putString("profile_uid", uid)
+            .putString("religion", r);
+        if ("christian".equals(r)) ed.putBoolean("prayer_on", false);
+        ed.apply();
+        result.success(true);
+    }
+
+    private byte[] buildQrPng(String text) {
+        try {
+            BitMatrix m = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 640, 640);
+            Bitmap bmp = Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888);
+            for (int x = 0; x < 640; x++) {
+                for (int y = 0; y < 640; y++) {
+                    bmp.setPixel(x, y, m.get(x, y) ? Color.BLACK : Color.WHITE);
+                }
+            }
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, baos);
+            return baos.toByteArray();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void sharePairQrWhatsApp(MethodCall call, MethodChannel.Result result) {
+        String blob = stringArg(call, "blob");
+        try {
+            File qrFile = new File(new File(getCacheDir(), "share"), "instinct-pair-qr.png");
+            if (!qrFile.exists() && !blob.isEmpty()) {
+                byte[] bytes = buildQrPng(blob);
+                if (bytes != null) {
+                    qrFile.getParentFile().mkdirs();
+                    try (FileOutputStream fos = new FileOutputStream(qrFile)) { fos.write(bytes); }
+                }
+            }
+            if (!qrFile.exists()) { result.success(false); return; }
+            Uri u = FileProvider.getUriForFile(this, "com.instinct.relay.files", qrFile);
+            String num = WA.substring(WA.lastIndexOf('/') + 1);
+            Intent s = new Intent(Intent.ACTION_SEND);
+            s.setType("image/png");
+            s.putExtra(Intent.EXTRA_STREAM, u);
+            s.putExtra(Intent.EXTRA_TEXT, "ربط جوالي مع مساعد إنستينكت");
+            if (!num.startsWith("YOUR_") && !num.isEmpty()) s.putExtra("jid", num + "@s.whatsapp.net");
+            s.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            s.setPackage("com.whatsapp");
+            try { startActivity(s); }
+            catch (Exception e) {
+                s.setPackage(null);
+                s.removeExtra("jid");
+                startActivity(Intent.createChooser(s, "أرسل رمز QR إلى إنستينكت").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            }
+            result.success(true);
+        } catch (Throwable e) {
+            result.success(false);
         }
     }
 

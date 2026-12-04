@@ -30,18 +30,20 @@ class HabitsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final isMuslim = (data['religion']?.toString() ?? 'muslim') != 'christian';
+    final visibleIndices = isMuslim ? const [0, 1, 2, 3] : const [1, 2, 3];
     final habits = data['habits'] is Map
         ? Map<String, dynamic>.from(data['habits'] as Map)
         : <String, dynamic>{};
     final points = (data['points'] as num?)?.toInt() ?? 0;
     var completed = 0;
-    for (final key in keys) {
-      if ((habits[key] as Map?)?['state'] == 1) completed++;
+    for (final idx in visibleIndices) {
+      if ((habits[keys[idx]] as Map?)?['state'] == 1) completed++;
     }
 
     final mood = FanakProgression.inferMood(
       completedToday: completed,
-      totalHabits: keys.length,
+      totalHabits: visibleIndices.length,
     );
     final level = FanakProgression.levelOf(points);
     final progress = FanakProgression.progressToNext(points);
@@ -158,14 +160,14 @@ class HabitsPage extends StatelessWidget {
                   alignment: Alignment.center,
                   children: [
                     CircularProgressIndicator(
-                      value: completed / keys.length,
+                      value: completed / visibleIndices.length,
                       strokeWidth: 7,
                       strokeCap: StrokeCap.round,
                       backgroundColor: p.mintSoft,
-                      color: completed == keys.length ? p.amber : p.emerald,
+                      color: completed == visibleIndices.length ? p.amber : p.emerald,
                     ),
                     Text(
-                      '$completed/${keys.length}',
+                      '$completed/${visibleIndices.length}',
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 14,
@@ -181,7 +183,7 @@ class HabitsPage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      completed == keys.length
+                      completed == visibleIndices.length
                           ? 'أنهيت عادات اليوم كلها!'
                           : 'إنجاز اليوم',
                       style: TextStyle(
@@ -192,9 +194,11 @@ class HabitsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      completed == keys.length
+                      completed == visibleIndices.length
                           ? 'حصلت على مكافأة اليوم الكامل (+20 نقطة).'
-                          : 'أكمل العادات الأربع لتحصل على +20 نقطة إضافية.',
+                          : isMuslim
+                          ? 'أكمل العادات الأربع لتحصل على +20 نقطة إضافية.'
+                          : 'أكمل العادات الثلاث لتحصل على +20 نقطة إضافية.',
                       style: TextStyle(
                         color: p.muted,
                         fontSize: 12.5,
@@ -213,7 +217,7 @@ class HabitsPage extends StatelessWidget {
           subtitle: 'سجّل إنجازك أو اختر يوم راحة للحفاظ على السلسلة',
         ),
         const SizedBox(height: 12),
-        ...List.generate(keys.length, (i) {
+        ...visibleIndices.map((i) {
           final row = habits[keys[i]] is Map
               ? Map<String, dynamic>.from(habits[keys[i]] as Map)
               : <String, dynamic>{};

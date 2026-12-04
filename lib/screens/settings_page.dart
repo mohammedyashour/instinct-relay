@@ -33,6 +33,8 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final isMuslim = (data['religion']?.toString() ?? 'muslim') != 'christian';
+    final profileName = data['profileName']?.toString() ?? '';
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
       children: [
@@ -58,6 +60,22 @@ class SettingsPage extends StatelessWidget {
                     ? 'account'
                     : 'auth',
               ),
+            ),
+            _ActionRow(
+              icon: Icons.badge_outlined,
+              title: 'البيانات الشخصية والديانة',
+              subtitle: profileName.isNotEmpty
+                  ? '$profileName · ${isMuslim ? "مسلم" : "مسيحي"}'
+                  : 'الاسم والدولة وتاريخ الميلاد والديانة',
+              onTap: () => onOpen('profile_edit'),
+            ),
+            _ActionRow(
+              icon: Icons.qr_code_2_rounded,
+              title: 'ربط إنستنكت عبر QR وواتساب',
+              subtitle: data['accountLinked'] == true
+                  ? 'الجهاز مربوط · إصدار أو إرسال QR جديد'
+                  : 'أنشئ رمز QR وأرسله لمحادثة Instinct على واتساب',
+              onTap: () => onOpen('pair_qr'),
             ),
             _ActionRow(
               icon: Icons.hub_outlined,
@@ -202,60 +220,62 @@ class SettingsPage extends StatelessWidget {
             ),
           ],
         ),
-        const _GroupLabel(title: 'الصلاة'),
-        _GroupedSettingsCard(
-          children: [
-            _SwitchRow(
-              icon: Icons.mosque_outlined,
-              title: 'تنبيه مواقيت الصلاة',
-              subtitle: 'إشعار عند دخول الوقت',
-              value: data['prayerEnabled'] == true,
-              onChanged: (v) async {
-                await RelayApi.preference('prayer_on', v);
-                onChanged();
-              },
-            ),
-            _SwitchRow(
-              icon: Icons.record_voice_over_outlined,
-              title: 'نطق تنبيه الصلاة',
-              subtitle: 'استخدم صوت الجهاز عند دخول الوقت',
-              value: data['prayerSpeak'] == true,
-              onChanged: (v) async {
-                await RelayApi.preference('prayer_speak', v);
-                onChanged();
-              },
-            ),
-            _ChoiceRow(
-              icon: Icons.notifications_active_outlined,
-              title: 'التنبيه قبل الصلاة',
-              selected: closestChoiceIndex(data['prayerBefore'], const [
-                0,
-                5,
-                10,
-                15,
-              ]),
-              options: const ['بدون', '5 دقائق', '10 دقائق', '15 دقيقة'],
-              values: const [0, 5, 10, 15],
-              onChanged: (v) async {
-                await RelayApi.preference('prayer_before', v);
-                onChanged();
-              },
-            ),
-            _ChoiceRow(
-              icon: Icons.location_on_outlined,
-              title: 'المدينة',
-              selected:
-                  (data['city'] is num ? (data['city'] as num).toInt() : 0)
-                      .clamp(0, _cities.length - 1),
-              options: _cities,
-              values: const [0, 1, 2, 3, 4, 5],
-              onChanged: (v) async {
-                await RelayApi.preference('city', v.toInt());
-                onChanged();
-              },
-            ),
-          ],
-        ),
+        if (isMuslim) ...[
+          const _GroupLabel(title: 'الصلاة'),
+          _GroupedSettingsCard(
+            children: [
+              _SwitchRow(
+                icon: Icons.mosque_outlined,
+                title: 'تنبيه مواقيت الصلاة',
+                subtitle: 'إشعار عند دخول الوقت',
+                value: data['prayerEnabled'] == true,
+                onChanged: (v) async {
+                  await RelayApi.preference('prayer_on', v);
+                  onChanged();
+                },
+              ),
+              _SwitchRow(
+                icon: Icons.record_voice_over_outlined,
+                title: 'نطق تنبيه الصلاة',
+                subtitle: 'استخدم صوت الجهاز عند دخول الوقت',
+                value: data['prayerSpeak'] == true,
+                onChanged: (v) async {
+                  await RelayApi.preference('prayer_speak', v);
+                  onChanged();
+                },
+              ),
+              _ChoiceRow(
+                icon: Icons.notifications_active_outlined,
+                title: 'التنبيه قبل الصلاة',
+                selected: closestChoiceIndex(data['prayerBefore'], const [
+                  0,
+                  5,
+                  10,
+                  15,
+                ]),
+                options: const ['بدون', '5 دقائق', '10 دقائق', '15 دقيقة'],
+                values: const [0, 5, 10, 15],
+                onChanged: (v) async {
+                  await RelayApi.preference('prayer_before', v);
+                  onChanged();
+                },
+              ),
+              _ChoiceRow(
+                icon: Icons.location_on_outlined,
+                title: 'المدينة',
+                selected:
+                    (data['city'] is num ? (data['city'] as num).toInt() : 0)
+                        .clamp(0, _cities.length - 1),
+                options: _cities,
+                values: const [0, 1, 2, 3, 4, 5],
+                onChanged: (v) async {
+                  await RelayApi.preference('city', v.toInt());
+                  onChanged();
+                },
+              ),
+            ],
+          ),
+        ],
         const _GroupLabel(title: 'المنبه والصوت'),
         _GroupedSettingsCard(
           children: [

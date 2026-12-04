@@ -11,11 +11,15 @@ class AccountPage extends StatefulWidget {
     required this.onBack,
     required this.onOpenAuth,
     required this.onChanged,
+    this.onOpenProfile,
+    this.onOpenPair,
   });
 
   final VoidCallback onBack;
   final ValueChanged<String> onOpenAuth;
   final VoidCallback onChanged;
+  final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpenPair;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -23,6 +27,7 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> {
   Map<String, dynamic> _auth = {};
+  Map<String, dynamic> _profile = {};
   bool _loading = true;
   bool _busy = false;
 
@@ -34,10 +39,14 @@ class _AccountPageState extends State<AccountPage> {
 
   Future<void> _load() async {
     try {
-      final state = await RelayApi.authState();
+      final results = await Future.wait([
+        RelayApi.authState(),
+        RelayApi.getProfile(),
+      ]);
       if (mounted) {
         setState(() {
-          _auth = state;
+          _auth = results[0];
+          _profile = results[1];
           _loading = false;
         });
       }
@@ -60,31 +69,77 @@ class _AccountPageState extends State<AccountPage> {
     }
     if (res['ok'] == true && (res['blob']?.toString() ?? '').isNotEmpty) {
       final blob = res['blob'].toString();
+      final rawPng = res['qrPng'];
+      Uint8List? qrBytes;
+      if (rawPng is Uint8List) {
+        qrBytes = rawPng;
+      } else if (rawPng is List) {
+        qrBytes = Uint8List.fromList(rawPng.cast<int>());
+      }
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('رمز ربط المساعد'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'يظهر هذا الرمز مرة واحدة فقط. انسخه وسلّمه لمساعدك Instinct ولا تشاركه مع أي طرف غير موثوق.',
-                style: TextStyle(fontSize: 13, height: 1.45),
-              ),
-              const SizedBox(height: 12),
-              SelectableText(
-                blob,
-                style: const TextStyle(fontSize: 11.5, fontFamily: 'monospace'),
-              ),
-            ],
+          title: const Text('رمز QR لربط إنستينكت'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'أرسل صورة رمز QR إلى محادثة إنستينكت على واتساب ليتم الربط ويستطيع تنفيذ أوامرك.',
+                  style: TextStyle(fontSize: 13, height: 1.45),
+                ),
+                const SizedBox(height: 14),
+                if (qrBytes != null)
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Image.memory(
+                        qrBytes,
+                        width: 190,
+                        height: 190,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  )
+                else
+                  SelectableText(
+                    blob,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () async {
+                    final ok = await RelayApi.sharePairQrWhatsApp(blob);
+                    if (!ok && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'تعذّر فتح واتساب مباشرة، انسخ الرمز يدوياً.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.send_rounded),
+                  label: const Text('إرسال QR إلى واتساب'),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: const Text('إغلاق'),
             ),
-            FilledButton.icon(
+            OutlinedButton.icon(
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: blob));
                 if (ctx.mounted) Navigator.pop(ctx);
@@ -241,6 +296,56 @@ class _AccountPageState extends State<AccountPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
+                  'البيانات الشخصية',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: p.ink,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _ProfileInfoLine(
+                  label: 'الاسم',
+                  value: (_profile['name']?.toString() ?? '').isNotEmpty
+                      ? _profile['name'].toString()
+                      : (_auth['displayName']?.toString() ?? 'غير محدد'),
+                ),
+                _ProfileInfoLine(
+                  label: 'الدولة',
+                  value: (_profile['country']?.toString() ?? '').isNotEmpty
+                      ? _profile['country'].toString()
+                      : 'غير محددة',
+                ),
+                _ProfileInfoLine(
+                  label: 'تاريخ الميلاد',
+                  value: (_profile['birthDate']?.toString() ?? '').isNotEmpty
+                      ? _profile['birthDate'].toString()
+                      : 'غير محدد',
+                ),
+                _ProfileInfoLine(
+                  label: 'الديانة',
+                  value: _profile['religion']?.toString() == 'christian'
+                      ? 'مسيحي'
+                      : 'مسلم',
+                ),
+                if (widget.onOpenProfile != null) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: widget.onOpenProfile,
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('تعديل البيانات الشخصية والديانة'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SurfaceCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
                   'ربط الجهاز',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
@@ -252,8 +357,16 @@ class _AccountPageState extends State<AccountPage> {
                 FilledButton.icon(
                   onPressed: _busy ? null : _linkPhone,
                   icon: const Icon(Icons.qr_code_2_rounded),
-                  label: const Text('ربط الحساب / إصدار رمز جديد'),
+                  label: const Text('إصدار QR وإرساله لواتساب إنستينكت'),
                 ),
+                if (widget.onOpenPair != null) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: widget.onOpenPair,
+                    icon: const Icon(Icons.qr_code_scanner_rounded),
+                    label: const Text('فتح شاشة الربط الكاملة'),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: RelayApi.openDeliveryCheck,
@@ -370,6 +483,43 @@ class _AccountPageState extends State<AccountPage> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _ProfileInfoLine extends StatelessWidget {
+  const _ProfileInfoLine({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Text(
+            '$label: ',
+            style: TextStyle(
+              color: p.muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                color: p.ink,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

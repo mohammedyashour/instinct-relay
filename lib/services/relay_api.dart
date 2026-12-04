@@ -197,6 +197,29 @@ class RelayApi {
   static Future<void> openAccount() =>
       _channel.invokeMethod<void>('openAccount');
 
+  static Future<Map<String, dynamic>> getProfile() async =>
+      _map(await _channel.invokeMethod<Object?>('getProfile'));
+
+  static Future<bool> saveProfile({
+    required String name,
+    required String country,
+    required String birthDate,
+    required String religion,
+  }) async =>
+      (await _channel.invokeMethod<bool>('saveProfile', {
+        'name': name,
+        'country': country,
+        'birthDate': birthDate,
+        'religion': religion,
+      })) ??
+      false;
+
+  static Future<bool> sharePairQrWhatsApp(String blob) async =>
+      (await _channel.invokeMethod<bool>('sharePairQrWhatsApp', {
+        'blob': blob,
+      })) ??
+      false;
+
   static Future<void> openPrayer() => _channel.invokeMethod<void>('openPrayer');
 
   static Future<void> openSteps() => _channel.invokeMethod<void>('openSteps');

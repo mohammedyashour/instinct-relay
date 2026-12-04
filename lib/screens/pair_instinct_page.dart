@@ -1,0 +1,339 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../services/relay_api.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ui_kit.dart';
+
+class PairInstinctPage extends StatefulWidget {
+  const PairInstinctPage({
+    super.key,
+    required this.onDone,
+    this.onSkip,
+    this.onBack,
+    this.isOnboarding = true,
+  });
+
+  final VoidCallback onDone;
+  final VoidCallback? onSkip;
+  final VoidCallback? onBack;
+  final bool isOnboarding;
+
+  @override
+  State<PairInstinctPage> createState() => _PairInstinctPageState();
+}
+
+class _PairInstinctPageState extends State<PairInstinctPage> {
+  bool _busy = false;
+  String? _blob;
+  Uint8List? _qrPng;
+  String? _message;
+  bool _isError = false;
+
+  Future<void> _generateQr() async {
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _busy = true;
+      _message = null;
+      _isError = false;
+    });
+    final res = await RelayApi.accountAction('link');
+    if (!mounted) return;
+    final rawPng = res['qrPng'];
+    Uint8List? bytes;
+    if (rawPng is Uint8List) {
+      bytes = rawPng;
+    } else if (rawPng is List) {
+      bytes = Uint8List.fromList(rawPng.cast<int>());
+    }
+    setState(() {
+      _busy = false;
+      if (res['ok'] == true && (res['blob']?.toString() ?? '').isNotEmpty) {
+        _blob = res['blob'].toString();
+        _qrPng = bytes;
+        _message =
+            'تم توليد رمز الربط! أرسله الآن إلى محادثتك مع إنستينكت على واتساب.';
+        _isError = false;
+      } else {
+        _message = res['message']?.toString() ?? 'تعذّر إنشاء رمز الربط.';
+        _isError = true;
+      }
+    });
+  }
+
+  Future<void> _sendToWhatsApp() async {
+    if (_blob == null) return;
+    HapticFeedback.selectionClick();
+    final ok = await RelayApi.sharePairQrWhatsApp(_blob!);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تعذّر فتح واتساب مباشرة، يمكنك نسخ الرمز يدوياً.'),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+      children: [
+        Row(
+          children: [
+            if (widget.onBack != null)
+              PressableScale(
+                onTap: widget.onBack,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: p.line),
+                  ),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    color: p.ink,
+                    size: 20,
+                  ),
+                ),
+              ),
+            const Spacer(),
+            if (widget.isOnboarding)
+              StatusPill(
+                label: 'الخطوة 2 من 2 · اختياري',
+                color: p.emerald,
+                icon: Icons.qr_code_2_rounded,
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [p.heroStart, p.heroMid, p.heroEnd],
+            ),
+            borderRadius: BorderRadius.circular(26),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: const [
+              Text(
+                'ربط جوالك مع إنستينكت',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              SizedBox(height: 6),
+              Text(
+                'اربط التطبيق مع محادثة إنستينكت على واتساب عبر رمز QR ليتمكن من تنفيذ أوامرك وتنبيهاتك مباشرة على جوالك.',
+                style: TextStyle(
+                  color: Color(0xFFD5EFE3),
+                  fontSize: 12.5,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (_blob == null)
+          SurfaceCard(
+            padding: const EdgeInsets.all(20),
+            radius: 24,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _StepTile(
+                  number: '1',
+                  text: 'اضغط على زر إنشاء رمز QR الخاص بجهازك.',
+                ),
+                const SizedBox(height: 10),
+                _StepTile(
+                  number: '2',
+                  text: 'اضغط «إرسال إلى واتساب» واختر محادثتك مع إنستينكت.',
+                ),
+                const SizedBox(height: 10),
+                _StepTile(
+                  number: '3',
+                  text: 'بمجرد استلامه يرتبط المساعد بجوالك ويبدأ بتلقي الأوامر.',
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  height: 50,
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : _generateQr,
+                    icon: _busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.qr_code_2_rounded),
+                    label: Text(_busy ? 'جاري الإنشاء…' : 'إنشاء رمز QR للربط'),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          SurfaceCard(
+            padding: const EdgeInsets.all(20),
+            radius: 24,
+            child: Column(
+              children: [
+                if (_qrPng != null)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: p.line),
+                    ),
+                    child: Image.memory(
+                      _qrPng!,
+                      width: 210,
+                      height: 210,
+                      fit: BoxFit.contain,
+                    ),
+                  )
+                else
+                  Container(
+                    width: 180,
+                    height: 180,
+                    decoration: BoxDecoration(
+                      color: p.mintSoft,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Icon(
+                      Icons.qr_code_2_rounded,
+                      size: 110,
+                      color: p.emerald,
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: FilledButton.icon(
+                    onPressed: _sendToWhatsApp,
+                    icon: const Icon(Icons.send_rounded),
+                    label: const Text('إرسال صورة QR إلى واتساب'),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: _blob!));
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('تم نسخ رمز الربط'),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        label: const Text('نسخ الرمز'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.tonal(
+                        onPressed: widget.onDone,
+                        child: const Text('دخول للتطبيق'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        if (_message != null) ...[
+          const SizedBox(height: 12),
+          SurfaceCard(
+            color: _isError ? p.danger.withValues(alpha: 0.1) : p.mintSoft,
+            borderColor: _isError
+                ? p.danger.withValues(alpha: 0.35)
+                : p.emerald.withValues(alpha: 0.35),
+            padding: const EdgeInsets.all(14),
+            child: Text(
+              _message!,
+              style: TextStyle(
+                color: _isError ? p.danger : p.ink,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+        if (widget.onSkip != null) ...[
+          const SizedBox(height: 14),
+          Center(
+            child: TextButton(
+              onPressed: widget.onSkip,
+              child: Text(
+                'تخطي الربط الآن (يمكنك الربط لاحقاً من الإعدادات)',
+                style: TextStyle(color: p.muted, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _StepTile extends StatelessWidget {
+  const _StepTile({required this.number, required this.text});
+
+  final String number;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Row(
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: p.mintSoft,
+            shape: BoxShape.circle,
+          ),
+          child: Center(
+            child: Text(
+              number,
+              style: TextStyle(
+                color: p.emerald,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(fontSize: 13.5, color: p.ink, height: 1.4),
+          ),
+        ),
+      ],
+    );
+  }
+}

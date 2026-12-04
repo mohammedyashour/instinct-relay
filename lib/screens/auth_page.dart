@@ -5,19 +5,21 @@ import '../services/relay_api.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
 
-enum _AuthMode { signIn, signUp, recover }
+enum AuthViewMode { signIn, signUp, recover }
 
 class AuthPage extends StatefulWidget {
   const AuthPage({
     super.key,
-    required this.onBack,
     required this.onChanged,
-    this.initialMode = 'bind',
+    this.onBack,
+    this.onAuthenticated,
+    this.initialMode = AuthViewMode.signIn,
   });
 
-  final VoidCallback onBack;
   final VoidCallback onChanged;
-  final String initialMode;
+  final VoidCallback? onBack;
+  final ValueChanged<Map<String, dynamic>>? onAuthenticated;
+  final AuthViewMode initialMode;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -26,7 +28,8 @@ class AuthPage extends StatefulWidget {
 class _AuthPageState extends State<AuthPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
-  late _AuthMode _mode;
+  final _confirmPassword = TextEditingController();
+  late AuthViewMode _mode;
   bool _obscure = true;
   bool _busy = false;
   bool _needsVerify = false;
@@ -37,9 +40,7 @@ class _AuthPageState extends State<AuthPage> {
   @override
   void initState() {
     super.initState();
-    _mode = widget.initialMode == 'recover'
-        ? _AuthMode.recover
-        : _AuthMode.signIn;
+    _mode = widget.initialMode;
     _load();
   }
 
@@ -47,6 +48,7 @@ class _AuthPageState extends State<AuthPage> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _confirmPassword.dispose();
     super.dispose();
   }
 
@@ -66,7 +68,16 @@ class _AuthPageState extends State<AuthPage> {
     } catch (_) {}
   }
 
-  String get _bindMode => _mode == _AuthMode.recover ? 'recover' : 'bind';
+  String get _bindMode => _mode == AuthViewMode.recover ? 'recover' : 'bind';
+
+  void _switchMode(AuthViewMode next) {
+    setState(() {
+      _mode = next;
+      _statusText = '';
+      _isError = false;
+      _needsVerify = false;
+    });
+  }
 
   Future<void> _handleResult(Map<String, dynamic> res) async {
     if (!mounted) return;
@@ -79,6 +90,7 @@ class _AuthPageState extends State<AuthPage> {
     });
     if (res['ok'] == true) {
       widget.onChanged();
+      widget.onAuthenticated?.call(res);
     }
   }
 
@@ -104,15 +116,22 @@ class _AuthPageState extends State<AuthPage> {
       });
       return;
     }
+    if (_mode == AuthViewMode.signUp && pass != _confirmPassword.text) {
+      setState(() {
+        _isError = true;
+        _statusText = 'كلمتا السر غير متطابقتين.';
+      });
+      return;
+    }
     HapticFeedback.selectionClick();
     setState(() {
       _busy = true;
       _isError = false;
-      _statusText = _mode == _AuthMode.signUp
+      _statusText = _mode == AuthViewMode.signUp
           ? 'جاري إنشاء الحساب…'
           : 'جاري تسجيل الدخول…';
     });
-    final res = _mode == _AuthMode.signUp
+    final res = _mode == AuthViewMode.signUp
         ? await RelayApi.authSignUpEmail(mail, pass)
         : await RelayApi.authSignInEmail(mail, pass, mode: _bindMode);
     await _handleResult(res);
@@ -156,26 +175,31 @@ class _AuthPageState extends State<AuthPage> {
       children: [
         Row(
           children: [
-            PressableScale(
-              onTap: widget.onBack,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: p.line),
+            if (widget.onBack != null)
+              PressableScale(
+                onTap: widget.onBack,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: p.line),
+                  ),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    color: p.ink,
+                    size: 20,
+                  ),
                 ),
-                child: Icon(Icons.arrow_forward_rounded, color: p.ink, size: 20),
               ),
-            ),
             const Spacer(),
             Directionality(
               textDirection: TextDirection.ltr,
               child: Text(
                 'INSTINCT / RELAY',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.7,
                   color: p.emerald,
@@ -184,7 +208,7 @@ class _AuthPageState extends State<AuthPage> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
         Stack(
           clipBehavior: Clip.none,
           children: [
@@ -211,7 +235,7 @@ class _AuthPageState extends State<AuthPage> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Text(
-                      '✦ حسابك عند Instinct',
+                      '✦ أهلاً بك في Instinct',
                       style: TextStyle(
                         color: Color(0xFF9DF5C6),
                         fontSize: 11,
@@ -222,21 +246,26 @@ class _AuthPageState extends State<AuthPage> {
                   const SizedBox(height: 8),
                   Text(
                     switch (_mode) {
-                      _AuthMode.signIn => 'تسجيل الدخول والربط',
-                      _AuthMode.signUp => 'إنشاء حساب جديد',
-                      _AuthMode.recover => 'استرجاع حسابي',
+                      AuthViewMode.signIn => 'تسجيل الدخول',
+                      AuthViewMode.signUp => 'إنشاء حساب جديد',
+                      AuthViewMode.recover => 'استرجاع حسابي',
                     },
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 21,
+                      fontSize: 22,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    _mode == _AuthMode.recover
-                        ? 'سجّل دخول بنفس الحساب لنقل الربط لهذا الجهاز وفصل القديم.'
-                        : 'حسابك يُحفظ بالبريد ومعرّف الحساب فقط، مع مزامنة مشفرة بالكامل.',
+                    switch (_mode) {
+                      AuthViewMode.signIn =>
+                        'سجّل دخولك للوصول إلى عاداتك وتذكيراتك ومساعدك الشخصي فَنَك.',
+                      AuthViewMode.signUp =>
+                        'أنشئ حسابك ثم أكمل بياناتك الشخصية لتخصيص تجربتك.',
+                      AuthViewMode.recover =>
+                        'سجّل دخول بنفس الحساب لنقل الربط إلى هذا الجهاز.',
+                    },
                     style: const TextStyle(
                       color: Color(0xFFD5EFE3),
                       fontSize: 11.5,
@@ -249,7 +278,7 @@ class _AuthPageState extends State<AuthPage> {
             PositionedDirectional(
               end: 6,
               bottom: 0,
-              top: -18,
+              top: -20,
               child: IgnorePointer(
                 child: Image.asset(
                   'assets/images/fanak_hero.png',
@@ -262,7 +291,6 @@ class _AuthPageState extends State<AuthPage> {
           ],
         ),
         const SizedBox(height: 16),
-        // Segmented mode switch
         SurfaceCard(
           padding: const EdgeInsets.all(5),
           radius: 18,
@@ -270,18 +298,18 @@ class _AuthPageState extends State<AuthPage> {
             children: [
               _ModeTab(
                 label: 'تسجيل الدخول',
-                selected: _mode == _AuthMode.signIn,
-                onTap: () => setState(() => _mode = _AuthMode.signIn),
+                selected: _mode == AuthViewMode.signIn,
+                onTap: () => _switchMode(AuthViewMode.signIn),
               ),
               _ModeTab(
-                label: 'حساب جديد',
-                selected: _mode == _AuthMode.signUp,
-                onTap: () => setState(() => _mode = _AuthMode.signUp),
+                label: 'إنشاء حساب',
+                selected: _mode == AuthViewMode.signUp,
+                onTap: () => _switchMode(AuthViewMode.signUp),
               ),
               _ModeTab(
                 label: 'استرجاع',
-                selected: _mode == _AuthMode.recover,
-                onTap: () => setState(() => _mode = _AuthMode.recover),
+                selected: _mode == AuthViewMode.recover,
+                onTap: () => _switchMode(AuthViewMode.recover),
               ),
             ],
           ),
@@ -292,7 +320,7 @@ class _AuthPageState extends State<AuthPage> {
             color: p.amberSoft,
             borderColor: p.amber.withValues(alpha: 0.4),
             child: Text(
-              'تسجيل الدخول عبر Firebase غير مفعّل في هذه النسخة (تأكد من وجود إعدادات fcm.json).',
+              'تسجيل الدخول عبر Firebase غير مفعّل في هذه النسخة (تأكد من إعدادات fcm.json).',
               style: TextStyle(
                 color: p.ink,
                 fontWeight: FontWeight.w700,
@@ -307,7 +335,7 @@ class _AuthPageState extends State<AuthPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_mode != _AuthMode.signUp) ...[
+                if (_mode != AuthViewMode.recover) ...[
                   PressableScale(
                     onTap: _busy ? null : _googleSignIn,
                     child: Container(
@@ -342,7 +370,9 @@ class _AuthPageState extends State<AuthPage> {
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            'الدخول بحساب Google',
+                            _mode == AuthViewMode.signUp
+                                ? 'التسجيل بحساب Google'
+                                : 'الدخول بحساب Google',
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 14.5,
@@ -384,7 +414,9 @@ class _AuthPageState extends State<AuthPage> {
                   controller: _password,
                   obscureText: _obscure,
                   textDirection: TextDirection.ltr,
-                  onSubmitted: (_) => _submitEmail(),
+                  onSubmitted: (_) {
+                    if (_mode != AuthViewMode.signUp) _submitEmail();
+                  },
                   decoration: InputDecoration(
                     labelText: 'كلمة السر',
                     hintText: '6 أحرف على الأقل',
@@ -399,8 +431,22 @@ class _AuthPageState extends State<AuthPage> {
                     ),
                   ),
                 ),
+                if (_mode == AuthViewMode.signUp) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _confirmPassword,
+                    obscureText: _obscure,
+                    textDirection: TextDirection.ltr,
+                    onSubmitted: (_) => _submitEmail(),
+                    decoration: const InputDecoration(
+                      labelText: 'تأكيد كلمة السر',
+                      hintText: 'أعد كتابة كلمة السر',
+                      prefixIcon: Icon(Icons.verified_user_outlined),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 8),
-                if (_mode == _AuthMode.signIn)
+                if (_mode == AuthViewMode.signIn)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton(
@@ -424,9 +470,9 @@ class _AuthPageState extends State<AuthPage> {
                           )
                         : Text(
                             switch (_mode) {
-                              _AuthMode.signIn => 'تسجيل الدخول',
-                              _AuthMode.signUp => 'إنشاء الحساب',
-                              _AuthMode.recover => 'استرجاع الحساب',
+                              AuthViewMode.signIn => 'تسجيل الدخول',
+                              AuthViewMode.signUp => 'إنشاء الحساب',
+                              AuthViewMode.recover => 'استرجاع الحساب',
                             },
                           ),
                   ),
@@ -439,6 +485,27 @@ class _AuthPageState extends State<AuthPage> {
                     label: const Text('فعّلت الإيميل، متابعة'),
                   ),
                 ],
+                const SizedBox(height: 12),
+                Center(
+                  child: TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _switchMode(
+                            _mode == AuthViewMode.signUp
+                                ? AuthViewMode.signIn
+                                : AuthViewMode.signUp,
+                          ),
+                    child: Text(
+                      _mode == AuthViewMode.signUp
+                          ? 'لديك حساب بالفعل؟ سجّل الدخول'
+                          : 'ليس لديك حساب؟ أنشئ حساباً جديداً',
+                      style: TextStyle(
+                        color: p.emerald,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

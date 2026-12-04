@@ -116,7 +116,7 @@ public class PollService extends Service {
                 if (pend > 0) notifyMsg(this, 15, "عاداتك اليوم", "باقي " + pend + " من 4." + (best > 0 ? " سلسلتك " + best + " أيام بتستاهل تكمّلها." : " ابدأ بوحدة صغيرة."));
             }
         }
-        if (st.getBoolean("prayer_on", false)) {
+        if (st.getBoolean("prayer_on", false) && "muslim".equals(st.getString("religion", "muslim"))) {
             int city = Math.min(Math.max(st.getInt("city", 0), 0), Prayer.CITY.length - 1);
             Calendar day = Calendar.getInstance();
             double[] t = Prayer.times(this, Prayer.CITY[city][0], Prayer.CITY[city][1], day);

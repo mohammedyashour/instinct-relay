@@ -29,11 +29,15 @@ class HomePage extends StatelessWidget {
     final connected = data['serviceEnabled'] == true;
     final screenMode = data['screenMode'] == true;
     final points = (data['points'] as num?)?.toInt() ?? 0;
+    final isMuslim = (data['religion']?.toString() ?? 'muslim') != 'christian';
+    final habitKeys = isMuslim
+        ? const ['p', 's', 'g', 'm']
+        : const ['s', 'g', 'm'];
     final habits = data['habits'] is Map
         ? Map<String, dynamic>.from(data['habits'] as Map)
         : <String, dynamic>{};
     var completedHabits = 0;
-    for (final k in const ['p', 's', 'g', 'm']) {
+    for (final k in habitKeys) {
       if ((habits[k] as Map?)?['state'] == 1) completedHabits++;
     }
 
@@ -79,7 +83,7 @@ class HomePage extends StatelessWidget {
             },
           ),
           const SizedBox(height: 12),
-          if (prayerTimes.isNotEmpty) ...[
+          if (isMuslim && prayerTimes.isNotEmpty) ...[
             _MosquePrayerCard(
               city: prayer['city']?.toString() ?? 'غزة',
               names: prayerNames,
@@ -89,6 +93,7 @@ class HomePage extends StatelessWidget {
           ],
           _DailyActivityBar(
             completedHabits: completedHabits,
+            totalHabits: habitKeys.length,
             points: points,
             steps: (data['steps'] as num?)?.toInt(),
             meters: (data['stepMeters'] as num?)?.toInt(),
@@ -1065,6 +1070,7 @@ class _MosquePrayerCard extends StatelessWidget {
 class _DailyActivityBar extends StatelessWidget {
   const _DailyActivityBar({
     required this.completedHabits,
+    required this.totalHabits,
     required this.points,
     required this.onTap,
     this.steps,
@@ -1073,6 +1079,7 @@ class _DailyActivityBar extends StatelessWidget {
   });
 
   final int completedHabits;
+  final int totalHabits;
   final int points;
   final int? steps;
   final int? meters;
@@ -1084,7 +1091,7 @@ class _DailyActivityBar extends StatelessWidget {
     final p = context.palette;
     final detail = (steps != null && steps! > 0)
         ? '$steps خطوة  ·  ${meters ?? 0} متر  ·  ${kcal ?? 0} سعرة'
-        : 'أكملت $completedHabits من 4 عادات اليوم  ·  $points نقطة';
+        : 'أكملت $completedHabits من $totalHabits عادات اليوم  ·  $points نقطة';
 
     return SurfaceCard(
       radius: 20,

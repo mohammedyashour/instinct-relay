@@ -145,6 +145,7 @@ class _RelayShellState extends State<RelayShell> {
 
   void _go(String page) {
     if (_page == page) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     HapticFeedback.selectionClick();
     setState(() => _page = page);
     _refresh();
@@ -223,13 +224,14 @@ class _RelayShellState extends State<RelayShell> {
       },
       child: Scaffold(
         body: SafeArea(
-          child: AnimatedSwitcher(
+          child: TweenAnimationBuilder<double>(
+            key: ValueKey(_page),
+            tween: Tween(begin: 0.0, end: 1.0),
             duration: RelayMotion.fast,
-            switchInCurve: RelayMotion.easeOut,
-            switchOutCurve: RelayMotion.easeOut,
-            transitionBuilder: (child, anim) =>
-                FadeTransition(opacity: anim, child: child),
-            child: KeyedSubtree(key: ValueKey(_page), child: page),
+            curve: RelayMotion.easeOut,
+            builder: (context, opacity, child) =>
+                Opacity(opacity: opacity, child: child),
+            child: page,
           ),
         ),
         bottomNavigationBar: hideNavBar
