@@ -31,9 +31,8 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDirs("../../app/src")
-            java.exclude("**/MainActivity.java")
-            res.srcDirs("../../app/res", "src/main/res")
+            java.directories.add("../../app/src")
+            res.directories.addAll(listOf("../../app/res", "src/main/res"))
         }
     }
 
