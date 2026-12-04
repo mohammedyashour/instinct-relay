@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../services/relay_api.dart';
 import '../theme/app_theme.dart';
 import '../widgets/fanak_mascot.dart';
-import '../widgets/fanak_state.dart';
 import '../widgets/ui_kit.dart';
 
 class HomePage extends StatelessWidget {
@@ -47,9 +46,11 @@ class HomePage extends StatelessWidget {
         ? Map<String, dynamic>.from(data['prayer'] as Map)
         : <String, dynamic>{};
     final prayerNames =
-        (prayer['names'] as List?)?.cast<String>() ?? const <String>[];
+        (prayer['names'] as List?)?.map((e) => e.toString()).toList() ??
+        const <String>[];
     final prayerTimes =
-        (prayer['times'] as List?)?.cast<String>() ?? const <String>[];
+        (prayer['times'] as List?)?.map((e) => e.toString()).toList() ??
+        const <String>[];
 
     return RefreshIndicator(
       color: p.emerald,
@@ -64,12 +65,8 @@ class HomePage extends StatelessWidget {
           const SizedBox(height: 20),
           _HeroBannerCard(
             onStartTap: () => onOpen('chat'),
-          ),
-          const SizedBox(height: 12),
-          _PetHeroCard(
             points: points,
-            mood: fanakMoodFor(data),
-            onTap: () => onOpen('pet'),
+            onPetTap: () => onOpen('pet'),
           ),
           const SizedBox(height: 12),
           _PhoenixCard(onTap: () => onOpen('phoenix')),
@@ -234,100 +231,6 @@ class HomePage extends StatelessWidget {
   }
 }
 
-class _PetHeroCard extends StatelessWidget {
-  const _PetHeroCard({
-    required this.points,
-    required this.mood,
-    required this.onTap,
-  });
-
-  final int points;
-  final FanakMood mood;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final level = FanakProgression.levelOf(points);
-    final toNext = FanakProgression.pointsToNext(points);
-    return PressableScale(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [p.heroStart, p.heroMid, p.heroEnd],
-          ),
-          borderRadius: BorderRadius.circular(26),
-        ),
-        child: Row(
-          children: [
-            FanakMascot(points: points, mood: mood, size: 130),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'فنك، رفيقك',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'المستوى $level · ${FanakProgression.titleForLevel(level)}',
-                    style: const TextStyle(
-                      color: Color(0xFF7AF0BE),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: FanakProgression.progressToNext(points),
-                      minHeight: 8,
-                      backgroundColor: Colors.white.withValues(alpha: 0.22),
-                      valueColor: const AlwaysStoppedAnimation(Color(0xFF7AF0BE)),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    toNext == null ? '$points نقطة' : '$points نقطة · باقي $toNext',
-                    style: const TextStyle(color: Color(0xFFD5EFE3), fontSize: 11.5),
-                  ),
-                  const SizedBox(height: 10),
-                  const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'افتح صفحة فنك',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      SizedBox(width: 5),
-                      Icon(Icons.arrow_back_rounded, color: Colors.white, size: 15),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _StepsCard extends StatelessWidget {
   const _StepsCard({
     required this.steps,
@@ -356,7 +259,11 @@ class _StepsCard extends StatelessWidget {
               color: p.mintSoft,
               borderRadius: BorderRadius.circular(15),
             ),
-            child: Icon(Icons.directions_walk_rounded, color: p.emerald, size: 25),
+            child: Icon(
+              Icons.directions_walk_rounded,
+              color: p.emerald,
+              size: 25,
+            ),
           ),
           const SizedBox(width: 13),
           Expanded(
@@ -365,7 +272,11 @@ class _StepsCard extends StatelessWidget {
               children: [
                 Text(
                   'الخطوات اليوم',
-                  style: TextStyle(color: p.ink, fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    color: p.ink,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -496,9 +407,15 @@ class _HeaderRow extends StatelessWidget {
 }
 
 class _HeroBannerCard extends StatelessWidget {
-  const _HeroBannerCard({required this.onStartTap});
+  const _HeroBannerCard({
+    required this.onStartTap,
+    required this.points,
+    required this.onPetTap,
+  });
 
   final VoidCallback onStartTap;
+  final int points;
+  final VoidCallback onPetTap;
 
   @override
   Widget build(BuildContext context) {
@@ -548,12 +465,16 @@ class _HeroBannerCard extends StatelessWidget {
                         children: [
                           Text('✨', style: TextStyle(fontSize: 11)),
                           SizedBox(width: 4),
-                          Text(
-                            'مساعدك الشخصي',
-                            style: TextStyle(
-                              color: Color(0xFFE5F6EE),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: Text(
+                              'مساعدك الشخصي',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Color(0xFFE5F6EE),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
@@ -597,7 +518,9 @@ class _HeroBannerCard extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: const Color(0xFF199573),
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(
+                            RelayStyle.radiusCard,
+                          ),
                           border: Border.all(
                             color: Colors.white.withValues(alpha: 0.22),
                           ),
@@ -623,6 +546,34 @@ class _HeroBannerCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onPetTap,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'المستوى ${FanakProgression.levelOf(points)} · ${FanakProgression.titleForLevel(FanakProgression.levelOf(points))}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF7AF0BE),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.chevron_left_rounded,
+                            color: Color(0xFF7AF0BE),
+                            size: 16,
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -633,7 +584,8 @@ class _HeroBannerCard extends StatelessWidget {
           end: 4,
           bottom: 0,
           top: -26,
-          child: IgnorePointer(
+          child: GestureDetector(
+            onTap: onPetTap,
             child: ClipRRect(
               borderRadius: const BorderRadius.only(
                 bottomLeft: Radius.circular(26),
@@ -653,11 +605,7 @@ class _HeroBannerCard extends StatelessWidget {
 }
 
 class _HeroWavePainter extends CustomPainter {
-  _HeroWavePainter({
-    required this.start,
-    required this.mid,
-    required this.end,
-  });
+  _HeroWavePainter({required this.start, required this.mid, required this.end});
 
   final Color start;
   final Color mid;
@@ -771,7 +719,7 @@ class _StatusRow extends StatelessWidget {
         children: [
           Expanded(
             child: SurfaceCard(
-              radius: 20,
+              radius: RelayStyle.radiusTile,
               padding: const EdgeInsets.all(13),
               onTap: onToggleService,
               child: Row(
@@ -846,7 +794,7 @@ class _StatusRow extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: SurfaceCard(
-              radius: 20,
+              radius: RelayStyle.radiusTile,
               padding: const EdgeInsets.all(13),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -972,7 +920,7 @@ class _MosquePrayerCard extends StatelessWidget {
     final count = names.length < times.length ? names.length : times.length;
     final list = <({String name, String time})>[];
     for (var i = 0; i < count; i++) {
-      if (count == 6 && i == 1 && names[i] == 'الشروق') continue;
+      if (names[i] == 'الشروق') continue;
       list.add((name: names[i], time: times[i]));
     }
     return list;
@@ -1023,8 +971,14 @@ class _MosquePrayerCard extends StatelessWidget {
     final weekday = _weekdays[(now.weekday - 1).clamp(0, 6)];
     final dateStr =
         '$weekday ${now.day.toString().padLeft(2, '0')}-${now.month.toString().padLeft(2, '0')}-${now.year}';
-    final remH = ((next?.remainingMinutes ?? 0) ~/ 60).toString().padLeft(2, '0');
-    final remM = ((next?.remainingMinutes ?? 0) % 60).toString().padLeft(2, '0');
+    final remH = ((next?.remainingMinutes ?? 0) ~/ 60).toString().padLeft(
+      2,
+      '0',
+    );
+    final remM = ((next?.remainingMinutes ?? 0) % 60).toString().padLeft(
+      2,
+      '0',
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -1033,7 +987,7 @@ class _MosquePrayerCard extends StatelessWidget {
           end: Alignment.bottomLeft,
           colors: [p.heroStart, p.prayerBg, const Color(0xFF053328)],
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(RelayStyle.radiusCard),
         boxShadow: [
           BoxShadow(
             color: p.heroStart.withValues(alpha: p.isDark ? 0.45 : 0.22),
@@ -1043,7 +997,7 @@ class _MosquePrayerCard extends StatelessWidget {
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(RelayStyle.radiusCard),
         child: Stack(
           children: [
             PositionedDirectional(
@@ -1056,6 +1010,10 @@ class _MosquePrayerCard extends StatelessWidget {
                   width: 170,
                   fit: BoxFit.cover,
                   alignment: Alignment.centerLeft,
+                  errorBuilder: (_, _, _) => const SizedBox(
+                    width: 170,
+                    child: CustomPaint(painter: _MosquePainter()),
+                  ),
                 ),
               ),
             ),
@@ -1289,10 +1247,11 @@ class _DailyActivityBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final detail = 'أكملت $completedHabits من $totalHabits عادات اليوم  ·  $points نقطة';
+    final detail =
+        'أكملت $completedHabits من $totalHabits عادات اليوم  ·  $points نقطة';
 
     return SurfaceCard(
-      radius: 20,
+      radius: RelayStyle.radiusTile,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       onTap: onTap,
       child: Row(
@@ -1324,10 +1283,7 @@ class _DailyActivityBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  detail,
-                  style: TextStyle(fontSize: 12, color: p.muted),
-                ),
+                Text(detail, style: TextStyle(fontSize: 12, color: p.muted)),
               ],
             ),
           ),
@@ -1388,19 +1344,19 @@ class _SectionMenuCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return SurfaceCard(
-      radius: 18,
+      radius: RelayStyle.radiusTile,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       onTap: onTap,
       child: Row(
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               color: p.mintSoft,
-              borderRadius: BorderRadius.circular(12),
+              shape: BoxShape.circle,
             ),
-            child: Icon(icon, color: iconColor, size: 20),
+            child: Icon(icon, color: iconColor, size: 22),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1447,7 +1403,7 @@ class _SyncBannerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return SurfaceCard(
-      radius: 18,
+      radius: RelayStyle.radiusTile,
       color: p.surfaceAlt,
       borderColor: p.emerald.withValues(alpha: 0.16),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
@@ -1499,19 +1455,19 @@ class _ShortcutPillCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return SurfaceCard(
-      radius: 18,
+      radius: RelayStyle.radiusTile,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       onTap: onTap,
       child: Row(
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               color: accent.withValues(alpha: p.isDark ? 0.22 : 0.12),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, color: accent, size: 19),
+            child: Icon(icon, color: accent, size: 22),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1543,4 +1499,70 @@ class _ShortcutPillCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Simple code-drawn mosque (dome, minaret, sunset glow). Used when the PNG
+/// asset is missing, and replaced by the PNG when it is present.
+class _MosquePainter extends CustomPainter {
+  const _MosquePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    canvas.drawCircle(
+      Offset(w * 0.55, h * 0.62),
+      w * 0.38,
+      Paint()
+        ..shader =
+            const RadialGradient(colors: [Color(0x66FFB35C), Color(0x00FFB35C)])
+                .createShader(
+                  Rect.fromCircle(
+                    center: Offset(w * 0.55, h * 0.62),
+                    radius: w * 0.38,
+                  ),
+                ),
+    );
+    final body = Paint()..color = const Color(0xFF0A3F33);
+    final trim = Paint()..color = const Color(0xFF1B7A62);
+    // main hall
+    canvas.drawRect(
+      Rect.fromLTWH(w * 0.30, h * 0.66, w * 0.50, h * 0.34),
+      body,
+    );
+    // dome
+    final dome = Path()
+      ..moveTo(w * 0.36, h * 0.66)
+      ..quadraticBezierTo(w * 0.55, h * 0.28, w * 0.74, h * 0.66)
+      ..close();
+    canvas.drawPath(dome, body);
+    canvas.drawPath(
+      dome,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = trim.color,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(w * 0.545, h * 0.22, w * 0.01, h * 0.1),
+      trim,
+    );
+    // minaret
+    canvas.drawRect(
+      Rect.fromLTWH(w * 0.12, h * 0.34, w * 0.07, h * 0.66),
+      body,
+    );
+    final cap = Path()
+      ..moveTo(w * 0.11, h * 0.34)
+      ..lineTo(w * 0.155, h * 0.2)
+      ..lineTo(w * 0.20, h * 0.34)
+      ..close();
+    canvas.drawPath(cap, body);
+    canvas.drawRect(
+      Rect.fromLTWH(w * 0.10, h * 0.46, w * 0.11, h * 0.025),
+      trim,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

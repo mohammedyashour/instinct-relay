@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'widgets/app_poller.dart';
 import 'widgets/fanak_mascot.dart';
 import 'screens/account_page.dart';
 import 'screens/auth_page.dart';
@@ -26,6 +27,7 @@ import 'screens/steps_page.dart';
 import 'services/relay_api.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
+import 'widgets/ui_kit.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,7 +60,10 @@ class _InstinctRelayAppState extends State<InstinctRelayApp> {
         debugShowCheckedModeBanner: false,
         themeMode: _theme.mode,
         theme: buildRelayTheme(Brightness.light, paletteId: _theme.paletteId),
-        darkTheme: buildRelayTheme(Brightness.dark, paletteId: _theme.paletteId),
+        darkTheme: buildRelayTheme(
+          Brightness.dark,
+          paletteId: _theme.paletteId,
+        ),
         locale: const Locale('ar'),
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: const [
@@ -110,7 +115,7 @@ class _RelayShellState extends State<RelayShell> {
   bool _prompted = false;
   Map<String, dynamic> _data = {};
   bool _loading = true;
-  Timer? _refreshTimer;
+  AppPoller? _poller;
 
   /// Bottom bar slots, first = right-most in RTL. The middle slot is the raised chat button.
   static const _navKeys = ['home', 'reminders', 'chat', 'habits', 'settings'];
@@ -120,15 +125,12 @@ class _RelayShellState extends State<RelayShell> {
     super.initState();
     _checkGate();
     _refresh();
-    _refreshTimer = Timer.periodic(
-      const Duration(seconds: 10),
-      (_) => _refresh(),
-    );
+    _poller = AppPoller(const Duration(seconds: 20), _refresh);
   }
 
   @override
   void dispose() {
-    _refreshTimer?.cancel();
+    _poller?.dispose();
     super.dispose();
   }
 
@@ -151,10 +153,12 @@ class _RelayShellState extends State<RelayShell> {
           _gate = 'app';
         }
       });
-    } on PlatformException {
-      if (mounted) setState(() => _gate = 'app');
     } on MissingPluginException {
+      // No native side (tests, desktop preview): show the app.
       if (mounted) setState(() => _gate = 'app');
+    } on PlatformException {
+      // A real native failure must not skip login: offer a retry.
+      if (mounted) setState(() => _gate = 'error');
     }
   }
 
@@ -188,7 +192,6 @@ class _RelayShellState extends State<RelayShell> {
   }
 
   Future<void> _skipPair() async {
-    await RelayApi.preference('pair_skipped', true).catchError((_) => false);
     if (mounted) setState(() => _gate = 'app');
   }
 
@@ -217,20 +220,20 @@ class _RelayShellState extends State<RelayShell> {
   }
 
   static String _pageTitle(String page) => switch (page) {
-        'home' => 'الرئيسية',
-        'reminders' => 'التذكيرات',
-        'habits' => 'العادات',
-        'settings' => 'الإعدادات',
-        'memory' => 'الذاكرة',
-        'log' => 'سجل الأوامر',
-        'models' => 'النماذج',
-        'account' || 'auth' || 'auth_recover' || 'pair' => 'الحساب',
-        'profile_edit' => 'البيانات الشخصية',
-        'pet' => 'فنك',
-        'steps' => 'الخطوات',
-        'levels' => 'المستويات',
-        _ => 'Instinct Relay',
-      };
+    'home' => 'الرئيسية',
+    'reminders' => 'التذكيرات',
+    'habits' => 'العادات',
+    'settings' => 'الإعدادات',
+    'memory' => 'الذاكرة',
+    'log' => 'سجل الأوامر',
+    'models' => 'النماذج',
+    'account' || 'auth' || 'auth_recover' || 'pair' => 'الحساب',
+    'profile_edit' => 'البيانات الشخصية',
+    'pet' => 'فنك',
+    'steps' => 'الخطوات',
+    'levels' => 'المستويات',
+    _ => 'Instinct Relay',
+  };
 
   String _backTarget() {
     return switch (_page) {
@@ -264,6 +267,30 @@ class _RelayShellState extends State<RelayShell> {
               onDone: () => setState(() => _gate = 'app'),
               onSkip: _skipPair,
             ),
+            'error' => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.error_outline_rounded, size: 44),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'تعذر التحقق من حسابك. حاول مرة ثانية.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton(
+                      onPressed: () {
+                        setState(() => _gate = 'loading');
+                        _checkGate();
+                      },
+                      child: const Text('إعادة المحاولة'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             _ => const Center(child: CircularProgressIndicator()),
           },
         ),
@@ -275,7 +302,12 @@ class _RelayShellState extends State<RelayShell> {
     }
     final activeIndex = _navKeys.indexOf(_page);
     final selectedIndex = switch (_page) {
-      'models' || 'account' || 'auth' || 'auth_recover' || 'profile_edit' || 'pair' => 4,
+      'models' ||
+      'account' ||
+      'auth' ||
+      'auth_recover' ||
+      'profile_edit' ||
+      'pair' => 4,
       'memory' || 'log' || 'pet' || 'levels' || 'steps' => 0,
       'phoenix' => 2,
       _ => activeIndex < 0 ? 0 : activeIndex,
@@ -337,8 +369,7 @@ class _RelayShellState extends State<RelayShell> {
       ),
       'account' => AccountPage(
         onBack: () => _go('settings'),
-        onOpenAuth: (mode) =>
-            _go(mode == 'recover' ? 'auth_recover' : 'auth'),
+        onOpenAuth: (mode) => _go(mode == 'recover' ? 'auth_recover' : 'auth'),
         onOpenProfile: () => _go('profile_edit'),
         onOpenPair: () => _go('pair'),
         onChanged: () {
@@ -358,7 +389,10 @@ class _RelayShellState extends State<RelayShell> {
     };
 
     final hideNavBar = _page == 'phoenix';
-    final showTopBar = _page != 'phoenix' && _page != 'chat' && _page != 'notifications' &&
+    final showTopBar =
+        _page != 'phoenix' &&
+        _page != 'chat' &&
+        _page != 'notifications' &&
         _page != 'pet' &&
         _page != 'levels' &&
         _page != 'steps';
@@ -378,27 +412,29 @@ class _RelayShellState extends State<RelayShell> {
             _go(key);
           },
         ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              if (showTopBar)
-                _TopBar(
-                  title: _pageTitle(_page),
-                  onMenu: () => _scaffoldKey.currentState?.openEndDrawer(),
-                  onNotifications: () => _go('notifications'),
+        body: RelayBackdrop(
+          child: SafeArea(
+            child: Column(
+              children: [
+                if (showTopBar)
+                  _TopBar(
+                    title: _pageTitle(_page),
+                    onMenu: () => _scaffoldKey.currentState?.openEndDrawer(),
+                    onNotifications: () => _go('notifications'),
+                  ),
+                Expanded(
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(_page),
+                    tween: Tween(begin: 0.0, end: 1.0),
+                    duration: RelayMotion.fast,
+                    curve: RelayMotion.easeOut,
+                    builder: (context, opacity, child) =>
+                        Opacity(opacity: opacity, child: child),
+                    child: page,
+                  ),
                 ),
-              Expanded(
-                child: TweenAnimationBuilder<double>(
-                  key: ValueKey(_page),
-                  tween: Tween(begin: 0.0, end: 1.0),
-                  duration: RelayMotion.fast,
-                  curve: RelayMotion.easeOut,
-                  builder: (context, opacity, child) =>
-                      Opacity(opacity: opacity, child: child),
-                  child: page,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         bottomNavigationBar: hideNavBar
@@ -413,6 +449,7 @@ class _RelayShellState extends State<RelayShell> {
   }
 }
 
+/// Flat bottom bar, five equal tabs. The active tab sits in a soft green pill.
 class _ModernBottomNav extends StatelessWidget {
   const _ModernBottomNav({
     required this.selectedIndex,
@@ -426,8 +463,12 @@ class _ModernBottomNav extends StatelessWidget {
 
   static const _items = [
     (Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
-    (Icons.notifications_none_rounded, Icons.notifications_rounded, 'التذكيرات'),
-    (Icons.chat_bubble_rounded, Icons.chat_bubble_rounded, 'المحادثة'), // center, raised
+    (
+      Icons.notifications_none_rounded,
+      Icons.notifications_rounded,
+      'التذكيرات',
+    ),
+    (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'المحادثة'),
     (Icons.check_rounded, Icons.check_circle_rounded, 'العادات'),
     (Icons.settings_outlined, Icons.settings_rounded, 'الإعدادات'),
   ];
@@ -435,6 +476,7 @@ class _ModernBottomNav extends StatelessWidget {
   Widget _tab(int i) {
     final item = _items[i];
     final active = i == selectedIndex;
+    final fg = active ? palette.emerald : palette.muted;
     return Expanded(
       child: Semantics(
         button: true,
@@ -443,94 +485,35 @@ class _ModernBottomNav extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => onSelect(i),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: RelayMotion.fast,
-                curve: RelayMotion.easeOut,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                decoration: BoxDecoration(
-                  color: active ? palette.mintSoft : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  active ? item.$2 : item.$1,
-                  size: 22,
-                  color: active ? palette.emerald : palette.muted,
-                ),
+          child: Center(
+            child: AnimatedContainer(
+              duration: RelayMotion.fast,
+              curve: RelayMotion.easeOut,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: active ? palette.mintSoft : Colors.transparent,
+                borderRadius: BorderRadius.circular(18),
               ),
-              const SizedBox(height: 3),
-              Text(
-                item.$3,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                  color: active ? palette.emerald : palette.muted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Label slot under the raised button (the button itself is drawn above the bar so it stays tappable).
-  Widget _centerLabel() {
-    final active = selectedIndex == 2;
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onSelect(2),
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Text(
-              'المحادثة',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                color: active ? palette.emerald : palette.muted,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(active ? item.$2 : item.$1, size: 23, color: fg),
+                  const SizedBox(height: 2),
+                  Text(
+                    item.$3,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                      color: fg,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _centerButton() {
-    return Semantics(
-      button: true,
-      selected: selectedIndex == 2,
-      label: 'المحادثة',
-      child: GestureDetector(
-        onTap: () => onSelect(2),
-        child: Container(
-          width: 60,
-          height: 60,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: [palette.emerald, palette.emeraldDeep],
-            ),
-            border: Border.all(color: palette.surface, width: 4),
-            boxShadow: [
-              BoxShadow(
-                color: palette.emerald.withValues(alpha: 0.35),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          child: const Icon(Icons.chat_bubble_rounded, color: Colors.white, size: 26),
         ),
       ),
     );
@@ -539,34 +522,26 @@ class _ModernBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return SizedBox(
-      height: 68 + 24 + bottom,
-      child: Stack(
-        alignment: Alignment.topCenter,
-        children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 68 + bottom,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(6, 6, 6, 6 + bottom),
-              decoration: BoxDecoration(
-                color: palette.surface,
-                border: Border(top: BorderSide(color: palette.line)),
-              ),
-              child: Row(
-                children: [_tab(0), _tab(1), _centerLabel(), _tab(3), _tab(4)],
-              ),
-            ),
-          ),
-          Positioned(top: 0, child: _centerButton()),
-        ],
+    return Container(
+      height: 72 + bottom,
+      padding: EdgeInsets.fromLTRB(8, 6, 8, 6 + bottom),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        boxShadow: palette.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: const Color(0xFF0A241B).withValues(alpha: 0.08),
+                  blurRadius: 24,
+                  offset: const Offset(0, -6),
+                ),
+              ],
       ),
+      child: Row(children: [for (var i = 0; i < _items.length; i++) _tab(i)]),
     );
   }
 }
-
 
 /// Top bar: hamburger on the physical left, notifications on the physical right.
 class _TopBar extends StatelessWidget {
@@ -584,22 +559,22 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     Widget btn(IconData icon, String label, VoidCallback onTap) => Semantics(
-          button: true,
-          label: label,
-          child: IconButton(
-            onPressed: () {
-              HapticFeedback.selectionClick();
-              onTap();
-            },
-            tooltip: label,
-            icon: Icon(icon, color: p.ink),
-            style: IconButton.styleFrom(
-              backgroundColor: p.surface,
-              side: BorderSide(color: p.line),
-              fixedSize: const Size(44, 44),
-            ),
-          ),
-        );
+      button: true,
+      label: label,
+      child: IconButton(
+        onPressed: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        tooltip: label,
+        icon: Icon(icon, color: p.ink),
+        style: IconButton.styleFrom(
+          backgroundColor: p.surface,
+          side: BorderSide(color: p.line),
+          fixedSize: const Size(44, 44),
+        ),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
       child: Directionality(

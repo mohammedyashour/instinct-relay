@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
+import '../services/safe_call.dart';
 import '../theme/app_theme.dart';
 import '../widgets/fanak_mascot.dart';
 import '../widgets/ui_kit.dart';
@@ -335,7 +336,10 @@ class HabitsPage extends StatelessWidget {
                     PressableScale(
                       onTap: () async {
                         HapticFeedback.selectionClick();
-                        await RelayApi.setHabit(keys[i], isRest ? 0 : 2);
+                        await safeCall(
+                          () => RelayApi.setHabit(keys[i], isRest ? 0 : 2),
+                          <String, dynamic>{},
+                        );
                         onChanged();
                       },
                       child: Tooltip(
@@ -364,7 +368,10 @@ class HabitsPage extends StatelessWidget {
                   PressableScale(
                     onTap: () async {
                       HapticFeedback.mediumImpact();
-                      await RelayApi.setHabit(keys[i], isDone ? 0 : 1);
+                      await safeCall(
+                        () => RelayApi.setHabit(keys[i], isDone ? 0 : 1),
+                        <String, dynamic>{},
+                      );
                       onChanged();
                     },
                     child: AnimatedContainer(

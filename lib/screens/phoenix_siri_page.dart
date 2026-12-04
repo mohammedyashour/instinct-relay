@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
+import '../widgets/app_poller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
 
@@ -21,7 +22,7 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _orbController;
   final _textController = TextEditingController();
-  Timer? _pollTimer;
+  AppPoller? _poller;
 
   Map<String, dynamic> _state = {};
   String _localState = 'idle';
@@ -44,17 +45,14 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
       duration: const Duration(milliseconds: 4200),
     )..repeat();
     _load();
-    _pollTimer = Timer.periodic(
-      const Duration(milliseconds: 550),
-      (_) => _load(),
-    );
+    _poller = AppPoller(const Duration(milliseconds: 1000), _load);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stopMic(); // the mic belongs to this page only
-    _pollTimer?.cancel();
+    _poller?.dispose();
     _orbController.dispose();
     _textController.dispose();
     super.dispose();
@@ -618,7 +616,9 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
                     ),
                     const SizedBox(width: 8),
                     PressableScale(
-                      onTap: _sending ? null : () => _askText(),
+                      onTap: () {
+                        if (!_sending) _askText();
+                      },
                       child: Container(
                         width: 46,
                         height: 46,

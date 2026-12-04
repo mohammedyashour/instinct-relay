@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
+import '../services/safe_call.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
 
@@ -27,27 +28,45 @@ class _RemindersPageState extends State<RemindersPage> {
   }
 
   Future<void> _load() async {
-    final values = await RelayApi.collection('rem');
+    final values = await safeCall(
+      () => RelayApi.collection('rem'),
+      List<Map<String, dynamic>>.from(_items),
+    );
     if (mounted) setState(() => _items = values);
+  }
+
+  static String _id(Map<String, dynamic> m) =>
+      m['id'] != null ? 'id:${m['id']}' : '${m['text']}|${m['due']}';
+
+  /// Re-reads the native list, applies one change to it, and saves. This
+  /// keeps reminders created elsewhere (voice, WhatsApp) instead of
+  /// overwriting them with this page's stale copy.
+  Future<void> _mutate(void Function(List<Map<String, dynamic>> fresh) apply) async {
+    final fresh = await safeCall(
+      () => RelayApi.collection('rem'),
+      List<Map<String, dynamic>>.from(_items),
+    );
+    apply(fresh);
+    await safeCall(() => RelayApi.saveCollection('rem', fresh), null);
+    if (mounted) setState(() => _items = fresh);
   }
 
   Future<void> _toggleDone(Map<String, dynamic> target) async {
     HapticFeedback.selectionClick();
-    final idx = _items.indexOf(target);
-    if (idx < 0) return;
-    final updated = Map<String, dynamic>.from(target);
-    updated['done'] = !(target['done'] == true);
-    _items[idx] = updated;
-    setState(() {});
-    await RelayApi.saveCollection('rem', _items);
+    final key = _id(target);
+    final wantDone = !(target['done'] == true);
+    await _mutate((fresh) {
+      final idx = fresh.indexWhere((m) => _id(m) == key);
+      if (idx < 0) return;
+      fresh[idx] = {...fresh[idx], 'done': wantDone};
+    });
     widget.onChanged();
   }
 
   Future<void> _deleteItem(Map<String, dynamic> target) async {
     HapticFeedback.lightImpact();
-    _items.remove(target);
-    setState(() {});
-    await RelayApi.saveCollection('rem', _items);
+    final key = _id(target);
+    await _mutate((fresh) => fresh.removeWhere((m) => _id(m) == key));
     widget.onChanged();
   }
 
@@ -228,14 +247,13 @@ class _RemindersPageState extends State<RemindersPage> {
 
     if (accepted == true && text.text.trim().isNotEmpty) {
       HapticFeedback.mediumImpact();
-      _items.add({
+      final entry = {
         'text': text.text.trim(),
         'due': due.millisecondsSinceEpoch ~/ 1000,
         'done': false,
         'mode': 'notify',
-      });
-      await RelayApi.saveCollection('rem', _items);
-      await _load();
+      };
+      await _mutate((fresh) => fresh.add(entry));
       widget.onChanged();
     }
     text.dispose();
@@ -329,7 +347,9 @@ class _RemindersPageState extends State<RemindersPage> {
                       return Center(
                         child: TextButton.icon(
                           onPressed: () async {
-                            await RelayApi.clearFinishedReminders();
+                            await safeCall(() async {
+                              await RelayApi.clearFinishedReminders();
+                            }, null);
                             await _load();
                             widget.onChanged();
                           },

@@ -69,7 +69,7 @@ class SurfaceCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.margin,
-    this.radius = 22,
+    this.radius = RelayStyle.radiusCard,
     this.color,
     this.borderColor,
     this.onTap,
@@ -93,16 +93,10 @@ class SurfaceCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: color ?? p.surface,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor ?? p.line),
-        boxShadow: p.isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: const Color(0xFF0A241B).withValues(alpha: 0.035),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+        border: borderColor != null
+            ? Border.all(color: borderColor!)
+            : (p.isDark ? Border.all(color: p.line) : null),
+        boxShadow: p.isDark ? null : RelayStyle.softShadow,
       ),
       child: Material(
         color: Colors.transparent,
@@ -202,13 +196,28 @@ class SectionTitle extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: p.ink,
-                ),
+              Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 18,
+                    margin: const EdgeInsetsDirectional.only(end: 8),
+                    decoration: BoxDecoration(
+                      color: p.emeraldGlow,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: p.ink,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 2),
@@ -333,95 +342,101 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-class BentoTile extends StatelessWidget {
-  const BentoTile({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.accent,
-    required this.onTap,
-    this.badge,
-  });
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color accent;
-  final VoidCallback onTap;
-  final String? badge;
+/// Shared shape and shadow tokens for the card style.
+abstract final class RelayStyle {
+  static const double radiusCard = 26;
+  static const double radiusTile = 22;
+  static const double radiusPill = 999;
+
+  static List<BoxShadow> get softShadow => [
+        BoxShadow(
+          color: const Color(0xFF0A241B).withValues(alpha: 0.06),
+          blurRadius: 24,
+          offset: const Offset(0, 10),
+        ),
+        BoxShadow(
+          color: const Color(0xFF0A241B).withValues(alpha: 0.04),
+          blurRadius: 6,
+          offset: const Offset(0, 2),
+        ),
+      ];
+}
+
+/// Screen background: a light mint gradient (plain canvas in dark mode).
+class RelayBackdrop extends StatelessWidget {
+  const RelayBackdrop({super.key, required this.child});
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return SurfaceCard(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.canvas,
+        gradient: p.isDark
+            ? null
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color.lerp(p.canvas, Colors.white, 0.55)!,
+                  p.canvas,
+                  Color.lerp(p.canvas, p.mintSoft, 0.6)!,
+                ],
+              ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Small rounded green action button with an optional arrow ("عرض", "ابدأ").
+class PillButton extends StatelessWidget {
+  const PillButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon = Icons.arrow_back_rounded,
+    this.light = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final IconData? icon;
+
+  /// True on a dark green surface (white-tinted pill).
+  final bool light;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final bg = light ? const Color(0xFF199573) : p.emerald;
+    final fg = p.isDark && !light ? const Color(0xFF06251C) : Colors.white;
+    return PressableScale(
       onTap: onTap,
-      radius: 22,
-      padding: const EdgeInsets.all(15),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: p.isDark ? 0.2 : 0.12),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(icon, color: accent, size: 21),
-              ),
-              const Spacer(),
-              if (badge != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    badge!,
-                    style: TextStyle(
-                      color: accent,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 11,
-                    ),
-                  ),
-                )
-              else
-                Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  size: 14,
-                  color: p.muted.withValues(alpha: 0.6),
-                ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(RelayStyle.radiusPill),
+          border: light
+              ? Border.all(color: Colors.white.withValues(alpha: 0.22))
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w800),
+            ),
+            if (icon != null) ...[
+              const SizedBox(width: 6),
+              Icon(icon, size: 15, color: fg),
             ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
-                  color: p.ink,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: p.muted),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

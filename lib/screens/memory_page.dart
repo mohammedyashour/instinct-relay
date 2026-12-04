@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
+import '../services/safe_call.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
 
@@ -25,7 +26,7 @@ class _MemoryPageState extends State<MemoryPage> {
   }
 
   Future<void> _load() async {
-    final value = await RelayApi.memory();
+    final value = await safeCall<Object?>(RelayApi.memory, null);
     if (!mounted) return;
     setState(() {
       _memory = value is Map ? Map<String, dynamic>.from(value) : null;
@@ -56,7 +57,9 @@ class _MemoryPageState extends State<MemoryPage> {
       ),
     );
     if (confirmed == true) {
-      await RelayApi.clearMemory();
+      await safeCall(() async {
+        await RelayApi.clearMemory();
+      }, null);
       await _load();
     }
   }

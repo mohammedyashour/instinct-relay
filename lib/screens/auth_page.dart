@@ -346,7 +346,9 @@ class _AuthPageState extends State<AuthPage> {
               children: [
                 if (_mode != AuthViewMode.recover) ...[
                   PressableScale(
-                    onTap: _busy ? null : _googleSignIn,
+                    onTap: () {
+                      if (!_busy) _googleSignIn();
+                    },
                     child: Container(
                       height: 52,
                       decoration: BoxDecoration(

@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
 import '../theme/app_theme.dart';
+import '../services/safe_call.dart';
+import '../widgets/app_poller.dart';
 import '../widgets/fanak_mascot.dart';
 import '../widgets/ui_kit.dart';
 
@@ -34,7 +36,7 @@ class _ChatPageState extends State<ChatPage> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
   List<Map<String, dynamic>> _items = [];
-  Timer? _timer;
+  AppPoller? _poller;
   bool _sending = false;
   bool _initialLoad = true;
   ChatMode _mode = ChatMode.instinct;
@@ -53,14 +55,17 @@ class _ChatPageState extends State<ChatPage> {
   void initState() {
     super.initState();
     _load();
-    RelayApi.getMirror().then((v) {
+    safeCall(RelayApi.getMirror, false).then((v) {
       if (mounted) setState(() => _mirror = v);
-    }).catchError((_) {});
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _load());
+    });
+    _poller = AppPoller(const Duration(seconds: 8), _load);
   }
 
   Future<void> _load() async {
-    final items = await RelayApi.collection('chat');
+    final items = await safeCall(
+      () => RelayApi.collection('chat'),
+      List<Map<String, dynamic>>.from(_items),
+    );
     if (!mounted) return;
     final hadNew = items.length != _items.length;
     final nearBottom = !_scroll.hasClients ||
@@ -99,9 +104,10 @@ class _ChatPageState extends State<ChatPage> {
       setState(() => _online.add({'in': false, 'text': text, 't': now}));
       _scrollDown();
       Map<String, dynamic> res = {};
-      try {
-        res = await RelayApi.phoenixAskText(text, speak: false);
-      } catch (_) {}
+      res = await safeCall(
+        () => RelayApi.phoenixAskText(text, speak: false),
+        <String, dynamic>{},
+      );
       if (!mounted) return;
       final answer = (res['answer'] ?? res['error'] ?? '').toString();
       setState(() {
@@ -115,7 +121,7 @@ class _ChatPageState extends State<ChatPage> {
       _scrollDown();
       return;
     }
-    final ok = await RelayApi.send(text);
+    final ok = await safeCall(() => RelayApi.send(text), false);
     if (!mounted) return;
     setState(() => _sending = false);
     await _load();
@@ -159,11 +165,11 @@ class _ChatPageState extends State<ChatPage> {
       if (ok != true) return;
     }
     setState(() => _mirror = want);
-    try {
+    final saved = await safeCall(() async {
       await RelayApi.setMirror(want);
-    } catch (_) {
-      if (mounted) setState(() => _mirror = !want);
-    }
+      return true;
+    }, false);
+    if (!saved && mounted) setState(() => _mirror = !want);
   }
 
   void _messageActions(Map<String, dynamic> item) {
@@ -214,7 +220,7 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _poller?.dispose();
     _controller.dispose();
     _scroll.dispose();
     super.dispose();

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
+import '../widgets/app_poller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
 
@@ -20,7 +21,7 @@ class _ModelsPageState extends State<ModelsPage> {
   int _tab = 0;
   bool _loading = true;
   Map<String, dynamic> _state = {};
-  Timer? _pollTimer;
+  AppPoller? _poller;
 
   static const _tabs = [
     ('chat', 'المحادثة'),
@@ -33,15 +34,12 @@ class _ModelsPageState extends State<ModelsPage> {
   void initState() {
     super.initState();
     _load();
-    _pollTimer = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => _tickRefresh(),
-    );
+    _poller = AppPoller(const Duration(seconds: 2), _tickRefresh);
   }
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
+    _poller?.dispose();
     super.dispose();
   }
 

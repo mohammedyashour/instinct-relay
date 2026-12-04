@@ -280,7 +280,7 @@ class _SettingsSectionPageState extends State<_SettingsSectionPage> {
                 subtitle: data['accountLinked'] == true
                     ? 'الجهاز مربوط · إصدار أو إرسال QR جديد'
                     : 'أنشئ رمز QR وأرسله لمحادثة Instinct على واتساب',
-                onTap: () => onOpen('pair_qr'),
+                onTap: () => onOpen('pair'),
               ),
               _ActionRow(
                 icon: Icons.hub_outlined,
@@ -625,7 +625,9 @@ class _SettingsSectionPageState extends State<_SettingsSectionPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'جميع بياناتك المحلية محفوظة على جهازك فقط.',
+                    ((data['appVersion'] ?? data['version'])?.toString() ?? '').isNotEmpty
+                        ? 'الإصدار ${data['appVersion'] ?? data['version']}\nجميع بياناتك المحلية محفوظة على جهازك فقط.'
+                        : 'جميع بياناتك المحلية محفوظة على جهازك فقط.',
                     style: TextStyle(
                       color: p.muted,
                       fontSize: 12.5,
