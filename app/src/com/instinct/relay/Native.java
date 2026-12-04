@@ -11,4 +11,8 @@ public class Native {
     static native long asrCreate(String encoder, String decoder, String tokens, int threads);
     static native byte[] asrDecode(long h, float[] pcm, int sampleRate);
     static native void asrFree(long h);
+    static native long visionLoad(String model, String mmproj, int nctx, int threads);
+    static native void visionCancel();
+    static native void visionFree(long h);
+    static native byte[] visionDescribe(long h, byte[] image, String prompt, int maxTokens, float temp);
 }
