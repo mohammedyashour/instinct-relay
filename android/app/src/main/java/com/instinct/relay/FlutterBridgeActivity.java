@@ -940,9 +940,11 @@ public class FlutterBridgeActivity extends FlutterActivity {
                     PairCrypto.saveDataKey(this, Mailbox.ASSISTANT, key);
                     PairChannel.setSections(this, Mailbox.ASSISTANT, Arrays.asList("cmd", "reply", "mem"));
                     getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("acct_linked", true).commit();
-                    JSONObject blob = new JSONObject().put("v", 1).put("server", PairApi.ORIGIN).put("phone_id", PairCrypto.phoneId()).put("token", token).put("key", PairCrypto.b64u(key));
+                    JSONObject blob = new JSONObject().put("v", 1).put("server", PairApi.ORIGIN).put("phone_id", PairCrypto.phoneId()).put("token", token).put("key", PairCrypto.b64u(key)).put("exp", System.currentTimeMillis() / 1000L + 600L).put("boot", 1);
                     Arrays.fill(key, (byte) 0);
                     String blobStr = "instinct-assistant1:" + PairCrypto.b64u(blob.toString().getBytes(StandardCharsets.UTF_8));
+                    Mailbox.startBootstrap(this);
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Mailbox.expireBootstrap(this), Mailbox.BOOT_TTL_MS + 2000L);
                     PollService.kick(this);
                     byte[] qrBytes = buildQrPng(blobStr);
                     if (qrBytes != null) {

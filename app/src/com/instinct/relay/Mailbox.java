@@ -24,6 +24,7 @@ final class Mailbox {
     /** One fetch. waitSec 0 = immediate (background), up to 20 only while the user is actively chatting. Returns null on success or a short code. */
     static synchronized String pollOnce(final Context c, int waitSec) {
         if (!PairApi.enabled() || !Account.linked(c)) return "off";
+        if (expireBootstrap(c)) return "bootstrap_expired";
         try {
             long after = sp(c).getLong("after", 0);
             PairApi.Result r = PairApi.boxCmd(after, Math.max(0, Math.min(20, waitSec)));
@@ -59,6 +60,7 @@ final class Mailbox {
         try {
             final JSONObject cmd = new JSONObject(new String(pt, StandardCharsets.UTF_8));
             String ty = cmd.optString("type");
+            if ("rekey".equals(ty)) { handleRekey(c, cmd); return; }
             long ts = cmd.optLong("ts", 0), now = System.currentTimeMillis() / 1000L;
             long win = ("message".equals(ty) || "remind".equals(ty) || "memory".equals(ty)) ? 86400L : 600L; // same windows as the old relay
             if (ts <= 0 || now - ts > win || ts - now > 300L) return;
@@ -68,6 +70,42 @@ final class Mailbox {
                 return;
             }
             new Handler(Looper.getMainLooper()).post(new Runnable() { @Override public void run() { PollService.execute(c, cmd); } });
+        } catch (Throwable ignored) {}
+    }
+
+    // ---- bootstrap QR: valid 10 minutes, exactly one rekey, then the QR key is dead ----
+    static final long BOOT_TTL_MS = 10 * 60 * 1000L;
+    static void startBootstrap(Context c) { sp(c).edit().putLong("boot_exp", System.currentTimeMillis() + BOOT_TTL_MS).commit(); }
+    static boolean bootstrapPending(Context c) { return sp(c).getLong("boot_exp", 0) > 0; }
+
+    /** If the bootstrap QR was never used in time: revoke its token, drop its key, unlink. Returns true if it did. */
+    static boolean expireBootstrap(final Context c) {
+        long exp = sp(c).getLong("boot_exp", 0);
+        if (exp <= 0 || System.currentTimeMillis() <= exp) return false;
+        revokeAndForget(c);
+        return true;
+    }
+    static void revokeAndForget(final Context c) {
+        sp(c).edit().remove("boot_exp").commit();
+        new Thread(new Runnable() { @Override public void run() {
+            try { PairApi.revokeAssistantToken(); } catch (Throwable ignored) {}
+            forgetLocal(c);
+        } }).start();
+    }
+
+    private static void handleRekey(Context c, JSONObject cmd) {
+        try {
+            long exp = sp(c).getLong("boot_exp", 0);
+            if (exp <= 0 || System.currentTimeMillis() > exp) return; // only while a fresh QR is pending
+            byte[][] d = PairCrypto.rekeyDerive(PairCrypto.unb64u(cmd.optString("pub")));
+            JSONObject rep = new JSONObject().put("type", "rekey_ok").put("pub", PairCrypto.b64u(d[0])).put("ts", System.currentTimeMillis() / 1000L);
+            String f = PairChannel.seal(c, ASSISTANT, "reply", "p2a", rep.toString().getBytes(StandardCharsets.UTF_8)); // still under the QR key
+            if (f == null || PairApi.boxReply(f).code != 200) return; // leave pending: the assistant can retry within the window
+            PairChannel.forget(c, ASSISTANT); // counters restart under the new key
+            PairCrypto.saveDataKey(c, ASSISTANT, d[1]);
+            PairChannel.setSections(c, ASSISTANT, java.util.Arrays.asList("cmd", "reply", "mem"));
+            java.util.Arrays.fill(d[1], (byte) 0);
+            sp(c).edit().remove("boot_exp").commit();
         } catch (Throwable ignored) {}
     }
 

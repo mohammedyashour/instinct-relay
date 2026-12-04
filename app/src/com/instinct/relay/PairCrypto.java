@@ -120,6 +120,25 @@ final class PairCrypto {
     }
 
 
+
+    /** One-time rekey: ECDH (P-256) with the assistant's ephemeral key. Returns {ourPub65, k2}. k2 = HKDF(shared, salt=phoneId, info="instinct-rekey-v1"). */
+    static byte[][] rekeyDerive(byte[] peerPub65) throws Exception {
+        if (peerPub65 == null || peerPub65.length != 65 || peerPub65[0] != 4) throw new IllegalArgumentException("bad point");
+        KeyPairGenerator g = KeyPairGenerator.getInstance("EC");
+        g.initialize(new ECGenParameterSpec("secp256r1"));
+        KeyPair kp = g.generateKeyPair();
+        ECParameterSpec spec = ((ECPublicKey) kp.getPublic()).getParams();
+        ECPoint w = new ECPoint(new BigInteger(1, Arrays.copyOfRange(peerPub65, 1, 33)), new BigInteger(1, Arrays.copyOfRange(peerPub65, 33, 65)));
+        java.security.PublicKey peer = KeyFactory.getInstance("EC").generatePublic(new ECPublicKeySpec(w, spec)); // validates the point is on the curve
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH");
+        ka.init(kp.getPrivate());
+        ka.doPhase(peer, true);
+        byte[] shared = ka.generateSecret();
+        byte[] k2 = hkdf(shared, phoneId().getBytes(StandardCharsets.UTF_8), "instinct-rekey-v1".getBytes(StandardCharsets.UTF_8), 32);
+        Arrays.fill(shared, (byte) 0);
+        return new byte[][] { point65(((ECPublicKey) kp.getPublic()).getW()), k2 };
+    }
+
     // ---- data keys at rest: AES-GCM under a non-exportable Keystore key ----
     private static SecretKey aes() throws Exception {
         KeyStore k = ks();

@@ -52,7 +52,7 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
         _blob = res['blob'].toString();
         _qrPng = bytes;
         _message =
-            'تم توليد رمز الربط! أرسله الآن إلى محادثتك مع إنستينكت على واتساب.';
+            'تم توليد رمز الربط! صالح ١٠ دقائق فقط، أبقِ التطبيق مفتوحاً وأرسله الآن إلى محادثتك مع إنستينكت على واتساب. بعد أن يقرأه إنستينكت يُستبدل بمفتاح جديد ولا يعود الرمز صالحاً.';
         _isError = false;
       } else {
         _message = res['message']?.toString() ?? 'تعذّر إنشاء رمز الربط.';
