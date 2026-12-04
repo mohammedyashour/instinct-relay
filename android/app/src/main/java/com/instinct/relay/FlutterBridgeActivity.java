@@ -69,11 +69,14 @@ public class FlutterBridgeActivity extends FlutterActivity {
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), CHANNEL)
             .setMethodCallHandler(this::handle);
         SharedPreferences settings = getSharedPreferences("settings", MODE_PRIVATE);
-        if (settings.getBoolean("service_enabled", true)) startRelay();
-        if (settings.getBoolean("screen_mode", false) && ScreenModeService.canOverlay(this)) {
-            ScreenModeService.start(this);
-        }
-        StepTracker.sample(this, false);
+        // Launch must never crash because of a background helper: each start is isolated and logged (Settings > error log).
+        try { if (settings.getBoolean("service_enabled", true)) startRelay(); } catch (Throwable t) { CrashLog.record(this, "launch: start relay service", t); }
+        try {
+            if (settings.getBoolean("screen_mode", false) && ScreenModeService.canOverlay(this)) {
+                ScreenModeService.start(this);
+            }
+        } catch (Throwable t) { CrashLog.record(this, "launch: screen mode service", t); }
+        try { StepTracker.sample(this, false); } catch (Throwable t) { CrashLog.record(this, "launch: step sample", t); }
     }
 
     private void handle(MethodCall call, MethodChannel.Result result) {
