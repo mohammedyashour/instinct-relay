@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -29,6 +30,46 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
   Uint8List? _qrPng;
   String? _message;
   bool _isError = false;
+  Timer? _rotate;
+
+  @override
+  void dispose() {
+    _rotate?.cancel();
+    super.dispose();
+  }
+
+  /// The QR is short-lived and single-use: while Instinct has not consumed it, a new one replaces it every minute (the old one dies);
+  /// once consumed the rotation stops. Leaving the page stops it too and the phone revokes the pending code by itself.
+  void _startRotation() {
+    _rotate?.cancel();
+    _rotate = Timer.periodic(const Duration(seconds: 60), (_) async {
+      final pending = await RelayApi.bootPending().catchError((_) => false);
+      if (!mounted) return;
+      if (!pending) {
+        _rotate?.cancel();
+        setState(() {
+          _blob = null;
+          _qrPng = null;
+          _isError = false;
+          _message = 'تم الربط مع إنستينكت.';
+        });
+        return;
+      }
+      final res = await RelayApi.accountAction('link');
+      if (!mounted || res['ok'] != true) return;
+      final raw = res['qrPng'];
+      Uint8List? bytes;
+      if (raw is Uint8List) {
+        bytes = raw;
+      } else if (raw is List) {
+        bytes = Uint8List.fromList(raw.cast<int>());
+      }
+      setState(() {
+        _blob = res['blob']?.toString();
+        _qrPng = bytes;
+      });
+    });
+  }
 
   Future<void> _generateQr() async {
     HapticFeedback.mediumImpact();
@@ -51,8 +92,9 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
       if (res['ok'] == true && (res['blob']?.toString() ?? '').isNotEmpty) {
         _blob = res['blob'].toString();
         _qrPng = bytes;
+        _startRotation();
         _message =
-            'تم توليد رمز الربط! صالح ١٠ دقائق فقط، أبقِ التطبيق مفتوحاً وأرسله الآن إلى محادثتك مع إنستينكت على واتساب. بعد أن يقرأه إنستينكت يُستبدل بمفتاح جديد ولا يعود الرمز صالحاً.';
+            'تم توليد رمز الربط! يتجدد تلقائياً كل دقيقة ولا يُستخدم إلا مرة واحدة، أبقِ هذه الصفحة مفتوحة وأرسله الآن إلى محادثتك مع إنستينكت على واتساب. بعد أن يقرأه إنستينكت يُستبدل بمفتاح جديد ولا يعود الرمز صالحاً.';
         _isError = false;
       } else {
         _message = res['message']?.toString() ?? 'تعذّر إنشاء رمز الربط.';

@@ -139,6 +139,9 @@ class RelayApi {
   static Future<void> setMirror(bool on) =>
       _channel.invokeMethod<void>('setMirror', {'on': on});
 
+  static Future<bool> bootPending() async =>
+      (await _channel.invokeMethod<bool>('bootPending')) ?? false;
+
   static Future<Map<String, dynamic>> askNotifications() async =>
       Map<String, dynamic>.from(
         await _channel.invokeMethod<Map>('askNotifications') ?? {},
