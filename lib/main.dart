@@ -11,7 +11,9 @@ import 'screens/home_page.dart';
 import 'screens/log_page.dart';
 import 'screens/memory_page.dart';
 import 'screens/models_page.dart';
+import 'screens/pair_instinct_page.dart';
 import 'screens/phoenix_siri_page.dart';
+import 'screens/profile_setup_page.dart';
 import 'screens/reminders_page.dart';
 import 'screens/settings_page.dart';
 import 'services/relay_api.dart';
@@ -99,6 +101,8 @@ class RelayShell extends StatefulWidget {
 
 class _RelayShellState extends State<RelayShell> {
   String _page = 'home';
+  // First-run gate: loading -> auth -> profile -> pair (optional) -> app
+  String _gate = 'loading';
   Map<String, dynamic> _data = {};
   bool _loading = true;
   Timer? _refreshTimer;
@@ -114,6 +118,7 @@ class _RelayShellState extends State<RelayShell> {
   @override
   void initState() {
     super.initState();
+    _checkGate();
     _refresh();
     _refreshTimer = Timer.periodic(
       const Duration(seconds: 10),
@@ -125,6 +130,37 @@ class _RelayShellState extends State<RelayShell> {
   void dispose() {
     _refreshTimer?.cancel();
     super.dispose();
+  }
+
+  /// Decides which first-run screen to show. Login is mandatory; the profile
+  /// page follows when it is not done yet; pairing is offered only right after
+  /// the profile and can be skipped.
+  Future<void> _checkGate() async {
+    try {
+      final state = await RelayApi.authState();
+      if (!mounted) return;
+      final signedIn = state['signedIn'] == true;
+      final profileDone = state['profileDone'] == true;
+      setState(() {
+        if (!signedIn) {
+          _gate = 'auth';
+          _page = 'home';
+        } else if (!profileDone) {
+          _gate = 'profile';
+        } else if (_gate == 'loading' || _gate == 'auth') {
+          _gate = 'app';
+        }
+      });
+    } on PlatformException {
+      if (mounted) setState(() => _gate = 'app');
+    } on MissingPluginException {
+      if (mounted) setState(() => _gate = 'app');
+    }
+  }
+
+  Future<void> _skipPair() async {
+    await RelayApi.preference('pair_skipped', true).catchError((_) => false);
+    if (mounted) setState(() => _gate = 'app');
   }
 
   Future<void> _refresh() async {
@@ -153,8 +189,9 @@ class _RelayShellState extends State<RelayShell> {
 
   String _backTarget() {
     return switch (_page) {
-      'models' || 'account' => 'settings',
+      'models' || 'account' || 'profile_edit' => 'settings',
       'auth' || 'auth_recover' => 'settings',
+      'pair' => 'account',
       _ => 'home',
     };
   }
@@ -162,9 +199,31 @@ class _RelayShellState extends State<RelayShell> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    if (_gate != 'app') {
+      return Scaffold(
+        body: SafeArea(
+          child: switch (_gate) {
+            'auth' => AuthPage(
+              // No onBack: login is the mandatory first screen.
+              onChanged: () {},
+              onAuthenticated: (_) => _checkGate(),
+              initialMode: AuthViewMode.signIn,
+            ),
+            'profile' => ProfileSetupPage(
+              onDone: () => setState(() => _gate = 'pair'),
+            ),
+            'pair' => PairInstinctPage(
+              onDone: () => setState(() => _gate = 'app'),
+              onSkip: _skipPair,
+            ),
+            _ => const Center(child: CircularProgressIndicator()),
+          },
+        ),
+      );
+    }
     final activeIndex = _navKeys.indexOf(_page);
     final selectedIndex = switch (_page) {
-      'models' || 'account' || 'auth' || 'auth_recover' => 4,
+      'models' || 'account' || 'auth' || 'auth_recover' || 'profile_edit' || 'pair' => 4,
       _ => activeIndex < 0 ? 0 : activeIndex,
     };
 
@@ -191,18 +250,36 @@ class _RelayShellState extends State<RelayShell> {
       'auth' => AuthPage(
         onBack: () => _go('settings'),
         onChanged: _refresh,
-        initialMode: 'bind',
+        initialMode: AuthViewMode.signIn,
       ),
       'auth_recover' => AuthPage(
         onBack: () => _go('account'),
         onChanged: _refresh,
-        initialMode: 'recover',
+        initialMode: AuthViewMode.recover,
+      ),
+      'profile_edit' => ProfileSetupPage(
+        isOnboarding: false,
+        onBack: () => _go('settings'),
+        onDone: () {
+          _refresh();
+          _go('settings');
+        },
+      ),
+      'pair' => PairInstinctPage(
+        isOnboarding: false,
+        onBack: () => _go('account'),
+        onDone: () => _go('account'),
       ),
       'account' => AccountPage(
         onBack: () => _go('settings'),
         onOpenAuth: (mode) =>
             _go(mode == 'recover' ? 'auth_recover' : 'auth'),
-        onChanged: _refresh,
+        onOpenProfile: () => _go('profile_edit'),
+        onOpenPair: () => _go('pair'),
+        onChanged: () {
+          _refresh();
+          _checkGate();
+        },
       ),
       'log' => LogPage(onChanged: _refresh, onBack: () => _go('home')),
       _ => HomePage(
