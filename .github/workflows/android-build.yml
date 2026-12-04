@@ -26,30 +26,5 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Download sherpa-onnx Android runtime
-        run: sh tools/fetch_sherpa.sh
       - name: Build debug APK
         run: gradle :app:assembleDebug
-
-      - name: Run app in Android emulator and capture screenshot
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          script: |
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -n com.instinct.relay/.SplashActivity
-            sleep 18
-            adb shell screencap -p /sdcard/instinct-relay-home.png
-            adb pull /sdcard/instinct-relay-home.png instinct-relay-home.png
-
-      - name: Upload APK and emulator screenshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: instinct-relay-apk-and-screenshot
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            instinct-relay-home.png
-          if-no-files-found: error

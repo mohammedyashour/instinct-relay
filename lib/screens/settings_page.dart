@@ -1,0 +1,1055 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../services/relay_api.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ui_kit.dart';
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({
+    super.key,
+    required this.data,
+    required this.onChanged,
+    required this.themeMode,
+    required this.onThemeChanged,
+  });
+
+  final Map<String, dynamic> data;
+  final VoidCallback onChanged;
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode> onThemeChanged;
+
+  static const _cities = [
+    'غزة',
+    'نابلس',
+    'القدس',
+    'الخليل',
+    'رام الله',
+    'عمّان',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+      children: [
+        const PageHeader(
+          title: 'الإعدادات',
+          subtitle: 'تحكم بطريقة عمل التطبيق وتفضيلاتك',
+          padding: EdgeInsets.fromLTRB(2, 4, 2, 14),
+        ),
+        const _GroupLabel(title: 'المظهر'),
+        SurfaceCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _IconBadge(icon: Icons.palette_outlined),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'مظهر التطبيق',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14.5,
+                            color: p.ink,
+                          ),
+                        ),
+                        Text(
+                          'اختر الوضع الفاتح أو الداكن أو التلقائي',
+                          style: TextStyle(fontSize: 12, color: p.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _ThemeChip(
+                    label: 'تلقائي',
+                    icon: Icons.brightness_auto_rounded,
+                    selected: themeMode == ThemeMode.system,
+                    onTap: () => onThemeChanged(ThemeMode.system),
+                  ),
+                  const SizedBox(width: 8),
+                  _ThemeChip(
+                    label: 'فاتح',
+                    icon: Icons.light_mode_rounded,
+                    selected: themeMode == ThemeMode.light,
+                    onTap: () => onThemeChanged(ThemeMode.light),
+                  ),
+                  const SizedBox(width: 8),
+                  _ThemeChip(
+                    label: 'داكن',
+                    icon: Icons.dark_mode_rounded,
+                    selected: themeMode == ThemeMode.dark,
+                    onTap: () => onThemeChanged(ThemeMode.dark),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const _GroupLabel(title: 'الاتصال والتركيز'),
+        _GroupedSettingsCard(
+          children: [
+            _SwitchRow(
+              icon: Icons.sync_rounded,
+              title: 'خدمة الاتصال بالخلفية',
+              subtitle: 'استقبال الأوامر والتذكيرات',
+              value: data['serviceEnabled'] == true,
+              onChanged: (v) async {
+                await RelayApi.preference('service_enabled', v);
+                onChanged();
+              },
+            ),
+            _SwitchRow(
+              icon: Icons.do_not_disturb_on_outlined,
+              title: 'وضع التركيز',
+              subtitle: 'كتم الإشعارات غير المستعجلة أثناء الدوام',
+              value: data['focusEnabled'] == true,
+              onChanged: (v) async {
+                await RelayApi.preference('focus_on', v);
+                onChanged();
+              },
+            ),
+            _ChoiceRow(
+              icon: Icons.schedule_rounded,
+              title: 'فاصل فحص الأوامر',
+              selected: closestChoiceIndex(data['pollMs'], const [
+                15000,
+                30000,
+                60000,
+                120000,
+              ]),
+              options: const ['15 ثانية', '30 ثانية', 'دقيقة', 'دقيقتان'],
+              values: const [15000, 30000, 60000, 120000],
+              onChanged: (v) async {
+                await RelayApi.preference('poll_ms', v);
+                onChanged();
+              },
+            ),
+            _TimeRow(
+              title: 'بداية الدوام',
+              minutes: data['focusStart'] is num
+                  ? (data['focusStart'] as num).toInt()
+                  : 900,
+              onChanged: (v) async {
+                await RelayApi.preference('focus_start', v);
+                onChanged();
+              },
+            ),
+            _TimeRow(
+              title: 'نهاية الدوام',
+              minutes: data['focusEnd'] is num
+                  ? (data['focusEnd'] as num).toInt()
+                  : 1410,
+              onChanged: (v) async {
+                await RelayApi.preference('focus_end', v);
+                onChanged();
+              },
+            ),
+          ],
+        ),
+        const _GroupLabel(title: 'الصلاة'),
+        _GroupedSettingsCard(
+          children: [
+            _SwitchRow(
+              icon: Icons.mosque_outlined,
+              title: 'تنبيه مواقيت الصلاة',
+              subtitle: 'إشعار عند دخول الوقت',
+              value: data['prayerEnabled'] == true,
+              onChanged: (v) async {
+                await RelayApi.preference('prayer_on', v);
+                onChanged();
+              },
+            ),
+            _SwitchRow(
+              icon: Icons.record_voice_over_outlined,
+              title: 'نطق تنبيه الصلاة',
+              subtitle: 'استخدم صوت الجهاز عند دخول الوقت',
+              value: data['prayerSpeak'] == true,
+              onChanged: (v) async {
+                await RelayApi.preference('prayer_speak', v);
+                onChanged();
+              },
+            ),
+            _ChoiceRow(
+              icon: Icons.notifications_active_outlined,
+              title: 'التنبيه قبل الصلاة',
+              selected: closestChoiceIndex(data['prayerBefore'], const [
+                0,
+                5,
+                10,
+                15,
+              ]),
+              options: const ['بدون', '5 دقائق', '10 دقائق', '15 دقيقة'],
+              values: const [0, 5, 10, 15],
+              onChanged: (v) async {
+                await RelayApi.preference('prayer_before', v);
+                onChanged();
+              },
+            ),
+            _ChoiceRow(
+              icon: Icons.location_on_outlined,
+              title: 'المدينة',
+              selected:
+                  (data['city'] is num ? (data['city'] as num).toInt() : 0)
+                      .clamp(0, _cities.length - 1),
+              options: _cities,
+              values: const [0, 1, 2, 3, 4, 5],
+              onChanged: (v) async {
+                await RelayApi.preference('city', v.toInt());
+                onChanged();
+              },
+            ),
+          ],
+        ),
+        const _GroupLabel(title: 'المنبه والصوت'),
+        _GroupedSettingsCard(
+          children: [
+            _ChoiceRow(
+              icon: Icons.alarm_outlined,
+              title: 'مدة رنين المنبه',
+              selected: closestChoiceIndex(data['alarmMs'], const [
+                15000,
+                30000,
+                60000,
+                120000,
+              ]),
+              options: const ['15 ثانية', '30 ثانية', 'دقيقة', 'دقيقتان'],
+              values: const [15000, 30000, 60000, 120000],
+              onChanged: (v) async {
+                await RelayApi.preference('alarm_ms', v);
+                onChanged();
+              },
+            ),
+            _ChoiceRow(
+              icon: Icons.volume_up_outlined,
+              title: 'مستوى صوت المنبه',
+              selected: closestChoiceIndex(data['alarmVol'], const [0, 1, 2]),
+              options: const ['الأقصى', 'متوسط', 'منخفض'],
+              values: const [0, 1, 2],
+              onChanged: (v) async {
+                await RelayApi.preference('alarm_vol', v.toInt());
+                onChanged();
+              },
+            ),
+            _SwitchRow(
+              icon: Icons.do_not_disturb_alt_outlined,
+              title: 'احترام وضع عدم الإزعاج',
+              subtitle: 'يعرض تنبيهات صامتة عند تفعيله',
+              value: data['respectDnd'] == true,
+              onChanged: (v) async {
+                await RelayApi.preference('respect_dnd', v);
+                onChanged();
+              },
+            ),
+            _SwitchRow(
+              icon: Icons.record_voice_over_rounded,
+              title: 'قراءة الإشعارات بصوت',
+              subtitle: 'فعّل النطق العام للتنبيهات',
+              value: data['speakAll'] == true,
+              onChanged: (v) async {
+                await RelayApi.preference('speak_all', v);
+                onChanged();
+              },
+            ),
+            _SwitchRow(
+              icon: Icons.notifications_outlined,
+              title: 'نطق التذكيرات',
+              subtitle: 'قراءة التذكيرات بصوت الجهاز',
+              value: data['speakReminder'] != false,
+              onChanged: (v) async {
+                await RelayApi.preference('speak_rem', v);
+                onChanged();
+              },
+            ),
+            _SwitchRow(
+              icon: Icons.chat_outlined,
+              title: 'نطق الرسائل',
+              subtitle: 'قراءة رسائل إنستينكت',
+              value: data['speakMessages'] != false,
+              onChanged: (v) async {
+                await RelayApi.preference('speak_msg', v);
+                onChanged();
+              },
+            ),
+            _SwitchRow(
+              icon: Icons.local_fire_department_outlined,
+              title: 'نطق تنبيهات العادات',
+              subtitle: 'قراءة تنبيهات العادات بصوت',
+              value: data['speakHabits'] != false,
+              onChanged: (v) async {
+                await RelayApi.preference('speak_habit', v);
+                onChanged();
+              },
+            ),
+            _ChoiceRow(
+              icon: Icons.speed_rounded,
+              title: 'سرعة الكلام',
+              selected: closestChoiceIndex(data['ttsRate'], const [
+                0.75,
+                0.95,
+                1.2,
+              ]),
+              options: const ['بطيء', 'عادي', 'سريع'],
+              values: const [0.75, 0.95, 1.2],
+              onChanged: (v) async {
+                await RelayApi.preference('tts_rate', v.toDouble());
+                onChanged();
+              },
+            ),
+            _ChoiceRow(
+              icon: Icons.language_rounded,
+              title: 'لغة الكلام',
+              selected: data['ttsLang'] == 'en' ? 1 : 0,
+              options: const ['العربية', 'English'],
+              values: const [0, 1],
+              onChanged: (v) async {
+                await RelayApi.preference('tts_lang', v == 0 ? 'ar' : 'en');
+                onChanged();
+              },
+            ),
+          ],
+        ),
+        const _GroupLabel(title: 'العادات'),
+        _GroupedSettingsCard(
+          children: [
+            _SwitchRow(
+              icon: Icons.event_note_rounded,
+              title: 'تذكير العادات المسائي',
+              subtitle: 'ملخص يومي لطيف الساعة 9 مساءً',
+              value: data['habitNotify'] != false,
+              onChanged: (v) async {
+                await RelayApi.preference('habit_notify', v);
+                onChanged();
+              },
+            ),
+          ],
+        ),
+        const _GroupLabel(title: 'أدوات النظام والاختبار'),
+        _GroupedSettingsCard(
+          children: [
+            _SwitchRow(
+              icon: Icons.picture_in_picture_alt_rounded,
+              title: 'زر السؤال عن الشاشة',
+              subtitle: 'زر عائم لفتح المساعد من أي تطبيق',
+              value: data['screenMode'] == true,
+              onChanged: (v) async {
+                await RelayApi.screenMode(v);
+                onChanged();
+              },
+            ),
+            _ActionRow(
+              icon: Icons.admin_panel_settings_outlined,
+              title: 'أذونات التطبيق',
+              subtitle: 'الإشعارات والمايك وجهات الاتصال',
+              onTap: RelayApi.requestPermissions,
+            ),
+            _ActionRow(
+              icon: Icons.battery_saver_outlined,
+              title: 'السماح بالعمل بالخلفية',
+              subtitle: 'استثنِ التطبيق من تحسينات البطارية',
+              onTap: RelayApi.batterySettings,
+            ),
+            _ActionRow(
+              icon: Icons.alarm_rounded,
+              title: 'تجربة المنبه',
+              subtitle: 'شغّل صوت التنبيه للاختبار',
+              onTap: () async => RelayApi.alarm(),
+            ),
+            _ActionRow(
+              icon: Icons.record_voice_over_rounded,
+              title: 'تجربة الصوت',
+              subtitle: 'اسمع رسالة قصيرة من التطبيق',
+              onTap: () async =>
+                  RelayApi.say('أهلا، هيك رح أحكيلك التنبيهات يا بطل'),
+            ),
+            _ActionRow(
+              icon: Icons.stop_circle_outlined,
+              title: 'إيقاف الأصوات',
+              subtitle: 'إسكات المنبه والنطق الحالي فوراً',
+              onTap: RelayApi.stopAll,
+              destructive: true,
+            ),
+          ],
+        ),
+        const _GroupLabel(title: 'النسخ الاحتياطي'),
+        _BackupCard(onChanged: onChanged),
+        const SizedBox(height: 14),
+        SurfaceCard(
+          padding: const EdgeInsets.all(16),
+          color: p.surfaceAlt,
+          child: Row(
+            children: [
+              Icon(Icons.verified_user_outlined, color: p.emerald, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'جميع بياناتك المحلية محفوظة على جهازك فقط. الإصدار 2.26',
+                  style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+      child: Text(
+        title,
+        style: TextStyle(
+          color: p.emerald,
+          fontWeight: FontWeight.w800,
+          fontSize: 13.5,
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupedSettingsCard extends StatelessWidget {
+  const _GroupedSettingsCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            children[i],
+            if (i < children.length - 1)
+              Divider(height: 1, indent: 68, color: p.line),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _IconBadge extends StatelessWidget {
+  const _IconBadge({required this.icon, this.danger = false});
+
+  final IconData icon;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: danger ? p.danger.withValues(alpha: 0.12) : p.mintSoft,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Icon(icon, color: danger ? p.danger : p.emerald, size: 20),
+    );
+  }
+}
+
+class _ThemeChip extends StatelessWidget {
+  const _ThemeChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Expanded(
+      child: PressableScale(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: RelayMotion.fast,
+          curve: RelayMotion.easeOut,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? p.emerald : p.canvas,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: selected ? p.emerald : p.line),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected
+                    ? (p.isDark ? const Color(0xFF06251C) : Colors.white)
+                    : p.muted,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? (p.isDark ? const Color(0xFF06251C) : Colors.white)
+                      : p.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      secondary: _IconBadge(icon: icon),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
+          color: p.ink,
+        ),
+      ),
+      subtitle: Text(subtitle, style: TextStyle(fontSize: 12, color: p.muted)),
+      value: value,
+      activeThumbColor: p.isDark ? const Color(0xFF06251C) : Colors.white,
+      activeTrackColor: p.emerald,
+      onChanged: (v) {
+        HapticFeedback.selectionClick();
+        onChanged(v);
+      },
+    );
+  }
+}
+
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({
+    required this.icon,
+    required this.title,
+    required this.selected,
+    required this.options,
+    required this.values,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final int selected;
+  final List<String> options;
+  final List<num> values;
+  final ValueChanged<num> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final currentIndex = selected.clamp(0, options.length - 1).toInt();
+
+    return InkWell(
+      onTap: () async {
+        HapticFeedback.selectionClick();
+        final picked = await showModalBottomSheet<int>(
+          context: context,
+          useSafeArea: true,
+          builder: (ctx) {
+            final sp = ctx.palette;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: sp.line,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: sp.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...List.generate(options.length, (i) {
+                    final active = i == currentIndex;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: SurfaceCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        color: active ? sp.mintSoft : sp.canvas,
+                        borderColor: active ? sp.emerald : sp.line,
+                        onTap: () => Navigator.pop(ctx, i),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                options[i],
+                                style: TextStyle(
+                                  fontWeight: active
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  color: active ? sp.emerald : sp.ink,
+                                ),
+                              ),
+                            ),
+                            if (active)
+                              Icon(Icons.check_rounded, color: sp.emerald),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            );
+          },
+        );
+        if (picked != null) onChanged(values[picked]);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            _IconBadge(icon: icon),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  color: p.ink,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(
+                color: p.mintSoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    options[currentIndex],
+                    style: TextStyle(
+                      color: p.emerald,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 16,
+                    color: p.emerald,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TimeRow extends StatelessWidget {
+  const _TimeRow({
+    required this.title,
+    required this.minutes,
+    required this.onChanged,
+  });
+
+  final String title;
+  final int minutes;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final label =
+        '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
+    return InkWell(
+      onTap: () async {
+        final picked = await showTimePicker(
+          context: context,
+          initialTime: TimeOfDay(
+            hour: (minutes ~/ 60).clamp(0, 23),
+            minute: minutes % 60,
+          ),
+        );
+        if (picked != null) onChanged(picked.hour * 60 + picked.minute);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            const _IconBadge(icon: Icons.access_time_rounded),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  color: p.ink,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: p.mintSoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: p.emerald,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            _IconBadge(icon: icon, danger: destructive),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: destructive ? p.danger : p.ink,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: TextStyle(fontSize: 12, color: p.muted),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_left_rounded, color: p.muted, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BackupCard extends StatelessWidget {
+  const _BackupCard({required this.onChanged});
+
+  final VoidCallback onChanged;
+
+  Future<String?> _askPassword(
+    BuildContext context, {
+    required bool confirmation,
+  }) async {
+    final password = TextEditingController();
+    final confirm = TextEditingController();
+    String? errorText;
+
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final p = ctx.palette;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              14,
+              20,
+              MediaQuery.viewInsetsOf(ctx).bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: p.line,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  confirmation ? 'تصدير نسخة مشفرة' : 'استيراد نسخة احتياطية',
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: p.ink,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  confirmation
+                      ? 'استخدم كلمة سر قوية من 8 أحرف على الأقل لحماية ملف النسخة.'
+                      : 'أدخل كلمة السر التي استخدمتها عند إنشاء النسخة الاحتياطية.',
+                  style: TextStyle(fontSize: 13, color: p.muted),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: password,
+                  obscureText: true,
+                  onChanged: (_) {
+                    if (errorText != null) setSheet(() => errorText = null);
+                  },
+                  decoration: const InputDecoration(
+                    hintText: 'كلمة السر',
+                    prefixIcon: Icon(Icons.lock_outline_rounded),
+                  ),
+                ),
+                if (confirmation) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: confirm,
+                    obscureText: true,
+                    onChanged: (_) {
+                      if (errorText != null) setSheet(() => errorText = null);
+                    },
+                    decoration: const InputDecoration(
+                      hintText: 'تأكيد كلمة السر',
+                      prefixIcon: Icon(Icons.verified_user_outlined),
+                    ),
+                  ),
+                ],
+                if (errorText != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    errorText!,
+                    style: TextStyle(
+                      color: p.danger,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('إلغاء'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () {
+                          if (password.text.length < 8) {
+                            setSheet(
+                              () => errorText = 'استخدم 8 أحرف على الأقل',
+                            );
+                            return;
+                          }
+                          if (confirmation && password.text != confirm.text) {
+                            setSheet(
+                              () => errorText = 'كلمتا السر غير متطابقتين',
+                            );
+                            return;
+                          }
+                          Navigator.pop(ctx, password.text);
+                        },
+                        child: const Text('متابعة'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    password.dispose();
+    confirm.dispose();
+    return result;
+  }
+
+  Future<void> _run(BuildContext context, bool export) async {
+    final password = await _askPassword(context, confirmation: export);
+    if (password == null || !context.mounted) return;
+    try {
+      final result = export
+          ? await RelayApi.exportBackup(password)
+          : await RelayApi.importBackup(password);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(result?.toString() ?? 'تم')));
+      onChanged();
+    } on PlatformException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'تعذرت العملية')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const _IconBadge(icon: Icons.enhanced_encryption_outlined),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'نسخة احتياطية مشفرة',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15.5,
+                        color: p.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'احفظ التذكيرات والعادات والذاكرة بكلمة سر تختارها.',
+                      style: TextStyle(fontSize: 12.5, color: p.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _run(context, true),
+                  icon: const Icon(Icons.lock_outline_rounded, size: 18),
+                  label: const Text('تصدير'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _run(context, false),
+                  icon: const Icon(Icons.restore_rounded, size: 18),
+                  label: const Text('استيراد'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

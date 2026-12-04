@@ -79,4 +79,3 @@ public class SplashActivity extends Activity {
         super.onDestroy();
     }
 }
-

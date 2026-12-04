@@ -1,0 +1,528 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../services/relay_api.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ui_kit.dart';
+
+enum _ReminderFilter { all, pending, done }
+
+class RemindersPage extends StatefulWidget {
+  const RemindersPage({super.key, required this.onChanged});
+
+  final VoidCallback onChanged;
+
+  @override
+  State<RemindersPage> createState() => _RemindersPageState();
+}
+
+class _RemindersPageState extends State<RemindersPage> {
+  List<Map<String, dynamic>> _items = [];
+  _ReminderFilter _filter = _ReminderFilter.all;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final values = await RelayApi.collection('rem');
+    if (mounted) setState(() => _items = values);
+  }
+
+  Future<void> _toggleDone(Map<String, dynamic> target) async {
+    HapticFeedback.selectionClick();
+    final idx = _items.indexOf(target);
+    if (idx < 0) return;
+    final updated = Map<String, dynamic>.from(target);
+    updated['done'] = !(target['done'] == true);
+    _items[idx] = updated;
+    setState(() {});
+    await RelayApi.saveCollection('rem', _items);
+    widget.onChanged();
+  }
+
+  Future<void> _deleteItem(Map<String, dynamic> target) async {
+    HapticFeedback.lightImpact();
+    _items.remove(target);
+    setState(() {});
+    await RelayApi.saveCollection('rem', _items);
+    widget.onChanged();
+  }
+
+  Future<void> _add() async {
+    final text = TextEditingController();
+    final now = DateTime.now();
+    var due = now.add(const Duration(hours: 1));
+    due = DateTime(due.year, due.month, due.day, due.hour, due.minute);
+
+    final accepted = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final p = ctx.palette;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              14,
+              20,
+              MediaQuery.viewInsetsOf(ctx).bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: p.line,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'تذكير جديد',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: p.ink,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: text,
+                  autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  decoration: const InputDecoration(
+                    hintText: 'شو بدك تتذكر؟',
+                    prefixIcon: Icon(Icons.edit_note_rounded),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'اختيار سريع للوقت',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: p.muted,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _QuickTimeChip(
+                      label: 'بعد ساعة',
+                      onTap: () {
+                        final t = DateTime.now().add(const Duration(hours: 1));
+                        setSheet(() => due = t);
+                      },
+                    ),
+                    _QuickTimeChip(
+                      label: 'الليلة 8:00 م',
+                      onTap: () {
+                        final n = DateTime.now();
+                        var t = DateTime(n.year, n.month, n.day, 20, 0);
+                        if (t.isBefore(n)) t = t.add(const Duration(days: 1));
+                        setSheet(() => due = t);
+                      },
+                    ),
+                    _QuickTimeChip(
+                      label: 'غداً 9:00 ص',
+                      onTap: () {
+                        final n = DateTime.now().add(const Duration(days: 1));
+                        setSheet(
+                          () => due = DateTime(n.year, n.month, n.day, 9, 0),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SurfaceCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  color: p.canvas,
+                  child: Row(
+                    children: [
+                      Icon(Icons.event_rounded, color: p.emerald, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${formatDateArabic(due.millisecondsSinceEpoch)} · ${formatClock(due)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: p.ink,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            firstDate: now,
+                            lastDate: now.add(const Duration(days: 365)),
+                            initialDate: due,
+                          );
+                          if (picked != null) {
+                            setSheet(
+                              () => due = DateTime(
+                                picked.year,
+                                picked.month,
+                                picked.day,
+                                due.hour,
+                                due.minute,
+                              ),
+                            );
+                          }
+                        },
+                        child: const Text('التاريخ'),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          final picked = await showTimePicker(
+                            context: ctx,
+                            initialTime: TimeOfDay.fromDateTime(due),
+                          );
+                          if (picked != null) {
+                            setSheet(
+                              () => due = DateTime(
+                                due.year,
+                                due.month,
+                                due.day,
+                                picked.hour,
+                                picked.minute,
+                              ),
+                            );
+                          }
+                        },
+                        child: const Text('الوقت'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    icon: const Icon(Icons.check_rounded),
+                    label: const Text('حفظ التذكير'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+
+    if (accepted == true && text.text.trim().isNotEmpty) {
+      HapticFeedback.mediumImpact();
+      _items.add({
+        'text': text.text.trim(),
+        'due': due.millisecondsSinceEpoch ~/ 1000,
+        'done': false,
+        'mode': 'notify',
+      });
+      await RelayApi.saveCollection('rem', _items);
+      await _load();
+      widget.onChanged();
+    }
+    text.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final sorted = [..._items]
+      ..sort(
+        (a, b) => ((a['due'] as num?)?.toInt() ?? 0).compareTo(
+          (b['due'] as num?)?.toInt() ?? 0,
+        ),
+      );
+    final pendingCount = sorted.where((r) => r['done'] != true).length;
+    final doneCount = sorted.where((r) => r['done'] == true).length;
+
+    final visible = switch (_filter) {
+      _ReminderFilter.pending => sorted.where((r) => r['done'] != true).toList(),
+      _ReminderFilter.done => sorted.where((r) => r['done'] == true).toList(),
+      _ReminderFilter.all => sorted,
+    };
+
+    return Column(
+      children: [
+        PageHeader(
+          title: 'التذكيرات',
+          subtitle: 'تعمل بالخلفية حتى لو التطبيق مغلق',
+          trailing: PressableScale(
+            onTap: _add,
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: p.emerald,
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Icon(
+                Icons.add_rounded,
+                color: p.isDark ? const Color(0xFF06251C) : Colors.white,
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: Row(
+            children: [
+              _FilterChip(
+                label: 'الكل (${sorted.length})',
+                selected: _filter == _ReminderFilter.all,
+                onTap: () => setState(() => _filter = _ReminderFilter.all),
+              ),
+              const SizedBox(width: 8),
+              _FilterChip(
+                label: 'القادمة ($pendingCount)',
+                selected: _filter == _ReminderFilter.pending,
+                onTap: () => setState(() => _filter = _ReminderFilter.pending),
+              ),
+              const SizedBox(width: 8),
+              _FilterChip(
+                label: 'المنتهية ($doneCount)',
+                selected: _filter == _ReminderFilter.done,
+                onTap: () => setState(() => _filter = _ReminderFilter.done),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: visible.isEmpty
+              ? EmptyState(
+                  icon: Icons.notifications_none_rounded,
+                  title: _filter == _ReminderFilter.all
+                      ? 'ما في تذكيرات حالياً'
+                      : 'لا توجد عناصر في هذا التصنيف',
+                  detail: 'أضف تذكيراً جديداً أو اطلب من إنستينكت يذكرك.',
+                  action: _filter == _ReminderFilter.all
+                      ? FilledButton.icon(
+                          onPressed: _add,
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('أضف تذكيراً'),
+                        )
+                      : null,
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(18, 2, 18, 18),
+                  itemCount: visible.length + (doneCount > 0 ? 1 : 0),
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    if (index == visible.length) {
+                      return Center(
+                        child: TextButton.icon(
+                          onPressed: () async {
+                            await RelayApi.clearFinishedReminders();
+                            await _load();
+                            widget.onChanged();
+                          },
+                          icon: Icon(
+                            Icons.cleaning_services_outlined,
+                            color: p.danger,
+                            size: 18,
+                          ),
+                          label: Text(
+                            'مسح المنتهية ($doneCount)',
+                            style: TextStyle(color: p.danger),
+                          ),
+                        ),
+                      );
+                    }
+                    final item = visible[index];
+                    final due = (item['due'] as num?)?.toInt() ?? 0;
+                    final completed = item['done'] == true;
+                    final dueDate = DateTime.fromMillisecondsSinceEpoch(
+                      due * 1000,
+                    );
+                    final overdue =
+                        !completed &&
+                        due > 0 &&
+                        dueDate.isBefore(DateTime.now());
+
+                    return SurfaceCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      onTap: () => _toggleDone(item),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: completed ? p.emerald : Colors.transparent,
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(
+                                color: completed
+                                    ? p.emerald
+                                    : (overdue ? p.amber : p.muted),
+                                width: 1.8,
+                              ),
+                            ),
+                            child: completed
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    size: 18,
+                                    color: p.isDark
+                                        ? const Color(0xFF06251C)
+                                        : Colors.white,
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(width: 13),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item['text']?.toString() ?? '',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 15,
+                                    decoration: completed
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: completed ? p.muted : p.ink,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.schedule_rounded,
+                                      size: 13.5,
+                                      color: overdue ? p.amber : p.muted,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${formatDateArabic(due * 1000)} · ${formatClock(dueDate)}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: overdue ? p.amber : p.muted,
+                                        fontWeight: overdue
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    if (overdue)
+                                      Text(
+                                        '· فات موعده',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: p.amber,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => _deleteItem(item),
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 20,
+                              color: p.muted,
+                            ),
+                            tooltip: 'حذف',
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return PressableScale(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: RelayMotion.fast,
+        curve: RelayMotion.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? p.emerald : p.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? p.emerald : p.line),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: selected
+                ? (p.isDark ? const Color(0xFF06251C) : Colors.white)
+                : p.muted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickTimeChip extends StatelessWidget {
+  const _QuickTimeChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return PressableScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: p.mintSoft,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: p.emerald,
+            fontWeight: FontWeight.w700,
+            fontSize: 12.5,
+          ),
+        ),
+      ),
+    );
+  }
+}

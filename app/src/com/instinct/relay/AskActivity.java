@@ -57,15 +57,24 @@ public class AskActivity extends Activity {
         root.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { finish(); } });
         card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.rounded(0xFFFFFFFF, 26, this));
-        card.setElevation(Ui.dp(this, 16));
+        android.graphics.drawable.GradientDrawable cardBg = Ui.rounded(0xFFFFFFFF, 28, this);
+        cardBg.setStroke(Ui.dp(this, 1), Ui.BORDER);
+        card.setBackground(cardBg);
+        card.setElevation(Ui.dp(this, 18));
         card.setClipToPadding(false);
         int p = Ui.dp(this, 18);
-        card.setPadding(p, p, p, p);
+        card.setPadding(p, Ui.dp(this, 12), p, p);
         card.setClickable(true);
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         clp.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 14));
         root.addView(card, clp);
+
+        View handle = new View(this);
+        handle.setBackground(Ui.rounded(Ui.BORDER, 4, this));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 4));
+        hlp.gravity = Gravity.CENTER_HORIZONTAL;
+        hlp.bottomMargin = Ui.dp(this, 12);
+        card.addView(handle, hlp);
 
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
@@ -73,9 +82,17 @@ public class AskActivity extends Activity {
         Mascot m = new Mascot(this);
         m.setClickable(false);
         head.addView(m, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
-        TextView t = Ui.title(this, "اسأل فنك", 18, Ui.PRIMARY_DARK);
+        TextView t = Ui.title(this, "اسأل فنك", 19, Ui.PRIMARY_DARK);
         t.setPadding(Ui.dp(this, 10), 0, 0, 0);
-        head.addView(t);
+        head.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView close = new TextView(this);
+        close.setText("✕");
+        close.setTextSize(15);
+        close.setTextColor(Ui.TEXT_DIM);
+        close.setGravity(Gravity.CENTER);
+        close.setBackground(Ui.rounded(Ui.BG, 14, this));
+        close.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { finish(); } });
+        head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34)));
         card.addView(head);
 
         input = new EditText(this);
@@ -155,7 +172,7 @@ public class AskActivity extends Activity {
         if (!withScreen) {
             if (q.isEmpty()) { Toast.makeText(this, "اكتب سؤالك أول", Toast.LENGTH_SHORT).show(); return; }
             if (Uplink.configured(this)) { askInApp(q); return; }
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(MainActivity.WA + "?text=" + Uri.encode(q)))); } catch (Exception ignored) {}
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(FlutterBridgeActivity.WA + "?text=" + Uri.encode(q)))); } catch (Exception ignored) {}
             finish();
             return;
         }
@@ -240,7 +257,7 @@ public class AskActivity extends Activity {
         String q = input.getText().toString().trim();
         try {
             Uri u = FileProvider.getUriForFile(this, "com.instinct.relay.files", f);
-            String num = MainActivity.WA.substring(MainActivity.WA.lastIndexOf('/') + 1);
+            String num = FlutterBridgeActivity.WA.substring(FlutterBridgeActivity.WA.lastIndexOf('/') + 1);
             Intent s = new Intent(Intent.ACTION_SEND);
             s.setType("image/png");
             s.putExtra(Intent.EXTRA_STREAM, u);
@@ -265,4 +282,3 @@ public class AskActivity extends Activity {
         super.onDestroy();
     }
 }
-

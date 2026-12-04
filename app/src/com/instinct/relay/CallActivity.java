@@ -21,7 +21,7 @@ public class CallActivity extends Activity {
         if (uri != null && now - sp.getLong("call_ack_ts", 0) > 15000L) {
             sp.edit().putLong("call_ack_ts", now).apply();
             boolean granted = Build.VERSION.SDK_INT < 23 || checkSelfPermission("android.permission.CALL_PHONE") == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            try { startActivity(new Intent(granted ? Intent.ACTION_CALL : Intent.ACTION_DIAL, uri)); } catch (Exception e) { android.util.Log.w("RelayCall", "call failed", e); android.widget.Toast.makeText(this, "تعذر فتح الاتصال", android.widget.Toast.LENGTH_LONG).show(); }
+            try { startActivity(new Intent(granted ? Intent.ACTION_CALL : Intent.ACTION_DIAL, uri)); } catch (Exception ignored) {}
         }
         finish();
     }

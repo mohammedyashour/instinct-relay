@@ -21,16 +21,16 @@ import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.shape.ShapeAppearanceModel;
 
 public class Ui {
-    public static final int PRIMARY = Color.rgb(18, 111, 86);
-    public static final int PRIMARY_DARK = Color.rgb(9, 48, 39);
-    public static final int ACCENT = Color.rgb(157, 205, 169);
+    public static final int PRIMARY = Color.rgb(16, 112, 86);
+    public static final int PRIMARY_DARK = Color.rgb(7, 57, 48);
+    public static final int ACCENT = Color.rgb(115, 178, 132);
     public static final int BG = Color.rgb(246, 248, 245);
     public static final int CARD = Color.WHITE;
-    public static final int TEXT = Color.rgb(20, 38, 30);
-    public static final int TEXT_DIM = Color.rgb(95, 111, 100);
+    public static final int TEXT = Color.rgb(20, 37, 31);
+    public static final int TEXT_DIM = Color.rgb(105, 122, 114);
     public static final int DANGER = Color.rgb(181, 55, 49);
-    public static final int BORDER = Color.rgb(228, 235, 229);
-    public static final int SOFT = Color.rgb(234, 244, 237);
+    public static final int BORDER = Color.rgb(229, 235, 230);
+    public static final int SOFT = Color.rgb(232, 242, 235);
 
     /** vector icon drawable tinted to a color, sized in dp */
     public static android.graphics.drawable.Drawable icon(Context c, int res, int color, int sizeDp) {
@@ -82,7 +82,7 @@ public class Ui {
         MaterialShapeDrawable drawable = new MaterialShapeDrawable(shape);
         drawable.setFillColor(ColorStateList.valueOf(color));
         if (stroke > 0) drawable.setStroke(dp(c, 1), stroke);
-        drawable.setElevation(dp(c, 1));
+        drawable.setElevation(dp(c, 2));
         drawable.initializeElevationOverlay(c);
         return drawable;
     }
@@ -99,11 +99,11 @@ public class Ui {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setBackground(surface(c, CARD, 24, BORDER));
-        int p = dp(c, 18);
+        int p = dp(c, 20);
         l.setPadding(p, p, p, p);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, dp(c, 14));
+        lp.setMargins(0, 0, 0, dp(c, 16));
         l.setLayoutParams(lp);
         l.setElevation(dp(c, 1));
         l.setClipToPadding(false);
@@ -114,8 +114,8 @@ public class Ui {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{PRIMARY_DARK, Color.rgb(13, 82, 63), PRIMARY});
-        bg.setCornerRadius(dp(c, 24));
+                new int[]{PRIMARY_DARK, Color.rgb(12, 91, 70), PRIMARY});
+        bg.setCornerRadius(dp(c, 26));
         l.setBackground(bg);
         int p = dp(c, 20);
         l.setPadding(p, p, p, p);
@@ -124,32 +124,26 @@ public class Ui {
     }
 
     public static LinearLayout actionTile(Context c, int iconRes, String title, String subtitle) {
-        return actionTile(c, iconRes, title, subtitle, PRIMARY, SOFT);
-    }
-
-    public static LinearLayout actionTile(Context c, int iconRes, String title, String subtitle, int fg, int bgTint) {
         LinearLayout tile = new LinearLayout(c);
         tile.setOrientation(LinearLayout.HORIZONTAL);
         tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.rgb(211, 235, 222)),
-                surface(c, Color.rgb(239, 246, 243), 20, 0), rounded(Color.WHITE, 20, c)));
-        tile.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
-        tile.setMinimumHeight(dp(c, 72));
+                surface(c, CARD, 20, BORDER), rounded(Color.WHITE, 20, c)));
+        tile.setPadding(dp(c, 14), dp(c, 13), dp(c, 12), dp(c, 13));
+        tile.setMinimumHeight(dp(c, 76));
         tile.setClickable(true);
         tile.setFocusable(true);
         FrameLayout iconWrap = new FrameLayout(c);
-        iconWrap.setBackground(rounded(bgTint, 13, c));
-        ImageView icon = iconView(c, iconRes, fg, 19);
-        FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(dp(c, 20), dp(c, 20), Gravity.CENTER);
+        iconWrap.setBackground(rounded(SOFT, 15, c));
+        ImageView icon = iconView(c, iconRes, PRIMARY, 22);
+        FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(dp(c, 22), dp(c, 22), Gravity.CENTER);
         iconWrap.addView(icon, ip);
-        tile.addView(iconWrap, new LinearLayout.LayoutParams(dp(c, 40), dp(c, 40)));
+        tile.addView(iconWrap, new LinearLayout.LayoutParams(dp(c, 42), dp(c, 42)));
         LinearLayout labels = new LinearLayout(c);
         labels.setOrientation(LinearLayout.VERTICAL);
-        labels.setPadding(dp(c, 8), 0, 0, 0);
+        labels.setPadding(dp(c, 10), 0, 0, 0);
         TextView heading = title(c, title, 13, TEXT);
-        heading.setGravity(Gravity.RIGHT);
         TextView detail = label(c, subtitle);
-        detail.setGravity(Gravity.RIGHT);
         detail.setTextSize(11);
         detail.setPadding(0, dp(c, 2), 0, 0);
         labels.addView(heading);
@@ -165,13 +159,13 @@ public class Ui {
         t.setTextColor(color);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(c, 12), dp(c, 8), dp(c, 12), dp(c, 8));
+        t.setPadding(dp(c, 12), dp(c, 7), dp(c, 12), dp(c, 7));
         t.setBackground(rounded(background, 20, c));
         return t;
     }
 
     public static TextView sectionTitle(Context c, String text) {
-        TextView t = title(c, text, 17, TEXT);
+        TextView t = title(c, text, 18, TEXT);
         t.setPadding(0, dp(c, 7), 0, dp(c, 12));
         return t;
     }
@@ -179,19 +173,19 @@ public class Ui {
     public static EditText searchField(Context c, String hint) {
         EditText e = new EditText(c);
         e.setSingleLine(true);
-        e.setTextSize(15);
+        e.setTextSize(14);
         e.setHint(hint);
         e.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         e.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         e.setTextColor(TEXT);
         e.setHintTextColor(TEXT_DIM);
-        e.setPadding(dp(c, 16), dp(c, 13), dp(c, 16), dp(c, 13));
+        e.setPadding(dp(c, 16), dp(c, 11), dp(c, 16), dp(c, 11));
         ShapeAppearanceModel shape = ShapeAppearanceModel.builder().setAllCornerSizes(dp(c, 16)).build();
         MaterialShapeDrawable bg = new MaterialShapeDrawable(shape);
         bg.setFillColor(ColorStateList.valueOf(Color.WHITE));
         bg.setStroke(dp(c, 1), BORDER);
         e.setBackground(bg);
-        e.setMinHeight(dp(c, 54));
+        e.setMinHeight(dp(c, 50));
         e.setElevation(dp(c, 1));
         return e;
     }
@@ -201,8 +195,8 @@ public class Ui {
         t.setText(text);
         t.setTextSize(sizeSp);
         t.setTextColor(color);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setLineSpacing(dp(c, 5), 1f);
+        t.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        t.setLineSpacing(dp(c, 3), 1f);
         t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         t.setIncludeFontPadding(true);
         return t;
@@ -211,7 +205,7 @@ public class Ui {
     public static TextView label(Context c, String text) {
         TextView t = new TextView(c);
         t.setText(text);
-        t.setTextSize(15);
+        t.setTextSize(14);
         t.setTextColor(TEXT_DIM);
         t.setLineSpacing(dp(c, 4), 1f);
         t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
@@ -222,7 +216,7 @@ public class Ui {
     public static TextView value(Context c, String text) {
         TextView t = new TextView(c);
         t.setText(text);
-        t.setTextSize(16);
+        t.setTextSize(15);
         t.setTextColor(TEXT);
         t.setLineSpacing(dp(c, 4), 1f);
         t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
@@ -242,8 +236,8 @@ public class Ui {
         b.setInsetTop(0);
         b.setInsetBottom(0);
         b.setMinHeight(dp(c, 54));
-        b.setMinimumHeight(dp(c, 54));
-        b.setPadding(dp(c, 18), dp(c, 12), dp(c, 18), dp(c, 12));
+        b.setMinimumHeight(dp(c, 52));
+        b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
         b.setBackgroundTintList(ColorStateList.valueOf(primary ? PRIMARY : Color.rgb(237, 246, 241)));
         if (!primary) b.setStrokeColor(ColorStateList.valueOf(BORDER));
         b.setTextColor(primary ? Color.WHITE : PRIMARY_DARK);
@@ -251,7 +245,7 @@ public class Ui {
         b.setElevation(primary ? dp(c, 2) : 0);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, dp(c, 6), 0, dp(c, 6));
+        lp.setMargins(0, dp(c, 5), 0, dp(c, 5));
         b.setLayoutParams(lp);
         b.setClickable(true);
         b.setFocusable(true);
@@ -262,12 +256,12 @@ public class Ui {
     public static TextView option(Context c, String text) {
         TextView b = new TextView(c);
         b.setText(text);
-        b.setTextSize(14);
+        b.setTextSize(13);
         b.setGravity(Gravity.CENTER);
         b.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         int ph = dp(c, 10), pv = dp(c, 10);
         b.setPadding(ph, pv, ph, pv);
-        b.setMinHeight(dp(c, 48));
+        b.setMinHeight(dp(c, 46));
         b.setIncludeFontPadding(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
@@ -308,4 +302,3 @@ public class Ui {
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
     }
 }
-

@@ -29,23 +29,15 @@ import android.widget.TextView;
 public class PhoenixScreen extends Activity {
     static PhoenixScreen cur;
     static volatile String state = "idle", user = "", answer = "";
-    static volatile String err = "";
     static volatile float level = 0f;
     private OrbView orb;
-    private TextView stateTv, userTv, ansTv, errTv;
+    private TextView stateTv, userTv, ansTv;
     private LinearLayout confirmRow;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable autoClose = new Runnable() { @Override public void run() { finish(); } };
 
     static void set(String st, String u, String a) {
         state = st; if (u != null) user = u; if (a != null) answer = a;
-        final PhoenixScreen s = cur;
-        if (s != null) s.runOnUiThread(new Runnable() { @Override public void run() { s.render(); } });
-    }
-
-    /** Persistent on-screen failure reason: stays until the next successful answer, a settings save, or a tap to dismiss. */
-    static void setError(String e) {
-        err = e == null ? "" : e;
         final PhoenixScreen s = cur;
         if (s != null) s.runOnUiThread(new Runnable() { @Override public void run() { s.render(); } });
     }
@@ -64,7 +56,7 @@ public class PhoenixScreen extends Activity {
             }
             PendingIntent pi = PendingIntent.getActivity(ctx, 99, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "phoenix_screen") : new Notification.Builder(ctx);
-            b.setContentTitle("نبض").setContentText("بسمعك").setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            b.setContentTitle("فينكس").setContentText("بسمعك").setSmallIcon(android.R.drawable.ic_btn_speak_now)
              .setCategory(Notification.CATEGORY_CALL).setContentIntent(pi).setFullScreenIntent(pi, true).setAutoCancel(true).setTimeoutAfter(8000);
             nm.notify(99, b.build());
         } catch (Throwable ignored) {}
@@ -93,10 +85,10 @@ public class PhoenixScreen extends Activity {
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(Color.TRANSPARENT);
-        getWindow().setNavigationBarColor(Color.parseColor("#0B1220"));
+        getWindow().setNavigationBarColor(Color.parseColor("#071A15"));
         cur = this;
         FrameLayout root = new FrameLayout(this);
-        root.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor("#0B1220"), Color.parseColor("#141B34"), Color.parseColor("#1B1340")}));
+        root.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor("#071A15"), Color.parseColor("#0B2A22"), Color.parseColor("#11263B")}));
         Ui.rtl(root);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -106,7 +98,7 @@ public class PhoenixScreen extends Activity {
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
         TextView name = new TextView(this);
-        name.setText("نبض");
+        name.setText("فينكس");
         name.setTextSize(20); name.setTextColor(Color.parseColor("#C9D4FF"));
         name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         col.addView(name);
@@ -125,17 +117,6 @@ public class PhoenixScreen extends Activity {
         ansTv.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
         sc.addView(ansTv);
         col.addView(sc, new LinearLayout.LayoutParams(-1, 0, 1f));
-
-        errTv = new TextView(this);
-        errTv.setTextSize(14); errTv.setTextColor(Color.WHITE); errTv.setGravity(Gravity.CENTER);
-        errTv.setLineSpacing(Ui.dp(this, 3), 1f);
-        errTv.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
-        errTv.setBackground(Ui.rounded(Color.parseColor("#7F1D1D"), 18, this));
-        errTv.setVisibility(View.GONE);
-        errTv.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { err = ""; render(); } });
-        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-1, -2);
-        elp.topMargin = Ui.dp(this, 8);
-        col.addView(errTv, elp);
 
         stateTv = new TextView(this);
         stateTv.setTextSize(15); stateTv.setTextColor(Color.parseColor("#8FA0D6")); stateTv.setGravity(Gravity.CENTER);
@@ -162,26 +143,19 @@ public class PhoenixScreen extends Activity {
             startService(new Intent(PhoenixScreen.this, PhoenixService.class).setAction(PhoenixService.ACT_ASK)); } }));
         btns.addView(circleBtn("إيقاف", Color.parseColor("#C62828"), new View.OnClickListener() { @Override public void onClick(View v) {
             startService(new Intent(PhoenixScreen.this, PhoenixService.class).setAction(PhoenixService.ACT_HALT)); finish(); } }));
-        capBtn = circleBtn("النص", capsOn() ? Color.parseColor("#3D5AFE") : Color.parseColor("#37474F"), new View.OnClickListener() { @Override public void onClick(View v) {
-            boolean n = !capsOn(); getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_text", n).apply();
-            ((TextView) v).setBackground(Ui.rounded(n ? Color.parseColor("#3D5AFE") : Color.parseColor("#37474F"), 32, PhoenixScreen.this)); render(); } });
-        btns.addView(capBtn);
         btns.addView(circleBtn("إغلاق", Color.parseColor("#37474F"), new View.OnClickListener() { @Override public void onClick(View v) { finish(); } }));
         col.addView(btns);
         setContentView(root);
         render();
     }
 
-    private View capBtn;
-    private boolean capsOn() { return getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_text", false); }
-
     private View circleBtn(String t, int color, View.OnClickListener l) {
         TextView b = new TextView(this);
         b.setText(t); b.setTextColor(Color.WHITE); b.setTextSize(15); b.setGravity(Gravity.CENTER);
         b.setBackground(Ui.rounded(color, 32, this));
         b.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 78), Ui.dp(this, 56));
-        lp.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 92), Ui.dp(this, 56));
+        lp.setMargins(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
         b.setLayoutParams(lp);
         return b;
     }
@@ -196,16 +170,11 @@ public class PhoenixScreen extends Activity {
         orb.setState(state);
         boolean pend = PhoenixActions.pending != null;
         confirmRow.setVisibility(pend ? View.VISIBLE : View.GONE);
-        errTv.setText(err);
-        errTv.setVisibility(err.length() > 0 ? View.VISIBLE : View.GONE);
         h.removeCallbacks(autoClose);
-        if (!pend && err.length() == 0 && "idle".equals(state)) h.postDelayed(autoClose, 5000);
+        if (!pend && "idle".equals(state)) h.postDelayed(autoClose, 5000);
     }
 
     @Override protected void onDestroy() {
-        // leaving the Phoenix screen silences it: no background playback
-        try { Orus.stop(); } catch (Throwable ignored) {}
-        try { if (PhoenixService.running) startService(new Intent(this, PhoenixService.class).setAction(PhoenixService.ACT_HALT)); } catch (Throwable ignored) {}
         h.removeCallbacksAndMessages(null);
         if (cur == this) cur = null;
         super.onDestroy();
@@ -216,7 +185,7 @@ public class PhoenixScreen extends Activity {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private String st = "idle";
         private float lvl = 0f;
-        private final int[] cols = {Color.parseColor("#4285F4"), Color.parseColor("#9B72CB"), Color.parseColor("#D96570"), Color.parseColor("#2DD4BF")};
+        private final int[] cols = {Color.parseColor("#28C692"), Color.parseColor("#38BDF8"), Color.parseColor("#14B8A6"), Color.parseColor("#818CF8")};
         OrbView(Context c) { super(c); }
         void setState(String s) { st = s; }
         @Override protected void onDraw(Canvas c) {

@@ -37,7 +37,6 @@ public class PhoenixService extends Service {
     private final Handler h = new Handler(Looper.getMainLooper());
     private SpeechRecognizer rec;
     private boolean cmdMode, busy;
-    private volatile boolean wakeRec;
     private int errStreak;
     private long lastTurn;
     private final ArrayList<String[]> hist = new ArrayList<String[]>();
@@ -47,18 +46,16 @@ public class PhoenixService extends Service {
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent in, int flags, int id) {
-        if (!running) repairMute();
         String act = in == null ? null : in.getAction();
         if (ACT_STOP.equals(act)) {
-            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_listen", false).apply(); // explicit stop: no auto restart until he turns it on again
-            running = false; h.removeCallbacksAndMessages(null); stopSpeechNow(); OfflineAi.stopRecording(); killRec(); busy = false; cmdMode = false;
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_auto", false).apply(); // explicit stop: no auto restart until he turns it on again
             status("تم إيقاف الاستماع (التشغيل التلقائي مطفي)");
             PhoenixScreen.set("idle", "", "");
             stopSelf(); return START_NOT_STICKY;
         }
         if (ACT_HALT.equals(act)) {
             Orus.stop(); try { if (sysTts != null) sysTts.stop(); } catch (Exception ignored) {}
-            OfflineAi.stopRecording(); busy = false; cmdMode = false; killRec();
+            busy = false; cmdMode = false; killRec();
             PhoenixScreen.set("idle", "", "");
             if (running) h.postDelayed(relisten, 300);
             return START_STICKY;
@@ -82,13 +79,13 @@ public class PhoenixService extends Service {
                 return START_NOT_STICKY;
             }
             running = true;
-            if (!OfflineAi.useOffline(this) && !SpeechRecognizer.isRecognitionAvailable(this)) { status("الجهاز ما عنده خدمة تعرف على الصوت (Google)"); stopSelf(); return START_NOT_STICKY; }
+            if (!SpeechRecognizer.isRecognitionAvailable(this)) { status("الجهاز ما عنده خدمة تعرف على الصوت (Google)"); stopSelf(); return START_NOT_STICKY; }
             try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(100); } catch (Exception ignored) {}
             status("أسمعك، قول «هاي فينكس»");
             if (ACT_ASK.equals(act)) { cmdMode = true; beep(); PhoenixScreen.set("listening", "", ""); PhoenixScreen.open(this); }
             h.postDelayed(relisten, 400);
-        } else if (ACT_ASK.equals(act) && (!busy || wakeRec)) {
-            cmdMode = true; beep(); if (wakeRec) OfflineAi.stopRecording();
+        } else if (ACT_ASK.equals(act) && !busy) {
+            cmdMode = true; beep();
             PhoenixScreen.set("listening", "", ""); PhoenixScreen.open(this);
             h.removeCallbacks(relisten);
             killRec();
@@ -97,12 +94,8 @@ public class PhoenixService extends Service {
         return START_STICKY;
     }
 
-    /** Swiping the app away means "Phoenix off": nothing restarts listening until he opens the app/page or turns it on again. */
-    static void userOpened(Context c) { c.getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", false).apply(); }
-
     static boolean wanted(Context c) {
-        return c.getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_listen", false)
-            && !c.getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_swiped", false)
+        return c.getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_auto", true)
             && (Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED);
     }
 
@@ -174,30 +167,19 @@ public class PhoenixService extends Service {
 
     private void beep() { try { new ToneGenerator(AudioManager.STREAM_MUSIC, 80).startTone(ToneGenerator.TONE_PROP_BEEP, 150); } catch (Exception ignored) {} }
 
-    // Google's recognizer plays start/stop sounds. We only ever touch the MEDIA stream for that, briefly, never notification/system/ring (his notification sounds
-    // must not be muted by this app), never while other media is playing, and we remember in prefs that we muted it so a killed process can undo it on the next start.
-    private final boolean[] mutedByUs = new boolean[1];
-    private final int[] QS = {AudioManager.STREAM_MUSIC};
-    private void setMutedFlag(boolean v) { try { getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_muted_by_us", v).apply(); } catch (Throwable ignored) {} }
-    /** Undo a media mute left behind by a previous process that died while muted. Only acts when our own flag says we muted it. */
-    private void repairMute() {
-        try {
-            if (!getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_muted_by_us", false)) return;
-            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
-            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
-        } catch (Throwable ignored) {}
-        setMutedFlag(false);
-    }
+    // Google's recognizer plays start/stop sounds on the media/notification/system streams. We mute those streams for a moment around each start and stop,
+    // and only unmute what we muted ourselves. This cannot be guaranteed on every phone (some play the sound from the Google app on another route).
+    private final boolean[] mutedByUs = new boolean[3];
+    private final int[] QS = {AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM};
     private final Runnable unquiet = new Runnable() { @Override public void run() { unquietNow(); } };
     private void quiet(long ms) {
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
-            if (am.isMusicActive()) { h.removeCallbacks(unquiet); h.postDelayed(unquiet, ms); return; } // someone is playing media: leave it alone
             for (int k = 0; k < QS.length; k++) {
                 if (mutedByUs[k]) continue;
                 try {
                     if (android.os.Build.VERSION.SDK_INT >= 23 && am.isStreamMute(QS[k])) continue;
-                    am.adjustStreamVolume(QS[k], AudioManager.ADJUST_MUTE, 0); mutedByUs[k] = true; setMutedFlag(true);
+                    am.adjustStreamVolume(QS[k], AudioManager.ADJUST_MUTE, 0); mutedByUs[k] = true;
                 } catch (Throwable ignored) {}
             }
         } catch (Throwable ignored) {}
@@ -209,7 +191,6 @@ public class PhoenixService extends Service {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             for (int k = 0; k < QS.length; k++) if (mutedByUs[k]) { try { am.adjustStreamVolume(QS[k], AudioManager.ADJUST_UNMUTE, 0); } catch (Throwable ignored) {} mutedByUs[k] = false; }
         } catch (Throwable ignored) {}
-        setMutedFlag(false);
     }
 
     private void killRec() {
@@ -219,7 +200,6 @@ public class PhoenixService extends Service {
     private void listen() {
         if (!running || busy) return;
         killRec();
-        if (OfflineAi.useOffline(this)) { offlineTurn(!cmdMode); return; }
         try {
             rec = SpeechRecognizer.createSpeechRecognizer(this);
             rec.setRecognitionListener(new RecognitionListener() {
@@ -258,58 +238,6 @@ public class PhoenixService extends Service {
         }
     }
 
-    // Offline listening, no internet. wake=true: always listening, each speech segment is recognised on the phone and only used if it
-    // starts with "هاي فينكس" (everything else is thrown away, nothing is stored or sent). wake=false: one turn of the conversation.
-    private void offlineTurn(final boolean wake) {
-        busy = true; wakeRec = wake;
-        final android.content.Context ctx = getApplicationContext();
-        if (!wake) PhoenixScreen.set("listening", "", "");
-        new Thread(new Runnable() { @Override public void run() {
-            String heard = ""; String err = null; boolean nr = false;
-            try {
-                if (!OfflineAi.ready(ctx)) { nr = true; err = "الوضع أوفلاين بس النماذج مو جاهزة. نزّلها من صفحة فينكس بدون إنترنت."; }
-                else {
-                    float[] pcm = OfflineAi.record(ctx, null);
-                    if (pcm != null) { if (!wake) PhoenixScreen.set("thinking", "", ""); heard = OfflineAi.transcribe(ctx, pcm); }
-                }
-            } catch (Throwable t) { err = "تعذر فهم الكلام بدون إنترنت."; status("خطأ الأوفلاين: " + String.valueOf(t.getMessage())); }
-            final String hh = heard, ee = err; final boolean notReady = nr;
-            h.post(new Runnable() { @Override public void run() {
-                busy = false; wakeRec = false;
-                if (!running) return;
-                if (wake && cmdMode) { h.postDelayed(relisten, 50); return; } // he tapped Phoenix while it was waiting: go straight to the conversation
-                if (ee != null) {
-                    if (notReady) {
-                        // only "models not ready" is a full stop: nothing can work until he downloads them
-                        if (wake) { status(ee + " (فينكس واقف لحد ما تفتح التطبيق)"); getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", true).apply(); tapNote(PhoenixService.this); stopSelf(); return; }
-                        cmdMode = false; deliverOnce(ctx, ee, true); return;
-                    }
-                    // transient error (mic / recognition hiccup): say it once and keep listening with a back-off
-                    errStreak++;
-                    if (wake) { status(ee); h.postDelayed(relisten, Math.min(30000L, 2000L * errStreak)); return; }
-                    cmdMode = false; deliverOnce(ctx, ee, false); return;
-                }
-                errStreak = 0;
-                if (wake) {
-                    String n = PollService.normAr(hh);
-                    Matcher m = WAKE.matcher(n);
-                    if (!m.find()) { h.postDelayed(relisten, 50); return; } // not for Phoenix: dropped
-                    String rest = n.substring(Math.min(n.length(), m.end())).trim();
-                    PhoenixScreen.open(PhoenixService.this);
-                    if (rest.length() > 2) { handle(rest); return; }
-                    cmdMode = true; beep(); status("تفضل، أنا أسمعك"); PhoenixScreen.set("listening", "", "");
-                    h.postDelayed(relisten, 250);
-                    return;
-                }
-                if (hh.length() == 0) { cmdMode = false; status("انتهت المحادثة، قول «هاي فينكس»"); PhoenixScreen.set("idle", null, null); h.postDelayed(relisten, 300); return; }
-                cmdMode = false;
-                if (PhoenixActions.pending != null) confirmReply(hh);
-                else if (isBye(hh)) { PhoenixScreen.set("idle", null, null); h.postDelayed(relisten, 300); }
-                else handle(hh);
-            } });
-        } }).start();
-    }
-
     private static boolean isBye(String heard) {
         String t = " " + PollService.normAr(heard) + " ";
         String[] w = {"شكرا", "يسلمو", "خلص", "خلصنا", "باي", "مع السلامه", "بس هيك", "كفايه", "بلاش", "اسكت", "وقف", "bye", "thanks", "stop"};
@@ -342,118 +270,22 @@ public class PhoenixService extends Service {
         final android.content.Context ctx = getApplicationContext();
         if (System.currentTimeMillis() - lastTurn > 5 * 60000L) hist.clear();
         lastTurn = System.currentTimeMillis();
-        if (OfflineAi.useOffline(ctx)) { handleOffline(q, ctx); return; }
         new Thread(new Runnable() {
             @Override public void run() {
                 String ans;
                 try {
-                    if (OfflineAi.useOffline(ctx)) {
-                        ans = OfflineAi.chat(ctx, new ArrayList<String[]>(hist), q); // offline: text only, never runs an action
-                    } else {
-                        String raw = Phoenix.ask(ctx, new ArrayList<String[]>(hist), q);
-                        ans = PhoenixActions.run(ctx, raw).say; // runs calls, alarms, app opening; SMS only stages a confirmation
-                    }
+                    String raw = Phoenix.ask(ctx, new ArrayList<String[]>(hist), q);
+                    ans = PhoenixActions.run(ctx, raw).say; // runs calls, alarms, app opening; SMS only stages a confirmation
                     hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", ans});
                     while (hist.size() > 12) hist.remove(0);
                     status("جاوبت");
-                    PhoenixScreen.setError(null);
                 } catch (Throwable e) {
-                    String why = String.valueOf(e.getMessage()).replaceAll("key=[^&\\s]+", "");
-                    status("تعذر سؤال الذكاء الاصطناعي: " + why);
-                    if (OfflineAi.llmReady(ctx)) {
-                        // automatic fallback to the offline model (user directive): text only, never an action
-                        try {
-                            String off = OfflineAi.chat(ctx, new ArrayList<String[]>(hist), q);
-                            ans = "حوّلتك ع الأوفلاين " + shortWhy(ctx, why) + ". " + off;
-                            hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", off});
-                            while (hist.size() > 12) hist.remove(0);
-                            status("جاوبت (أوفلاين)");
-                        } catch (Throwable e2) {
-                            String why2 = String.valueOf(e2.getMessage());
-                            status("تعذر الرد أوفلاين بعد فشل السحابة: " + why2);
-                            ans = aiFailSay(ctx, why) + " وجربت الأوفلاين وما مشي: " + why2;
-                            PhoenixScreen.setError(aiFailErr(ctx, why) + "\nوالأوفلاين: " + why2);
-                        }
-                    } else {
-                        ans = aiFailSay(ctx, why) + " لو نزّلت موديل محادثة من صفحة الموديلات بحوّلك ع الأوفلاين تلقائياً وقت أي فشل.";
-                        PhoenixScreen.setError(aiFailErr(ctx, why));
-                    }
+                    status("تعذر سؤال الذكاء الاصطناعي: " + String.valueOf(e.getMessage()).replaceAll("key=[^&\\s]+", ""));
+                    ans = "ما قدرت أوصل للذكاء الاصطناعي. شوف صفحة فينكس.";
                 }
                 deliver(ctx, ans, q);
             }
         }).start();
-    }
-
-    // Offline answer: the model writes, and every finished sentence is spoken right away (no waiting for the whole reply).
-    // While it talks the mic is watched: when he starts speaking, it stops at once and listens. Text only, never an action.
-    private void handleOffline(final String q, final android.content.Context ctx) {
-        final java.util.concurrent.LinkedBlockingQueue<String> sq = new java.util.concurrent.LinkedBlockingQueue<String>();
-        final String END = "\u0000end";
-        final java.util.concurrent.atomic.AtomicBoolean stopWatch = new java.util.concurrent.atomic.AtomicBoolean(false), barged = new java.util.concurrent.atomic.AtomicBoolean(false);
-        final boolean[] watching = new boolean[1];
-        final StringBuilder spoken = new StringBuilder();
-        new Thread(new Runnable() { @Override public void run() {
-            try {
-                final String[] full = new String[1];
-                Thread gen = new Thread(new Runnable() { @Override public void run() {
-                    String ans = null;
-                    try {
-                        ans = OfflineAi.chatStream(ctx, new ArrayList<String[]>(hist), q, new OfflineAi.Sink() { @Override public void sentence(String sn) {
-                            if (barged.get()) return;
-                            sq.offer(sn);
-                            if (!watching[0]) {
-                                watching[0] = true;
-                                if (OfflineAi.bargeInOn(ctx)) OfflineAi.watchVoice(ctx, stopWatch, new Runnable() { @Override public void run() {
-                                    barged.set(true); Native.llmCancel(); Orus.stop();
-                                    h.post(new Runnable() { @Override public void run() { try { if (sysTts != null) sysTts.stop(); } catch (Exception ignored) {} } });
-                                    sq.clear(); sq.offer(END);
-                                } });
-                            }
-                        } });
-                        full[0] = ans;
-                        hist.add(new String[]{"user", q}); hist.add(new String[]{"assistant", ans});
-                        while (hist.size() > 12) hist.remove(0);
-                        status("جاوبت");
-                        PhoenixScreen.setError(null);
-                    } catch (Throwable e) {
-                        String why = String.valueOf(e.getMessage());
-                        status("تعذر الرد بدون إنترنت: " + why);
-                        sq.offer("ما قدرت أجاوب بدون إنترنت. شوف إعدادات الأوفلاين.");
-                        PhoenixScreen.setError("فشل الأوفلاين: " + why);
-                    }
-                    sq.offer(END);
-                } });
-                gen.start();
-                h.post(new Runnable() { @Override public void run() { unquietNow(); } });
-                PhoenixScreen.set("thinking", q, "");
-                while (true) {
-                    String sn = sq.take();
-                    if (END.equals(sn)) break;
-                    if (barged.get()) continue;
-                    spoken.append(spoken.length() > 0 ? " " : "").append(sn);
-                    PhoenixScreen.set("speaking", q, spoken.toString());
-                    speakBlocking(ctx, sn);
-                }
-                if (barged.get()) { try { gen.join(3000); } catch (Exception ignored) {} }
-            } catch (Throwable ignored) {
-            } finally {
-                stopWatch.set(true);
-                final boolean b = barged.get();
-                h.postDelayed(new Runnable() { @Override public void run() {
-                    busy = false; cmdMode = true; if (b) beep();
-                    PhoenixScreen.set("listening", null, null);
-                    h.postDelayed(relisten, 300);
-                } }, 350);
-            }
-        } }).start();
-    }
-
-    private void speakBlocking(final android.content.Context ctx, final String text) {
-        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-        final Runnable cd = new Runnable() { @Override public void run() { latch.countDown(); } };
-        final Runnable sys = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(text, cd); } }); } };
-        if (OfflineVoice.ready(ctx)) OfflineVoice.speak(ctx, text, cd, OfflineAi.useOffline(ctx) ? cd : sys); else if (OfflineAi.useOffline(ctx)) { noVoiceNotice(ctx); cd.run(); } else sys.run();
-        try { latch.await(90, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
     }
 
     // spoken reply to "أرسل أو إلغاء" (or the on-screen buttons)
@@ -467,55 +299,6 @@ public class PhoenixService extends Service {
                 deliver(ctx, say, heard);
             }
         }).start();
-    }
-
-    /** Spoken failure reason: specific and short, with the offline suggestion when the key is missing. */
-    private String aiFailSay(final android.content.Context ctx, String why) {
-        if (OfflineAi.useOffline(ctx)) return "ما قدرت أجاوب بدون إنترنت. شوف إعدادات الأوفلاين.";
-        if (Phoenix.key(ctx).length() < 10) return "ما في مفتاح ذكاء اصطناعي. افتح صفحة فينكس وحط مفتاح Gemini، أو فعّل فينكس أوفلاين ونزّل موديل محادثة.";
-        if (why.contains("401") || why.contains("403")) return "مفتاح الذكاء الاصطناعي غير مقبول. جدده من صفحة فينكس، أو فعّل فينكس أوفلاين.";
-        if (why.contains("404")) return "اسم النموذج مش موجود عند المزود. راجع حقل اسم النموذج بصفحة فينكس.";
-        if (why.contains("429")) return "حصة المزود خلصت مؤقتاً. جرب بعد شوي، أو فعّل فينكس أوفلاين.";
-        if (why.contains("HTTP")) return "المزود رفض الطلب. السبب الدقيق مكتوب على الشاشة.";
-        return "ما قدرت أوصل للذكاء الاصطناعي. تأكد من الإنترنت ومن المفتاح بصفحة فينكس.";
-    }
-
-    /** Persistent on-screen reason: the specific cause, plus the fix hint. A tap dismisses it; the next successful answer clears it. */
-    private String aiFailErr(final android.content.Context ctx, String why) {
-        String r;
-        if (Phoenix.key(ctx).length() < 10) r = "ما في مفتاح AI — ادخله في صفحة فينكس، أو فعّل فينكس أوفلاين";
-        else r = why;
-        if (r.length() > 180) r = r.substring(0, 180);
-        return "تعذر سؤال الذكاء الاصطناعي\nالسبب: " + r + "\n(المس هنا للإخفاء)";
-    }
-
-    /** Short spoken reason for the automatic offline switch. */
-    private String shortWhy(final android.content.Context ctx, String why) {
-        if (Phoenix.key(ctx).length() < 10) return "لأن ما في مفتاح";
-        if (why.contains("401") || why.contains("403")) return "لأن المفتاح مرفوض";
-        if (why.contains("404")) return "لأن اسم النموذج غلط";
-        if (why.contains("429")) return "لأن حصة المزود خلصت";
-        if (why.contains("HTTP")) return "لأن المزود رفض الطلب";
-        return "لأن ما في اتصال";
-    }
-
-    /** Speaks a setup/error notice a single time and goes back to idle. It never re-listens in conversation mode, so an error cannot repeat itself in a loop. */
-    private void deliverOnce(final android.content.Context ctx, final String say, final boolean stopAfter) {
-        h.post(new Runnable() { @Override public void run() { unquietNow(); } });
-        PhoenixScreen.set("speaking", "", say);
-        final Runnable done = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() {
-            busy = false; cmdMode = false; PhoenixScreen.set("idle", null, null);
-            if (!running) return;
-            if (stopAfter) { getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", true).apply(); tapNote(PhoenixService.this); stopSelf(); }
-            else h.postDelayed(relisten, Math.min(30000L, 2000L * Math.max(1, errStreak)));
-        } }); } };
-        speakChunks(ctx, chunk(say), 0, done);
-    }
-
-    /** Stops every kind of speech right now (cloud voice, on-device voice, system voice). */
-    private void stopSpeechNow() {
-        try { Orus.stop(); } catch (Throwable ignored) {}
-        try { if (sysTts != null) sysTts.stop(); } catch (Throwable ignored) {}
     }
 
     private void deliver(final android.content.Context ctx, final String say, final String q) {
@@ -543,19 +326,12 @@ public class PhoenixService extends Service {
     }
 
     // speaks every part in order (the whole answer, not a cut-off), then runs done
-    // Offline mode never uses the system TTS (it can go through the network). Without a downloaded voice we stay silent and say why.
-    private void noVoiceNotice(final android.content.Context ctx) {
-        h.post(new Runnable() { @Override public void run() { android.widget.Toast.makeText(ctx, "الوضع أوفلاين: نزّل صوتاً من إعدادات الصوت عشان يحكي (ما بستخدم صوت النظام لأنه ممكن يستخدم الإنترنت)", android.widget.Toast.LENGTH_LONG).show(); } });
-    }
-
     private void speakChunks(final android.content.Context ctx, final ArrayList<String> parts, final int i, final Runnable done) {
         if (i >= parts.size()) { done.run(); return; }
         final String part = parts.get(i);
         final Runnable next = new Runnable() { @Override public void run() { speakChunks(ctx, parts, i + 1, done); } };
-        final Runnable sys = new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(part, next); } }); } };
-        if (OfflineAi.useOffline(ctx)) { if (OfflineVoice.ready(ctx)) OfflineVoice.speak(ctx, part, next, next); else { noVoiceNotice(ctx); done.run(); } }
-        else if (Orus.enabled(ctx) || OfflineVoice.ready(ctx)) Speech.say(ctx, part, next, sys);
-        else sys.run();
+        if (Orus.enabled(ctx)) Orus.speak(ctx, part, next, new Runnable() { @Override public void run() { h.post(new Runnable() { @Override public void run() { sysSpeak(part, next); } }); } });
+        else h.post(new Runnable() { @Override public void run() { sysSpeak(part, next); } });
     }
 
     private void sysSpeak(final String text, final Runnable done) {
@@ -583,19 +359,21 @@ public class PhoenixService extends Service {
 
     // app swiped away: some phones stop the service with it. Ask the system to start it again in a moment (only if auto-start is on and he did not stop it)
     @Override public void onTaskRemoved(Intent rootIntent) {
-        // closing the app = Phoenix off: silence, release the mic, stop the service, and do not schedule any restart
-        h.removeCallbacksAndMessages(null); stopSpeechNow(); OfflineAi.stopRecording(); killRec(); busy = false; cmdMode = false;
-        getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("ph_swiped", true).apply();
-        running = false;
-        PhoenixScreen.set("idle", "", "");
-        stopSelf();
+        try {
+            if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("ph_auto", true)) {
+                Intent i = new Intent(this, PhoenixService.class);
+                android.app.PendingIntent pi = Build.VERSION.SDK_INT >= 26
+                    ? android.app.PendingIntent.getForegroundService(this, 77, i, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE)
+                    : android.app.PendingIntent.getService(this, 77, i, android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+                ((android.app.AlarmManager) getSystemService(ALARM_SERVICE)).setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1500, pi);
+            }
+        } catch (Throwable ignored) {}
         super.onTaskRemoved(rootIntent);
     }
 
     @Override public void onDestroy() {
         running = false;
         h.removeCallbacksAndMessages(null);
-        stopSpeechNow(); OfflineAi.stopRecording();
         killRec();
         try { if (sysTts != null) sysTts.shutdown(); } catch (Exception ignored) {}
         unquietNow(); super.onDestroy();

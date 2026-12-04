@@ -40,19 +40,6 @@ public class PollService extends Service {
     public static final String TOKEN = "YOUR_RELAY_TOKEN";
     public static volatile boolean running = false;
 
-    private static volatile PollService inst;
-    /** Right after linking (or any time cloud turns on): poll now and open the socket, no app restart needed. */
-    static void kick(Context c) { kick(c, true); }
-    /** fast=false (push wake): only make sure the service is up; no 20 s polling window. */
-    static void kick(Context c, boolean fast) {
-        try {
-            if (fast) c.getSharedPreferences("settings", MODE_PRIVATE).edit().putLong("fast_until", System.currentTimeMillis() + 120000L).apply();
-            PollService p = inst;
-            if (p != null && p.worker != null) { if (fast) { p.worker.removeCallbacks(p.pollLoop); p.worker.post(p.pollLoop); } }
-            else { Intent i = new Intent(c, PollService.class); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); }
-        } catch (Throwable ignored) {}
-    }
-
     private HandlerThread thread;
     private Handler worker;
     private Handler main;
@@ -69,7 +56,6 @@ public class PollService extends Service {
             doPoll();
             SharedPreferences ss = settings(PollService.this);
             long gap = System.currentTimeMillis() < ss.getLong("fast_until", 0) ? 5000L : ss.getLong("poll_ms", 30000L);
-            if (Account.isPublic()) gap = Math.max(gap, System.currentTimeMillis() < ss.getLong("fast_until", 0) ? 20000L : 300000L); // free-plan budget: 5 min background, 20 s while chatting
             if (worker != null) worker.postDelayed(this, gap);
         }
     };
@@ -82,7 +68,6 @@ public class PollService extends Service {
     };
 
     private void tick() {
-        StepTracker.sample(this, false);
         long now = System.currentTimeMillis();
         org.json.JSONArray rem = Store.get(this, "rem");
         boolean changed = false;
@@ -119,7 +104,7 @@ public class PollService extends Service {
         if (st.getBoolean("prayer_on", false)) {
             int city = Math.min(Math.max(st.getInt("city", 0), 0), Prayer.CITY.length - 1);
             Calendar day = Calendar.getInstance();
-            double[] t = Prayer.times(this, Prayer.CITY[city][0], Prayer.CITY[city][1], day);
+            double[] t = Prayer.times(Prayer.CITY[city][0], Prayer.CITY[city][1], day);
             int[] idx = {0, 2, 3, 4, 5};
             for (int k = 0; k < idx.length; k++) {
                 long at = Prayer.toMillis(day, t[idx[k]]);
@@ -220,8 +205,6 @@ public class PollService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
-        inst = this;
-        if (!alarmActive) restoreAlarmVol(this); // a process killed during an alarm left the alarm volume raised
         main = new Handler(Looper.getMainLooper());
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) {
@@ -264,12 +247,8 @@ public class PollService extends Service {
 
     @Override public void onDestroy() {
         running = false;
-        if (inst == this) inst = null;
-        PhoneSocket.stop();
         if (worker != null) { worker.removeCallbacks(pollLoop); worker.removeCallbacks(tickLoop); }
         if (thread != null) thread.quitSafely();
-        try { if (ringtone != null) ringtone.stop(); } catch (Exception ignored) {}
-        try { if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) {}
         super.onDestroy();
     }
 
@@ -278,15 +257,9 @@ public class PollService extends Service {
         try { // keep Hey Phoenix alive: restart it (best allowed route) if it died, at most every 2 minutes
             if (PhoenixService.wanted(this) && !PhoenixService.running && System.currentTimeMillis() - phTry > 120000L) { phTry = System.currentTimeMillis(); PhoenixService.startBest(this); }
         } catch (Throwable ignored) {}
-        if (!Account.cloudAllowed(this)) return; // public build, not linked yet: no network call to any relay
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "instinct:poll");
         wl.acquire(20000L);
-        if (Account.isPublic()) { // linked public build: per-phone mailbox instead of the shared Drive file
-            try { PhoneSocket.start(this); BgPollWorker.ensure(this); Push.ensure(this); } catch (Throwable ignored) {}
-            try { synchronized (Mailbox.class) { Mailbox.pollOnce(this, 0); } } finally { try { wl.release(); } catch (Throwable ignored) {} }
-            return;
-        }
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(RELAY_URL).openConnection();
             c.setInstanceFollowRedirects(true);
@@ -325,7 +298,7 @@ public class PollService extends Service {
             }
             if (max > last) p.edit().putInt("last_id", max).apply();
             p.edit().putLong("last_ok", System.currentTimeMillis()).apply();
-            if (Memory.syncEnabled(this) && System.currentTimeMillis() - Store.sp(this).getLong("mem_try", 0) > 600000L) {
+            if (System.currentTimeMillis() - Store.sp(this).getLong("mem_try", 0) > 600000L) {
                 Store.sp(this).edit().putLong("mem_try", System.currentTimeMillis()).apply();
                 Memory.fetch(this);
             }
@@ -412,22 +385,6 @@ public class PollService extends Service {
     static volatile boolean alarmActive = false;
     static String alarmReason = "منبه من إنستينكت";
     private static Context alarmCtx;
-    /** The alarm stream volume before an alarm raised it. Persisted so a killed process can still put it back. */
-    private static void saveAlarmVol(Context ctx, AudioManager am) {
-        SharedPreferences s = settings(ctx);
-        if (s.getInt("alarm_vol_saved", -1) >= 0) return; // already saved by an alarm still ringing
-        s.edit().putInt("alarm_vol_saved", am.getStreamVolume(AudioManager.STREAM_ALARM)).apply();
-    }
-    static void restoreAlarmVol(Context ctx) {
-        try {
-            SharedPreferences s = settings(ctx);
-            int v = s.getInt("alarm_vol_saved", -1);
-            if (v < 0) return;
-            AudioManager am = (AudioManager) ctx.getSystemService(AUDIO_SERVICE);
-            am.setStreamVolume(AudioManager.STREAM_ALARM, v, 0);
-            s.edit().remove("alarm_vol_saved").apply();
-        } catch (Throwable ignored) {}
-    }
 
     static void executeAlarm(Context ctx) { executeAlarm(ctx, "منبه من إنستينكت"); }
 
@@ -462,7 +419,6 @@ public class PollService extends Service {
             AudioManager am = (AudioManager) ctx.getSystemService(AUDIO_SERVICE);
             int max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
             int level = vol == 1 ? (int) (max * 0.6) : vol == 2 ? (int) (max * 0.3) : max;
-            saveAlarmVol(ctx, am);
             am.setStreamVolume(AudioManager.STREAM_ALARM, level, 0);
             Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
             if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
@@ -518,13 +474,8 @@ public class PollService extends Service {
     // Every spoken output tries the Orus voice first (when a Gemini key is set in the Phoenix page); the system voice is the last resort.
     static void executeSay(final Context ctx0, final String text) {
         if (text == null || text.length() == 0) return;
-        if (OfflineAi.useOffline(ctx0)) { // offline mode: only the downloaded on-device voice, never Orus cloud or the system TTS
-            if (OfflineVoice.ready(ctx0)) OfflineVoice.speak(ctx0, text.length() > 1500 ? text.substring(0, 1500) : text, new Runnable() { @Override public void run() {} }, new Runnable() { @Override public void run() {} });
-            else cmdStatus(ctx0, "نطق: الوضع أوفلاين وما في صوت منزّل (ما استخدمت صوت النظام)");
-            return;
-        }
-        if (Orus.enabled(ctx0) || OfflineVoice.ready(ctx0)) {
-            Speech.say(ctx0, text.length() > 1500 ? text.substring(0, 1500) : text, null, new Runnable() { @Override public void run() { executeSaySystem(ctx0, text); } });
+        if (Orus.enabled(ctx0)) {
+            Orus.speak(ctx0, text.length() > 1500 ? text.substring(0, 1500) : text, null, new Runnable() { @Override public void run() { executeSaySystem(ctx0, text); } });
             return;
         }
         executeSaySystem(ctx0, text);
@@ -732,10 +683,6 @@ public class PollService extends Service {
         java.util.ArrayList<Boolean> ca = new java.util.ArrayList<Boolean>();
         java.util.ArrayList<Boolean> cg = new java.util.ArrayList<Boolean>();
         for (String t : raw) { String k = skel(t); if (k.length() > 0) { cs.add(k); ca.add(hasArticle(t)); cg.add(isGeneric(t)); } }
-        boolean anyQ = false;
-        int qlen = 0;
-        for (String q : qt) { qlen += skel(q).length(); if (skel(q).length() >= 1) anyQ = true; }
-        if (!anyQ) return 0; // empty or one-letter skeleton must never match everything
         boolean[] used = new boolean[cs.size()];
         boolean mismatch = false;
         boolean anyDistinct = false;
@@ -756,7 +703,6 @@ public class PollService extends Service {
         }
         boolean full = true;
         for (boolean u : used) if (!u) full = false;     // every word of the contact name matched: full-skeleton equality
-        if (qlen < 2 && !full) return 0; // a one-letter skeleton only matches a name whose whole skeleton is the same
         return full ? (mismatch ? 25 : 40) : (mismatch ? 20 : 30);
     }
 
@@ -882,18 +828,15 @@ public class PollService extends Service {
         for (int i = 1; i < cands.size(); i++) {
             Object[] c = cands.get(i);
             if (normAr((String) c[0]).equals(topName) && (Integer) c[2] == topTier) { ambiguous = true; break; } // same name, other number
-            if ((Integer) c[2] == topTier) { ambiguous = true; break; } // any other contact in the same tier: ask, never guess
             if (secondTier == 0) { secondTier = (Integer) c[2]; secondLev = (Integer) c[3]; }
         }
-        boolean weakDirect = settings(ctx).getBoolean("call_weak_direct", false); // default: only an exact name dials without a tap
-        boolean clear = !ambiguous && (topTier == 100 || (weakDirect && topTier >= 30)); // ties and same-name contacts always ask // direct dial only when confident; weaker matches ask via a tap-to-confirm notification
+        boolean clear = true; // user decision: always dial the single best-ranked candidate (score, then edit distance); notifications only if nothing matches or Android blocks the call
         if (clear) {
             SharedPreferences p = settings(ctx);
             long now = System.currentTimeMillis();
             if (now - p.getLong("last_call_ts", 0) < 60000L) { cmdStatus(ctx, "اتصال: تجاهلت أمر ثاني خلال دقيقة"); return; }
-            cmdStatus(ctx, "عم أتصل بـ " + top[0]);
-            launchCall(ctx, (String) top[1], (String) top[0]);
             p.edit().putLong("last_call_ts", now).apply();
+            launchCall(ctx, (String) top[1], (String) top[0]);
             return;
         }
         cmdStatus(ctx, cands.size() == 1 ? "اتصال بالاسم: لقيت تطابق ضعيف واحد، أكّد من الإشعار قبل الاتصال" : "اتصال بالاسم: النتائج متقاربة، اختر من الإشعارات (الأقرب أولاً)");
@@ -912,30 +855,15 @@ public class PollService extends Service {
     }
 
     // relay command "call": {"type":"call","number":"+9705...","label":"..."}
-    // True when the number belongs to a saved contact (looked up on the phone only). Without the contacts permission nothing is known.
-    static boolean isKnownNumber(Context ctx, String num) {
-        if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.READ_CONTACTS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
-        android.database.Cursor cur = null;
-        try {
-            cur = ctx.getContentResolver().query(Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(num)), new String[]{"_id"}, null, null, null);
-            return cur != null && cur.moveToFirst();
-        } catch (Throwable t) { return false; } finally { try { if (cur != null) cur.close(); } catch (Throwable ignored) {} }
-    }
-
     static void placeCall(Context ctx, String number, String label) {
         String n = number.replaceAll("[\\s\\-()]", "");
         if (!n.matches("^\\+?[0-9]{3,20}$")) { cmdStatus(ctx, "اتصال: رقم غير صالح"); return; }
         SharedPreferences p = settings(ctx);
         long now = System.currentTimeMillis();
         if (now - p.getLong("last_call_ts", 0) < 60000L) { cmdStatus(ctx, "اتصال: تجاهلت أمر ثاني خلال دقيقة"); return; }
-        if (!p.getBoolean("call_unknown_direct", false) && !isKnownNumber(ctx, n)) {
-            cmdStatus(ctx, "اتصال: رقم مش بجهات الاتصال، أكّد من الإشعار");
-            actionNote(ctx, "اتصال برقم جديد؟ " + n, "الرقم مش محفوظ عندك (الاسم المرسل مش موثوق: " + (label.length() > 20 ? label.substring(0, 20) : label) + "). اضغط للاتصال (ما رح أتصل قبل ما تأكد)", new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n))));
-            return;
-        }
+        p.edit().putLong("last_call_ts", now).apply();
         Store.log(ctx, "call", n + " " + label);
         launchCall(ctx, n, label);
-        p.edit().putLong("last_call_ts", now).apply();
     }
 
     // Starts a call without a tap. Routes (all legitimate): overlay permission (a 1 px window lets the app start screens from
@@ -1102,7 +1030,6 @@ public class PollService extends Service {
 
     static void stopAll() {
         alarmActive = false;
-        if (alarmCtx != null) restoreAlarmVol(alarmCtx);
         try { if (alarmCtx != null) ((NotificationManager) alarmCtx.getSystemService(NOTIFICATION_SERVICE)).cancel(99); } catch (Exception ignored) {}
         try { if (ringtone != null && ringtone.isPlaying()) ringtone.stop(); } catch (Exception ignored) {}
         try { if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) {}

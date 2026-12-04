@@ -40,45 +40,61 @@ public class AlarmActivity extends Activity {
         root.setGravity(Gravity.CENTER);
         root.setBackground(new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Ui.PRIMARY_DARK, Color.rgb(12, 91, 70), Color.rgb(8, 38, 35)}));
+                new int[]{Color.rgb(6, 36, 29), Color.rgb(11, 79, 62), Color.rgb(7, 32, 27)}));
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         int p = Ui.dp(this, 28);
         root.setPadding(p, p, p, p);
+
+        TextView brand = new TextView(this);
+        brand.setText("Instinct Relay · منبه");
+        brand.setTextColor(Color.rgb(159, 232, 198));
+        brand.setTextSize(12);
+        brand.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        brand.setGravity(Gravity.CENTER);
+        brand.setPadding(0, 0, 0, Ui.dp(this, 14));
+        root.addView(brand);
+
         TextView title = new TextView(this);
         title.setText(PollService.alarmReason);
-        title.setTextColor(Color.rgb(160, 230, 200));
+        title.setTextColor(Color.rgb(214, 249, 232));
         title.setTextSize(18);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(Ui.dp(this, 18), Ui.dp(this, 10), Ui.dp(this, 18), Ui.dp(this, 10));
-        title.setBackground(Ui.rounded(0x2222D69B, 18, this));
+        title.setPadding(Ui.dp(this, 20), Ui.dp(this, 11), Ui.dp(this, 20), Ui.dp(this, 11));
+        android.graphics.drawable.GradientDrawable pill = Ui.rounded(0x283FE0AB, 24, this);
+        pill.setStroke(Ui.dp(this, 1), 0x449DF5C6);
+        title.setBackground(pill);
         root.addView(title);
+
         clock = new TextView(this);
         clock.setTextColor(Color.WHITE);
-        clock.setTextSize(82);
-        clock.setTypeface(Typeface.DEFAULT_BOLD);
+        clock.setTextSize(84);
+        clock.setTypeface(Typeface.create("sans-serif-light", Typeface.BOLD));
         clock.setGravity(Gravity.CENTER);
-        clock.setLetterSpacing(-0.035f);
-        clock.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 8));
+        clock.setLetterSpacing(-0.04f);
+        clock.setPadding(0, Ui.dp(this, 26), 0, Ui.dp(this, 8));
         root.addView(clock);
+
         TextView sub = new TextView(this);
-        sub.setText("اضغط إيقاف لإسكات الجوال");
-        sub.setTextColor(Color.rgb(200, 220, 212));
+        sub.setText("اضغط إيقاف لإسكات المنبه");
+        sub.setTextColor(Color.rgb(194, 224, 211));
         sub.setTextSize(15);
         sub.setGravity(Gravity.CENTER);
         root.addView(sub);
+
         TextView stop = new TextView(this);
-        stop.setText("إيقاف");
-        stop.setTextSize(22);
+        stop.setText("إيقاف المنبه");
+        stop.setTextSize(20);
         stop.setTypeface(Typeface.DEFAULT_BOLD);
-        stop.setTextColor(Ui.PRIMARY_DARK);
+        stop.setTextColor(Color.rgb(7, 57, 48));
         stop.setGravity(Gravity.CENTER);
-        stop.setBackground(Ui.rounded(Color.WHITE, 40, this));
+        stop.setBackground(Ui.rounded(Color.WHITE, 28, this));
+        stop.setElevation(Ui.dp(this, 6));
         stop.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { PollService.stopAll(); finish(); }
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 72));
-        lp.topMargin = Ui.dp(this, 52);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 68));
+        lp.topMargin = Ui.dp(this, 56);
         root.addView(stop, lp);
         setContentView(root);
         tick.run();
@@ -86,4 +102,3 @@ public class AlarmActivity extends Activity {
 
     @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); super.onDestroy(); }
 }
-
