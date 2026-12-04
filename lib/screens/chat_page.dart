@@ -239,23 +239,7 @@ class _ChatPageState extends State<ChatPage> {
             ChatMode.online => 'ترسل رسائلك عبر الإنترنت',
           },
           leading: widget.onBack != null
-              ? PressableScale(
-                  onTap: widget.onBack,
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(color: p.line),
-                    ),
-                    child: Icon(
-                      Icons.arrow_forward_rounded,
-                      color: p.ink,
-                      size: 20,
-                    ),
-                  ),
-                )
+              ? RoundBackButton(onTap: widget.onBack)
               : Container(
                   width: 44,
                   height: 44,
@@ -423,13 +407,21 @@ class _ChatPageState extends State<ChatPage> {
               margin: const EdgeInsets.symmetric(vertical: 4),
               padding: const EdgeInsets.fromLTRB(14, 11, 14, 9),
               decoration: BoxDecoration(
-                color: incoming ? p.surface : p.emerald,
-                border: incoming ? Border.all(color: p.line) : null,
+                color: incoming ? p.surface : null,
+                gradient: incoming
+                    ? null
+                    : LinearGradient(
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                        colors: [p.emeraldGlow, p.emerald],
+                      ),
+                border: incoming && p.isDark ? Border.all(color: p.line) : null,
+                boxShadow: incoming && !p.isDark ? RelayStyle.softShadow : null,
                 borderRadius: BorderRadiusDirectional.only(
-                  topStart: const Radius.circular(20),
-                  topEnd: const Radius.circular(20),
-                  bottomStart: Radius.circular(incoming ? 6 : 20),
-                  bottomEnd: Radius.circular(incoming ? 20 : 6),
+                  topStart: const Radius.circular(22),
+                  topEnd: const Radius.circular(22),
+                  bottomStart: Radius.circular(incoming ? 6 : 22),
+                  bottomEnd: Radius.circular(incoming ? 22 : 6),
                 ),
               ),
               child: Column(
@@ -462,7 +454,18 @@ class _ChatPageState extends State<ChatPage> {
     return Container(
       decoration: BoxDecoration(
         color: p.surface,
-        border: Border(top: BorderSide(color: p.line)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(RelayStyle.radiusCard),
+        ),
+        boxShadow: p.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: const Color(0xFF0A241B).withValues(alpha: 0.06),
+                  blurRadius: 18,
+                  offset: const Offset(0, -4),
+                ),
+              ],
       ),
       child: SafeArea(
         top: false,
@@ -532,6 +535,25 @@ class _ChatPageState extends State<ChatPage> {
                       ),
                     ),
                   ),
+                  if (widget.onOpenPhoenix != null) ...[
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Material(
+                        color: p.mintSoft,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: widget.onOpenPhoenix,
+                          child: Tooltip(
+                            message: 'تحدث مع فينكس بصوتك',
+                            child: Icon(Icons.mic_rounded, color: p.emerald, size: 23),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(width: 8),
                   SizedBox(
                     width: 48,
@@ -540,9 +562,9 @@ class _ChatPageState extends State<ChatPage> {
                       color: p.emerald,
                       elevation: 0,
                       shadowColor: Colors.transparent,
-                      borderRadius: BorderRadius.circular(18),
+                      shape: const CircleBorder(),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
+                        customBorder: const CircleBorder(),
                         onTap: _sending ? null : () => _send(),
                         child: Center(
                           child: _sending
@@ -584,47 +606,58 @@ class _ModeBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     const labels = {
-      ChatMode.instinct: ('Instinct', Icons.auto_awesome_rounded),
-      ChatMode.offline: ('محلي', Icons.cloud_off_rounded),
-      ChatMode.online: ('إنترنت', Icons.public_rounded),
+      ChatMode.instinct: ('Instinct', 'مساعدك'),
+      ChatMode.offline: ('محلي', 'بدون إنترنت'),
+      ChatMode.online: ('إنترنت', 'عبر الشبكة'),
     };
+    final onColor = p.isDark ? const Color(0xFF06251C) : Colors.white;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Row(
         children: [
           for (final m in ChatMode.values)
             Expanded(
               child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 6),
+                padding: const EdgeInsetsDirectional.only(end: 8),
                 child: PressableScale(
                   onTap: () => onChanged(m),
                   child: AnimatedContainer(
                     duration: RelayMotion.fast,
-                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
-                      color: mode == m ? p.emerald : p.surface,
-                      borderRadius: BorderRadius.circular(14),
+                      gradient: mode == m
+                          ? LinearGradient(colors: [p.emeraldGlow, p.emerald])
+                          : null,
+                      color: mode == m ? null : p.surface,
+                      borderRadius: BorderRadius.circular(RelayStyle.radiusPill),
                       border: Border.all(color: mode == m ? p.emerald : p.line),
+                      boxShadow: mode == m
+                          ? [
+                              BoxShadow(
+                                color: p.emerald.withOpacity(0.25),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              )
+                            ]
+                          : null,
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          labels[m]!.$2,
-                          size: 16,
-                          color: mode == m
-                              ? (p.isDark ? const Color(0xFF06251C) : Colors.white)
-                              : p.muted,
-                        ),
-                        const SizedBox(width: 5),
                         Text(
                           labels[m]!.$1,
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 14,
                             fontWeight: FontWeight.w800,
-                            color: mode == m
-                                ? (p.isDark ? const Color(0xFF06251C) : Colors.white)
-                                : p.ink,
+                            color: mode == m ? onColor : p.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          labels[m]!.$2,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: mode == m ? onColor.withOpacity(0.85) : p.muted,
                           ),
                         ),
                       ],

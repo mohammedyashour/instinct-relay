@@ -176,23 +176,7 @@ class _AuthPageState extends State<AuthPage> {
         Row(
           children: [
             if (widget.onBack != null)
-              PressableScale(
-                onTap: widget.onBack,
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(color: p.line),
-                  ),
-                  child: Icon(
-                    Icons.arrow_forward_rounded,
-                    color: p.ink,
-                    size: 20,
-                  ),
-                ),
-              ),
+              RoundBackButton(onTap: widget.onBack),
             const Spacer(),
             Directionality(
               textDirection: TextDirection.ltr,
@@ -293,7 +277,7 @@ class _AuthPageState extends State<AuthPage> {
         const SizedBox(height: 16),
         SurfaceCard(
           padding: const EdgeInsets.all(5),
-          radius: 18,
+          radius: RelayStyle.radiusTile,
           child: Row(
             children: [
               _ModeTab(
@@ -340,7 +324,7 @@ class _AuthPageState extends State<AuthPage> {
         else
           SurfaceCard(
             padding: const EdgeInsets.all(18),
-            radius: 24,
+            radius: RelayStyle.radiusCard,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

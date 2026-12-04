@@ -13,6 +13,14 @@ class StepsPage extends StatelessWidget {
 
   static const goal = 11000;
 
+  // Simple estimate shown beside the ring, 1 km is about 1,300 steps.
+  static String _remaining(int steps) {
+    final left = goal - steps;
+    if (left <= 0) return 'ما شاء الله، حققت هدف اليوم';
+    final km = (left / 1300).toStringAsFixed(1);
+    return 'باقي $left خطوة، نحو $km كم';
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -25,19 +33,7 @@ class StepsPage extends StatelessWidget {
         PageHeader(
           title: 'الخطوات',
           subtitle: 'نشاطك المشي اليوم',
-          leading: PressableScale(
-            onTap: onBack,
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: p.line),
-              ),
-              child: Icon(Icons.arrow_forward_rounded, color: p.ink, size: 20),
-            ),
-          ),
+          leading: RoundBackButton(onTap: onBack),
         ),
         Expanded(
           child: ListView(
@@ -82,9 +78,12 @@ class StepsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      steps >= goal
-                          ? 'حققت هدف اليوم ($goal خطوة)'
-                          : 'الهدف $goal خطوة، باقي ${goal - steps}',
+                      'الهدف 11,000 خطوة',
+                      style: TextStyle(color: p.ink, fontWeight: FontWeight.w800, fontSize: 14),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _remaining(steps),
                       style: TextStyle(color: p.muted, fontSize: 13),
                     ),
                   ],
@@ -94,12 +93,13 @@ class StepsPage extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: _Stat(icon: Icons.straighten_rounded, value: '$meters', label: 'متر'),
+                    child: _Stat(icon: Icons.straighten_rounded, color: const Color(0xFF3B82F6), value: '$meters', label: 'متر'),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: _Stat(
                       icon: Icons.local_fire_department_rounded,
+                      color: const Color(0xFFEA580C),
                       value: '$kcal',
                       label: 'سعرة',
                     ),
@@ -129,7 +129,13 @@ class StepsPage extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.icon, required this.value, required this.label});
+  const _Stat({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.color,
+  });
+  final Color color;
   final IconData icon;
   final String value;
   final String label;
@@ -141,7 +147,15 @@ class _Stat extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
-          Icon(icon, color: p.emerald),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: p.isDark ? 0.22 : 0.13),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: color, size: 21),
+          ),
           const SizedBox(width: 10),
           Text(
             value,

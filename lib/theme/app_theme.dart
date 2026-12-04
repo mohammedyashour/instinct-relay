@@ -3,7 +3,55 @@ import 'package:flutter/material.dart';
 import 'palettes.dart';
 
 /// Shared motion & design constants aligned with responsive UI timing (< 300ms).
+/// Spacing scale (multiples of 4 dp).
+abstract final class RelaySpace {
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 20;
+  static const double xxl = 24;
+  static const double xxxl = 32;
+  static const double huge = 40;
+  static const double page = 20;
+}
+
+/// Corner radii. Cards follow the reference mockup (26), not a flat 20.
+abstract final class RelayRadius {
+  static const double sm = 10;
+  static const double input = 18;
+  static const double button = 14;
+  static const double card = 26;
+  static const double tile = 22;
+  static const double dialog = 26;
+  static const double sheet = 28;
+  static const double pill = 999;
+}
+
+/// Type scale. Set [fontFamily] to 'Tajawal' once the font files are added to
+/// pubspec (assets/fonts/Tajawal-*.ttf); until then the system font is used.
+abstract final class RelayTypography {
+  static const String? fontFamily = null;
+
+  static TextTheme get textTheme => const TextTheme(
+        displayLarge: TextStyle(fontFamily: fontFamily, fontSize: 32, height: 1.25, fontWeight: FontWeight.w800),
+        displayMedium: TextStyle(fontFamily: fontFamily, fontSize: 28, height: 1.3, fontWeight: FontWeight.w700),
+        headlineLarge: TextStyle(fontFamily: fontFamily, fontSize: 24, height: 1.35, fontWeight: FontWeight.w700),
+        headlineMedium: TextStyle(fontFamily: fontFamily, fontSize: 20, height: 1.35, fontWeight: FontWeight.w700),
+        titleLarge: TextStyle(fontFamily: fontFamily, fontSize: 18, height: 1.4, fontWeight: FontWeight.w700),
+        titleMedium: TextStyle(fontFamily: fontFamily, fontSize: 16, height: 1.45, fontWeight: FontWeight.w600),
+        bodyLarge: TextStyle(fontFamily: fontFamily, fontSize: 16, height: 1.6, fontWeight: FontWeight.w400),
+        bodyMedium: TextStyle(fontFamily: fontFamily, fontSize: 14, height: 1.55, fontWeight: FontWeight.w400),
+        bodySmall: TextStyle(fontFamily: fontFamily, fontSize: 12, height: 1.4, fontWeight: FontWeight.w500),
+        labelLarge: TextStyle(fontFamily: fontFamily, fontSize: 14, height: 1.4, fontWeight: FontWeight.w700),
+        labelMedium: TextStyle(fontFamily: fontFamily, fontSize: 13, height: 1.4, fontWeight: FontWeight.w600),
+        labelSmall: TextStyle(fontFamily: fontFamily, fontSize: 11, height: 1.35, fontWeight: FontWeight.w500),
+      );
+}
+
 abstract final class RelayMotion {
+  static const Duration instant = Duration(milliseconds: 100);
+  static const Duration emphasis = Duration(milliseconds: 300);
   static const Duration press = Duration(milliseconds: 130);
   static const Duration fast = Duration(milliseconds: 180);
   static const Duration standard = Duration(milliseconds: 240);
@@ -188,11 +236,20 @@ ThemeData buildRelayTheme(Brightness brightness, {String paletteId = 'emerald'})
     error: p.danger,
   );
 
+  final textTheme = RelayTypography.textTheme.apply(
+    bodyColor: p.ink,
+    displayColor: p.ink,
+  );
+  final onPrimary = isDark ? const Color(0xFF06251C) : Colors.white;
+
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: p.canvas,
+    canvasColor: p.canvas,
+    fontFamily: RelayTypography.fontFamily,
+    textTheme: textTheme,
     extensions: [p],
     appBarTheme: AppBarTheme(
       backgroundColor: p.canvas,
@@ -205,8 +262,8 @@ ThemeData buildRelayTheme(Brightness brightness, {String paletteId = 'emerald'})
       color: p.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: p.line, width: 1),
+        borderRadius: BorderRadius.circular(RelayRadius.card),
+        side: isDark ? BorderSide(color: p.line, width: 1) : BorderSide.none,
       ),
       margin: EdgeInsets.zero,
     ),
@@ -222,12 +279,60 @@ ThemeData buildRelayTheme(Brightness brightness, {String paletteId = 'emerald'})
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: p.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: textTheme.headlineMedium,
+      contentTextStyle: textTheme.bodyMedium,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(RelayRadius.dialog),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: p.emerald,
+        minimumSize: const Size(48, 48),
+        textStyle: textTheme.labelLarge,
+        shape: const StadiumBorder(),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        foregroundColor: p.ink,
+        minimumSize: const Size(48, 48),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (st) => st.contains(WidgetState.selected) ? onPrimary : p.muted,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (st) => st.contains(WidgetState.selected) ? p.emerald : p.surfaceAlt,
+      ),
+      trackOutlineColor: WidgetStateProperty.all(p.line),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (st) => st.contains(WidgetState.selected) ? p.emerald : Colors.transparent,
+      ),
+      checkColor: WidgetStateProperty.all(onPrimary),
+      side: BorderSide(color: p.muted),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (st) => st.contains(WidgetState.selected) ? p.emerald : p.muted,
+      ),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: p.emerald,
+      linearTrackColor: p.surfaceAlt,
+      circularTrackColor: p.surfaceAlt,
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: p.surface,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(RelayRadius.sheet)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -236,15 +341,15 @@ ThemeData buildRelayTheme(Brightness brightness, {String paletteId = 'emerald'})
       hintStyle: TextStyle(color: p.muted, fontSize: 14),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(RelayRadius.input),
         borderSide: BorderSide(color: p.line),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(RelayRadius.input),
         borderSide: BorderSide(color: p.line),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(RelayRadius.input),
         borderSide: BorderSide(color: p.emerald, width: 1.5),
       ),
     ),
@@ -253,8 +358,9 @@ ThemeData buildRelayTheme(Brightness brightness, {String paletteId = 'emerald'})
         backgroundColor: p.emerald,
         foregroundColor: isDark ? const Color(0xFF06251C) : Colors.white,
         elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        minimumSize: const Size(48, 50),
+        shape: const StadiumBorder(),
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
       ),
     ),
@@ -262,8 +368,9 @@ ThemeData buildRelayTheme(Brightness brightness, {String paletteId = 'emerald'})
       style: OutlinedButton.styleFrom(
         foregroundColor: p.emerald,
         side: BorderSide(color: p.line, width: 1.2),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+        minimumSize: const Size(48, 48),
+        shape: const StadiumBorder(),
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
       ),
     ),

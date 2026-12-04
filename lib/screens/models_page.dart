@@ -119,19 +119,7 @@ class _ModelsPageState extends State<ModelsPage> {
         PageHeader(
           title: 'النماذج والذكاء المحلي',
           subtitle: 'تنزيل عند الطلب · يعمل بدون إنترنت',
-          leading: PressableScale(
-            onTap: widget.onBack,
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: p.line),
-              ),
-              child: Icon(Icons.arrow_forward_rounded, color: p.ink, size: 20),
-            ),
-          ),
+          leading: RoundBackButton(onTap: widget.onBack),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),

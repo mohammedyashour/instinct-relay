@@ -20,20 +20,7 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    return PressableScale(
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: p.line),
-        ),
-        child: Icon(Icons.arrow_forward_rounded, color: p.ink, size: 20),
-      ),
-    );
+    return RoundBackButton(onTap: onTap);
   }
 }
 

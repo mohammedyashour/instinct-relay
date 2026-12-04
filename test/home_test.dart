@@ -42,7 +42,7 @@ void main() {
     // The test font (Ahem) is much wider than the real Arabic font, so
     // overflow reports here are expected and not a layout verdict.
     t.takeException();
-    await t.tap(find.textContaining('المستوى 3'));
+    await t.tap(find.textContaining('المستوى 3').first);
     expect(opened, ['pet']);
   });
 }

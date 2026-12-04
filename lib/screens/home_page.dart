@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
+import '../services/safe_call.dart';
 import '../theme/app_theme.dart';
 import '../widgets/fanak_mascot.dart';
 import '../widgets/ui_kit.dart';
@@ -69,8 +70,6 @@ class HomePage extends StatelessWidget {
             onPetTap: () => onOpen('pet'),
           ),
           const SizedBox(height: 12),
-          _PhoenixCard(onTap: () => onOpen('phoenix')),
-          const SizedBox(height: 12),
           _StatusRow(
             connected: connected,
             loading: loading,
@@ -83,11 +82,8 @@ class HomePage extends StatelessWidget {
               await RelayApi.toggleService();
               onChanged();
             },
-            onToggleScreenMode: () async {
-              HapticFeedback.mediumImpact();
-              await RelayApi.screenMode(!screenMode);
-              onChanged();
-            },
+            points: points,
+            onOpenLevels: () => onOpen('levels'),
           ),
           const SizedBox(height: 12),
           if (isMuslim && prayerTimes.isNotEmpty) ...[
@@ -126,43 +122,91 @@ class HomePage extends StatelessWidget {
                 icon: Icons.chat_bubble_rounded,
                 title: 'المحادثة',
                 subtitle: 'محادثتك مع المساعد',
-                iconColor: p.emerald,
+                iconColor: const Color(0xFF12906F),
                 onTap: () => onOpen('chat'),
-              ),
-              _SectionMenuCard(
-                icon: Icons.favorite_rounded,
-                title: 'العادات',
-                subtitle: 'معلومات ونصائح وأكثر',
-                iconColor: const Color(0xFF168A6B),
-                onTap: () => onOpen('habits'),
-              ),
-              _SectionMenuCard(
-                icon: Icons.settings_rounded,
-                title: 'الإعدادات',
-                subtitle: 'تحكم كامل بالتطبيق',
-                iconColor: p.emerald,
-                onTap: () => onOpen('settings'),
               ),
               _SectionMenuCard(
                 icon: Icons.notifications_active_rounded,
                 title: 'التذكيرات',
                 subtitle: 'تنظيم مهامك ومواعيدك',
-                iconColor: const Color(0xFF159B74),
+                iconColor: const Color(0xFF3B82F6),
                 onTap: () => onOpen('reminders'),
               ),
               _SectionMenuCard(
-                icon: Icons.bar_chart_rounded,
+                icon: Icons.favorite_rounded,
+                title: 'العادات',
+                subtitle: 'معلومات ونصائح وأكثر',
+                iconColor: const Color(0xFF16A34A),
+                onTap: () => onOpen('habits'),
+              ),
+              _SectionMenuCard(
+                icon: Icons.psychology_rounded,
                 title: 'الذاكرة',
                 subtitle: 'بياناتك ومعلوماتك',
-                iconColor: p.emerald,
+                iconColor: const Color(0xFFC026D3),
                 onTap: () => onOpen('memory'),
               ),
               _SectionMenuCard(
-                icon: Icons.menu_book_rounded,
-                title: 'سجل الأوامر',
-                subtitle: 'آخر النشاط والأذكار',
+                icon: Icons.person_rounded,
+                title: 'حسابي',
+                subtitle: 'إدارة حسابك',
+                iconColor: const Color(0xFF0E8F68),
+                onTap: () => onOpen('account'),
+              ),
+              _SectionMenuCard(
+                icon: Icons.article_rounded,
+                title: 'النماذج',
+                subtitle: 'تنزيل وإدارة النماذج',
+                iconColor: const Color(0xFF0E8F68),
+                onTap: () => onOpen('models'),
+              ),
+              _SectionMenuCard(
+                icon: Icons.directions_walk_rounded,
+                title: 'الخطوات',
+                subtitle: 'تابع خطواتك اليومية',
                 iconColor: const Color(0xFF168A6B),
+                onTap: () => onOpen('steps'),
+              ),
+              _SectionMenuCard(
+                icon: Icons.link_rounded,
+                title: 'الاقتران',
+                subtitle: 'اربط أجهزتك',
+                iconColor: const Color(0xFF0891B2),
+                onTap: () => onOpen('pair'),
+              ),
+              _SectionMenuCard(
+                icon: Icons.history_rounded,
+                title: 'سجل الأوامر',
+                subtitle: 'آخر النشاط',
+                iconColor: const Color(0xFF0F766E),
                 onTap: () => onOpen('log'),
+              ),
+              _SectionMenuCard(
+                icon: Icons.settings_rounded,
+                title: 'الإعدادات',
+                subtitle: 'تحكم كامل بالتطبيق',
+                iconColor: const Color(0xFF475569),
+                onTap: () => onOpen('settings'),
+              ),
+              _SectionMenuCard(
+                icon: Icons.graphic_eq_rounded,
+                title: 'فينكس',
+                subtitle: 'المساعد الصوتي',
+                iconColor: const Color(0xFFEA580C),
+                onTap: () => onOpen('phoenix'),
+              ),
+              _SectionMenuCard(
+                icon: Icons.verified_user_rounded,
+                title: 'القائمة العائلية',
+                subtitle: screenMode
+                    ? 'مفعّلة، اضغط للإيقاف'
+                    : 'موقوفة، اضغط للتفعيل',
+                iconColor: const Color(0xFF0E8F68),
+                onTap: () async {
+                  HapticFeedback.mediumImpact();
+                  await safeCall(() => RelayApi.screenMode(!screenMode), false);
+                  onChanged();
+                },
               ),
             ],
           ),
@@ -244,103 +288,82 @@ class _StepsCard extends StatelessWidget {
   final int kcal;
   final VoidCallback onTap;
 
+  static const goal = 11000;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     return SurfaceCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: p.mintSoft,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Icon(
-              Icons.directions_walk_rounded,
-              color: p.emerald,
-              size: 25,
+          SizedBox(
+            width: 84,
+            height: 84,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 84,
+                  height: 84,
+                  child: CircularProgressIndicator(
+                    value: (steps / goal).clamp(0.0, 1.0),
+                    strokeWidth: 8,
+                    backgroundColor: p.mintSoft,
+                    valueColor: AlwaysStoppedAnimation(p.emeraldGlow),
+                  ),
+                ),
+                Icon(Icons.directions_walk_rounded, color: p.emerald, size: 30),
+              ],
             ),
           ),
-          const SizedBox(width: 13),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'الخطوات اليوم',
+                        style: TextStyle(
+                          color: p.ink,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.check_circle_rounded,
+                      color: p.emerald,
+                      size: 22,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
                 Text(
-                  'الخطوات اليوم',
+                  '$steps',
                   style: TextStyle(
                     color: p.ink,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 28,
+                    height: 1.1,
                   ),
+                ),
+                Text(
+                  'من 11,000 خطوة',
+                  style: TextStyle(color: p.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  steps > 0
-                      ? '$steps خطوة  ·  $meters متر  ·  $kcal سعرة'
-                      : 'ما فيه خطوات مسجلة بعد. اضغط للتفاصيل والتفعيل.',
+                  '$meters متر  ·  $kcal سعرة',
                   style: TextStyle(color: p.muted, fontSize: 12),
                 ),
               ],
             ),
           ),
-          Icon(Icons.chevron_left_rounded, color: p.muted),
-        ],
-      ),
-    );
-  }
-}
-
-class _PhoenixCard extends StatelessWidget {
-  const _PhoenixCard({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return SurfaceCard(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: p.mintSoft,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Icon(Icons.graphic_eq_rounded, color: p.emerald, size: 25),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'فينكس، المساعد الصوتي',
-                  style: TextStyle(
-                    color: p.ink,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'اضغط وتحدث مع المساعد بصوتك',
-                  style: TextStyle(color: p.muted, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          Icon(Icons.chevron_left_rounded, color: p.muted),
         ],
       ),
     );
@@ -685,7 +708,8 @@ class _StatusRow extends StatelessWidget {
     required this.lastCommand,
     required this.lastError,
     required this.onToggleService,
-    required this.onToggleScreenMode,
+    required this.points,
+    required this.onOpenLevels,
   });
 
   final bool connected;
@@ -695,7 +719,8 @@ class _StatusRow extends StatelessWidget {
   final String lastCommand;
   final String lastError;
   final VoidCallback onToggleService;
-  final VoidCallback onToggleScreenMode;
+  final int points;
+  final VoidCallback onOpenLevels;
 
   String _lastSyncText() {
     if (loading) return 'جاري الفحص…';
@@ -739,7 +764,7 @@ class _StatusRow extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          connected ? 'متصل' : 'متوقف',
+                          connected ? 'يعمل' : 'متوقف',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -793,100 +818,80 @@ class _StatusRow extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: SurfaceCard(
-              radius: RelayStyle.radiusTile,
-              padding: const EdgeInsets.all(13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'القائمة العائلية',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: p.ink,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              screenMode ? 'مفعّلة' : 'موافقة',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: p.emerald,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'فنك معك بكل تطبيق',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 11, color: p.ink),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: p.mintSoft,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.verified_user_rounded,
-                          color: p.emerald,
-                          size: 19,
-                        ),
-                      ),
-                    ],
+            child: _FanakLevelCard(points: points, onTap: onOpenLevels),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FanakLevelCard extends StatelessWidget {
+  const _FanakLevelCard({required this.points, required this.onTap});
+  final int points;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final level = FanakProgression.levelOf(points);
+    return SurfaceCard(
+      radius: RelayStyle.radiusTile,
+      padding: const EdgeInsets.all(13),
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: p.mintSoft,
+              shape: BoxShape.circle,
+            ),
+            child: ClipOval(
+              child: FanakMascot(points: points, size: 56, animate: false),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'فنك',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: p.ink,
                   ),
-                  const SizedBox(height: 8),
-                  PressableScale(
-                    onTap: onToggleScreenMode,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      decoration: BoxDecoration(
-                        color: p.emerald,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            screenMode ? 'إيقاف القائمة' : 'تفعيل القائمة',
-                            style: TextStyle(
-                              color: p.isDark
-                                  ? const Color(0xFF06251C)
-                                  : Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.arrow_back_rounded,
-                            size: 13,
-                            color: p.isDark
-                                ? const Color(0xFF06251C)
-                                : Colors.white,
-                          ),
-                        ],
-                      ),
-                    ),
+                ),
+                Text(
+                  'المستوى $level',
+                  style: TextStyle(fontSize: 11.5, color: p.muted),
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: FanakProgression.progressToNext(points),
+                    minHeight: 6,
+                    backgroundColor: p.line,
+                    valueColor: AlwaysStoppedAnimation(p.emeraldGlow),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'عرض المستويات',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: p.emerald,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -1353,7 +1358,7 @@ class _SectionMenuCard extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: p.mintSoft,
+              color: iconColor.withValues(alpha: p.isDark ? 0.22 : 0.13),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: iconColor, size: 22),

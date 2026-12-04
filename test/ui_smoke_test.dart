@@ -29,6 +29,9 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('settings hub shows six sections and appearance saves palette', (t) async {
+    t.view.physicalSize = const Size(900, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     await t.pumpWidget(host(SettingsPage(
       data: const {},
       onChanged: () {},
@@ -80,6 +83,9 @@ void main() {
   });
 
   testWidgets('every settings section opens without errors', (t) async {
+    t.view.physicalSize = const Size(900, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     await t.pumpWidget(host(SettingsPage(
       data: const {},
       onChanged: () {},

@@ -5,6 +5,7 @@ import '../services/relay_api.dart';
 import '../theme/app_theme.dart';
 import '../theme/palettes.dart';
 import '../theme/theme_controller.dart';
+import '../widgets/fanak_mascot.dart';
 import '../widgets/ui_kit.dart';
 
 /// Settings hub: six sections, each opens on its own page.
@@ -23,6 +24,15 @@ class SettingsPage extends StatelessWidget {
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeChanged;
   final ValueChanged<String> onOpen;
+
+  static const _sectionColors = {
+    'account': Color(0xFF0E8F68),
+    'appearance': Color(0xFFC026D3),
+    'notifications': Color(0xFF3B82F6),
+    'prayer': Color(0xFF0F766E),
+    'privacy': Color(0xFFEA580C),
+    'about': Color(0xFF475569),
+  };
 
   static const _sections = [
     (
@@ -74,6 +84,8 @@ class SettingsPage extends StatelessWidget {
           subtitle: 'تحكم بطريقة عمل التطبيق وتفضيلاتك',
           padding: EdgeInsets.fromLTRB(2, 4, 2, 14),
         ),
+        _ProfileHeader(data: data, onTap: () => onOpen('account')),
+        const SizedBox(height: 14),
         for (final sec in _sections)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -92,7 +104,7 @@ class SettingsPage extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  _IconBadge(icon: sec.$2),
+                  _IconBadge(icon: sec.$2, color: _sectionColors[sec.$1]),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -120,6 +132,88 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.data, required this.onTap});
+
+  final Map<String, dynamic> data;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final name = (data['profileName']?.toString() ?? '').trim();
+    final email = (data['accountEmail']?.toString() ?? '').trim();
+    final points = (data['points'] as num?)?.toInt() ?? 0;
+    final level = FanakProgression.levelOf(points);
+    return PressableScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [p.heroStart, p.heroMid, p.heroEnd],
+          ),
+          borderRadius: BorderRadius.circular(RelayStyle.radiusCard),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 62,
+              height: 62,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+              ),
+              child: ClipOval(
+                child: FanakMascot(points: points, size: 62, animate: false),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name.isNotEmpty ? name : 'حسابك',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  if (email.isNotEmpty)
+                    Text(
+                      email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xFFD5EFE3), fontSize: 12),
+                    ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'المستوى $level · ${FanakProgression.titleForLevel(level)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF7AF0BE),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_left_rounded, color: Colors.white),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -649,23 +743,7 @@ class _SettingsSectionPageState extends State<_SettingsSectionPage> {
               title: widget.title,
               subtitle: 'الإعدادات',
               padding: const EdgeInsets.fromLTRB(2, 4, 2, 6),
-              leading: PressableScale(
-                onTap: () => Navigator.of(context).pop(),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(color: p.line),
-                  ),
-                  child: Icon(
-                    Icons.arrow_forward_rounded,
-                    color: p.ink,
-                    size: 20,
-                  ),
-                ),
-              ),
+              leading: RoundBackButton(onTap: () => Navigator.of(context).pop()),
             ),
             ...body,
           ],
@@ -781,22 +859,25 @@ class _GroupedSettingsCard extends StatelessWidget {
 }
 
 class _IconBadge extends StatelessWidget {
-  const _IconBadge({required this.icon, this.danger = false});
+  const _IconBadge({required this.icon, this.danger = false, this.color});
 
   final IconData icon;
   final bool danger;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     return Container(
-      width: 40,
-      height: 40,
+      width: 44,
+      height: 44,
       decoration: BoxDecoration(
-        color: danger ? p.danger.withValues(alpha: 0.12) : p.mintSoft,
-        borderRadius: BorderRadius.circular(13),
+        color: danger
+            ? p.danger.withValues(alpha: 0.12)
+            : (color ?? p.emerald).withValues(alpha: p.isDark ? 0.22 : 0.13),
+        shape: BoxShape.circle,
       ),
-      child: Icon(icon, color: danger ? p.danger : p.emerald, size: 20),
+      child: Icon(icon, color: danger ? p.danger : (color ?? p.emerald), size: 22),
     );
   }
 }

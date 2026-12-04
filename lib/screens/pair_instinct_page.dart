@@ -125,23 +125,7 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
         Row(
           children: [
             if (widget.onBack != null)
-              PressableScale(
-                onTap: widget.onBack,
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(color: p.line),
-                  ),
-                  child: Icon(
-                    Icons.arrow_forward_rounded,
-                    color: p.ink,
-                    size: 20,
-                  ),
-                ),
-              ),
+              RoundBackButton(onTap: widget.onBack),
             const Spacer(),
             if (widget.isOnboarding)
               StatusPill(
@@ -189,7 +173,7 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
         if (_blob == null)
           SurfaceCard(
             padding: const EdgeInsets.all(20),
-            radius: 24,
+            radius: RelayStyle.radiusCard,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -231,7 +215,7 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
         else
           SurfaceCard(
             padding: const EdgeInsets.all(20),
-            radius: 24,
+            radius: RelayStyle.radiusCard,
             child: Column(
               children: [
                 if (_qrPng != null)

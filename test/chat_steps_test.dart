@@ -50,5 +50,14 @@ void main() {
     )));
     expect(find.text('4200'), findsOneWidget);
     expect(find.text('3100'), findsOneWidget);
+    expect(find.textContaining('باقي 6800'), findsOneWidget);
+  });
+
+  testWidgets('chat composer shows the mic when Phoenix is available', (t) async {
+    var opened = 0;
+    await t.pumpWidget(host(ChatPage(onChanged: () {}, onOpenPhoenix: () => opened++)));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.byIcon(Icons.mic_rounded));
+    expect(opened, 1);
   });
 }

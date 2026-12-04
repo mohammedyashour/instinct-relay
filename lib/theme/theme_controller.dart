@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/relay_api.dart';
+import 'palettes.dart';
 
 /// Holds the chosen theme mode (auto/light/dark) and colour palette and saves
 /// both on the device. Emerald + system mode is the default.
@@ -27,7 +28,7 @@ class ThemeController extends ChangeNotifier {
       final pal = prefs.getString(_kPalette);
       _hasSavedMode = m != null;
       _mode = _parse(m) ?? _mode;
-      if (pal != null) _paletteId = pal;
+      if (pal != null && _validPalettes.contains(pal)) _paletteId = pal;
       notifyListeners();
     } catch (_) {}
   }
@@ -63,7 +64,10 @@ class ThemeController extends ChangeNotifier {
     RelayApi.preference('ui_theme', raw).catchError((_) => false);
   }
 
+  static final _validPalettes = relayPaletteOptions.map((o) => o.id).toSet();
+
   Future<void> setPalette(String id) async {
+    if (!_validPalettes.contains(id) || id == _paletteId) return;
     _paletteId = id;
     notifyListeners();
     try {

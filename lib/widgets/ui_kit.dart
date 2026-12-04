@@ -345,9 +345,9 @@ class EmptyState extends StatelessWidget {
 
 /// Shared shape and shadow tokens for the card style.
 abstract final class RelayStyle {
-  static const double radiusCard = 26;
-  static const double radiusTile = 22;
-  static const double radiusPill = 999;
+  static const double radiusCard = RelayRadius.card;
+  static const double radiusTile = RelayRadius.tile;
+  static const double radiusPill = RelayRadius.pill;
 
   static List<BoxShadow> get softShadow => [
         BoxShadow(
@@ -436,6 +436,36 @@ class PillButton extends StatelessWidget {
               Icon(icon, size: 15, color: fg),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Round white back button with a soft shadow (page headers).
+class RoundBackButton extends StatelessWidget {
+  const RoundBackButton({super.key, required this.onTap});
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      label: 'رجوع',
+      child: PressableScale(
+        onTap: onTap,
+        child: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: p.surface,
+            shape: BoxShape.circle,
+            border: p.isDark ? Border.all(color: p.line) : null,
+            boxShadow: p.isDark ? null : RelayStyle.softShadow,
+          ),
+          child: Icon(Icons.arrow_forward_rounded, color: p.ink, size: 20),
         ),
       ),
     );

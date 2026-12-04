@@ -69,19 +69,7 @@ class _LogPageState extends State<LogPage> {
         PageHeader(
           title: 'سجل الأوامر',
           subtitle: 'آخر النشاطات الواصلة إلى الجهاز',
-          leading: PressableScale(
-            onTap: widget.onBack,
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: p.line),
-              ),
-              child: Icon(Icons.arrow_forward_rounded, color: p.ink, size: 20),
-            ),
-          ),
+          leading: RoundBackButton(onTap: widget.onBack),
           trailing: _items.isNotEmpty
               ? IconButton(
                   onPressed: _confirmClear,
