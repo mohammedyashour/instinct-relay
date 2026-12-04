@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <defs>
+    <linearGradient id="tileBg1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DCFCE7"></stop>
+      <stop offset="100%" stop-color="#D1FAE5"></stop>
+    </linearGradient>
+    <linearGradient id="glyphShade1" x1="25%" y1="15%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#0B7A5C"></stop>
+      <stop offset="50%" stop-color="#065F46"></stop>
+      <stop offset="100%" stop-color="#044735"></stop>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="88" height="88" rx="25" fill="url(#tileBg1)"></rect>
+  <path d="M26 36 C26 29.37 31.37 24 38 24 H58 C64.63 24 70 29.37 70 36 V50 C70 56.63 64.63 62 58 62 H43 L32.5 70.5 C30.5 72.1 27.5 70.7 27.5 68.1 V61.4 C26.5 59.8 26 57.9 26 56 V36 Z" fill="url(#glyphShade1)"></path>
+  <path d="M38 24 H58 C64.63 24 70 29.37 70 36 V43 C58 39 42 38 26 42 V36 C26 29.37 31.37 24 38 24 Z" fill="#10B981" opacity="0.22"></path>
+  <rect x="36" y="37" width="24" height="4.5" rx="2.25" fill="#D1FAE5"></rect>
+  <rect x="36" y="46" width="16" height="4.5" rx="2.25" fill="#D1FAE5"></rect>
+</svg>

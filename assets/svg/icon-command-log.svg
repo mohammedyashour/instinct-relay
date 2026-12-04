@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <defs>
+    <linearGradient id="tileBg5" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DCFCE7"></stop>
+      <stop offset="100%" stop-color="#D1FAE5"></stop>
+    </linearGradient>
+    <linearGradient id="glyphShade5" x1="20%" y1="15%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#0B7A5C"></stop>
+      <stop offset="50%" stop-color="#065F46"></stop>
+      <stop offset="100%" stop-color="#044735"></stop>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="88" height="88" rx="25" fill="url(#tileBg5)"></rect>
+  <rect x="24" y="27" width="48" height="42" rx="9" fill="url(#glyphShade5)"></rect>
+  <path d="M33 27 H63 C68 27 72 31 72 36 V37 H24 V36 C24 31 28 27 33 27 Z" fill="#044735"></path>
+  <circle cx="31.5" cy="32.2" r="1.8" fill="#D1FAE5"></circle>
+  <circle cx="37.2" cy="32.2" r="1.8" fill="#D1FAE5" opacity="0.75"></circle>
+  <circle cx="42.9" cy="32.2" r="1.8" fill="#D1FAE5" opacity="0.5"></circle>
+  <path d="M35 45 L43 51.5 L35 58" fill="none" stroke="#D1FAE5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+  <rect x="47" y="55.5" width="14" height="4" rx="2" fill="#D1FAE5"></rect>
+</svg>
