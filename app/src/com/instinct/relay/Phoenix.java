@@ -46,7 +46,13 @@ public class Phoenix {
     /** Blocking. history = list of {"user"/"assistant", text}. Throws with a short readable reason. */
     static String ask(Context c, List<String[]> history, String userText) throws Exception {
         String k = key(c);
-        if (k.length() < 10) throw new Exception("ما في مفتاح AI. ادخله في صفحة فينكس");
+        if (k.length() < 10) {
+            // No key of his own: the free daily credits (our server, Gemini key stays there), only if he turned them on.
+            if (!Credits.optedIn(c)) throw new Exception("ما في مفتاح AI. ادخله في صفحة فينكس أو فعّل الرصيد المجاني من الإعدادات");
+            String sys = SYSTEM + "\nالوقت الحالي عند المستخدم: " + new java.text.SimpleDateFormat("EEEE yyyy-MM-dd HH:mm", java.util.Locale.ENGLISH).format(new java.util.Date());
+            String t = Credits.chat(c, sys, history, userText);
+            return t.contains("{") ? t : t.replaceAll("[*#`_>]+", "");
+        }
         JSONArray msgs = new JSONArray().put(new JSONObject().put("role", "system").put("content", SYSTEM + "\nالوقت الحالي عند المستخدم: " + new java.text.SimpleDateFormat("EEEE yyyy-MM-dd HH:mm", java.util.Locale.ENGLISH).format(new java.util.Date()) + "."));
         for (String[] h : history) msgs.put(new JSONObject().put("role", h[0]).put("content", h[1]));
         msgs.put(new JSONObject().put("role", "user").put("content", userText));

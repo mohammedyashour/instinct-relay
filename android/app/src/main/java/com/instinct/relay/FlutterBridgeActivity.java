@@ -472,6 +472,9 @@ public class FlutterBridgeActivity extends FlutterActivity {
             }
             if (!hasToday) { Map<String, Object> hm = new HashMap<>(); hm.put("d", sday); hm.put("s", StepTracker.todaySteps(this)); sh.add(hm); }
             data.put("stepsHistory", sh);
+            data.put("creditsLimit", 20);
+            data.put("creditsLeft", Credits.leftLocal(this));
+            data.put("creditsOptIn", Credits.optedIn(this));
             data.put("imagesDailyLimit", 3);
             data.put("imagesLeftToday", today.equals(ps.getString("imgLeftDay", "")) ? Math.max(0, ps.getInt("imgLeft", 3)) : 3);
             String iv = ps.getString("interests", "");
