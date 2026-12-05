@@ -141,6 +141,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "phoenixSaveConfig": phoenixSaveConfig(call, result); break;
                 case "openPhoenixScreen": PhoenixScreen.open(this); result.success(true); break;
                 case "bootPending": result.success(Mailbox.bootstrapPending(this)); break;
+                case "linkState": result.success(Mailbox.bootstrapPending(this) ? "pending" : (Account.linked(this) && "ok".equals(getSharedPreferences("mailbox", MODE_PRIVATE).getString("rekey_diag", "")) ? "linked" : "none")); break;
                 case "getMirror": result.success(Mailbox.mirrorOn(this)); break;
                 case "setMirror": Mailbox.setMirror(this, Boolean.TRUE.equals(call.argument("on"))); result.success(true); break;
                 case "askNotifications": {
@@ -346,7 +347,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
         for (OfflineAi.M m : OfflineAi.MODELS) if (OfflineAi.installed(this, m)) installedCount++;
         for (OfflineVoice.M m : OfflineVoice.MODELS) if (OfflineVoice.installed(this, m)) installedCount++;
         data.put("installedModelsCount", installedCount);
-        data.put("accountLinked", Account.linked(this));
+        data.put("accountLinked", Account.linked(this) && !Mailbox.bootstrapPending(this));
+        data.put("accountLinkPending", Account.linked(this) && Mailbox.bootstrapPending(this));
         data.put("accountBound", settings.getBoolean("acct_bound", false));
         data.put("accountBaked", Account.baked());
         boolean profileDone = isProfileDoneForCurrentUser(settings);
@@ -923,7 +925,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
         out.put("email", u != null && u.getEmail() != null ? u.getEmail() : "");
         out.put("displayName", u != null && u.getDisplayName() != null ? u.getDisplayName() : "");
         out.put("emailVerified", u != null && u.isEmailVerified());
-        out.put("linked", Account.linked(this));
+        out.put("linked", Account.linked(this) && !Mailbox.bootstrapPending(this)); // a code that Instinct has not redeemed yet is NOT a link
+        out.put("linkPending", Account.linked(this) && Mailbox.bootstrapPending(this));
         out.put("bound", sp.getBoolean("acct_bound", false));
         out.put("baked", Account.baked());
         out.put("pairingEnabled", PairApi.enabled());

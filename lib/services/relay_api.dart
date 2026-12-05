@@ -159,6 +159,8 @@ class RelayApi {
 
   static Future<void> visionCancel() => _channel.invokeMethod<void>('visionCancel');
 
+  static Future<String> linkState() async =>
+      (await _channel.invokeMethod<String>('linkState')) ?? 'none';
   static Future<bool> bootPending() async =>
       (await _channel.invokeMethod<bool>('bootPending')) ?? false;
 

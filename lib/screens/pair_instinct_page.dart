@@ -31,6 +31,9 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
   String? _message;
   bool _isError = false;
   Timer? _rotate;
+  static const int _lifeSec = 300; // the code lives 5 minutes, then a new one replaces it and the old one is dead
+  int _left = _lifeSec;
+  bool _refreshing = false;
 
   @override
   void dispose() {
@@ -42,20 +45,32 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
   /// once consumed the rotation stops. Leaving the page stops it too and the phone revokes the pending code by itself.
   void _startRotation() {
     _rotate?.cancel();
-    _rotate = Timer.periodic(const Duration(seconds: 60), (_) async {
+    _left = _lifeSec;
+    _rotate = Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (!mounted || _refreshing) return;
+      setState(() => _left = _left > 0 ? _left - 1 : 0);
+      // every 3 s: has Instinct redeemed the code (or has it died)?
+      if (_left % 3 != 0 && _left > 0) return;
       final pending = await RelayApi.bootPending().catchError((_) => false);
       if (!mounted) return;
       if (!pending) {
         _rotate?.cancel();
+        final st = await RelayApi.linkState().catchError((_) => 'none');
+        if (!mounted) return;
         setState(() {
           _blob = null;
           _qrPng = null;
-          _isError = false;
-          _message = 'تم الربط مع إنستينكت.';
+          _isError = st != 'linked';
+          _message = st == 'linked'
+              ? 'تم الربط مع إنستينكت.'
+              : 'ما اكتمل الربط: الرمز انتهى قبل ما تستلمه إنستينكت. أنشئ رمزاً جديداً وأرسله.';
         });
         return;
       }
+      if (_left > 0) return;
+      _refreshing = true;
       final res = await RelayApi.accountAction('link');
+      _refreshing = false;
       if (!mounted || res['ok'] != true) return;
       final raw = res['qrPng'];
       Uint8List? bytes;
@@ -67,6 +82,7 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
       setState(() {
         _blob = res['blob']?.toString();
         _qrPng = bytes;
+        _left = _lifeSec;
       });
     });
   }
@@ -94,7 +110,7 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
         _qrPng = bytes;
         _startRotation();
         _message =
-            'تم توليد رمز الربط! يتجدد تلقائياً كل دقيقة ولا يُستخدم إلا مرة واحدة، أبقِ هذه الصفحة مفتوحة وأرسله الآن إلى محادثتك مع إنستينكت على واتساب. بعد أن يقرأه إنستينكت يُستبدل بمفتاح جديد ولا يعود الرمز صالحاً.';
+            'تم توليد رمز الربط! يتجدد تلقائياً كل 5 دقائق (والقديم يموت) ولا يُستخدم إلا مرة واحدة، أبقِ هذه الصفحة مفتوحة وأرسله الآن إلى محادثتك مع إنستينكت على واتساب. بعد أن يقرأه إنستينكت يُستبدل بمفتاح جديد ولا يعود الرمز صالحاً.';
         _isError = false;
       } else {
         _message = res['message']?.toString() ?? 'تعذّر إنشاء رمز الربط.';
@@ -247,7 +263,12 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
                       color: p.emerald,
                     ),
                   ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
+                Text(
+                  'يتجدد بعد ${_left ~/ 60}:${(_left % 60).toString().padLeft(2, '0')}',
+                  style: TextStyle(color: p.emerald, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
                   height: 50,

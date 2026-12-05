@@ -116,7 +116,7 @@ final class Mailbox {
     }
 
     // ---- bootstrap QR: valid 10 minutes, exactly one rekey, then the QR key is dead ----
-    static final long BOOT_TTL_MS = 150 * 1000L;
+    static final long BOOT_TTL_MS = 330 * 1000L; // a 5 min code (the app replaces it at 5:00) plus a little slack
     static void startBootstrap(Context c) { sp(c).edit().putLong("boot_exp", System.currentTimeMillis() + BOOT_TTL_MS).commit(); }
     static boolean bootstrapPending(Context c) { return sp(c).getLong("boot_exp", 0) > 0; }
 
