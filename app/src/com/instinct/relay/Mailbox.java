@@ -23,6 +23,29 @@ final class Mailbox {
 
     /** One fetch. waitSec 0 = immediate (background), up to 20 only while the user is actively chatting. Returns null on success or a short code. */
     static synchronized String pollOnce(final Context c, int waitSec) {
+        String res = pollOnce0(c, waitSec);
+        try { sp(c).edit().putString("diag_last", res == null ? "ok" : res).putLong("diag_ts", System.currentTimeMillis()).putInt("diag_polls", sp(c).getInt("diag_polls", 0) + 1).apply(); } catch (Throwable ignored) {}
+        return res;
+    }
+
+    private static void bump(Context c, String k) { try { sp(c).edit().putInt(k, sp(c).getInt(k, 0) + 1).apply(); } catch (Throwable ignored) {} }
+
+    /** Plain-text status for the Link status box (no secrets: no keys, tokens or ids). */
+    static org.json.JSONObject diag(Context c) {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            SharedPreferences st = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
+            o.put("linked", Account.linked(c)).put("lastResult", sp(c).getString("diag_last", "never")).put("lastPollAt", sp(c).getLong("diag_ts", 0))
+             .put("lastOkAt", sp(c).getLong("last_ok", 0)).put("polls", sp(c).getInt("diag_polls", 0)).put("cursor", sp(c).getLong("after", 0))
+             .put("framesOk", sp(c).getInt("diag_ok", 0)).put("droppedAuth", sp(c).getInt("diag_drop_auth", 0)).put("droppedTime", sp(c).getInt("diag_drop_ts", 0))
+             .put("rekey", sp(c).getString("rekey_diag", "")).put("pushRegistered", !st.getString("push_token_sent", "").isEmpty())
+             .put("serviceRunning", PollService.running).put("lastCmd", c.getSharedPreferences("relay", Context.MODE_PRIVATE).getString("last_cmd", ""))
+             .put("batteryUnrestricted", ((android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName()));
+        } catch (Throwable ignored) {}
+        return o;
+    }
+
+    private static String pollOnce0(final Context c, int waitSec) {
         if (!PairApi.enabled() || !Account.linked(c)) return "off";
         if (expireBootstrap(c)) return "bootstrap_expired";
         try {
@@ -56,14 +79,15 @@ final class Mailbox {
 
     private static void handleFrame(final Context c, String frame) {
         byte[] pt = PairChannel.open(c, ASSISTANT, "cmd", "a2p", frame); // linked, counter fresh, tag valid; else null and dropped
-        if (pt == null) return;
+        if (pt == null) { bump(c, "diag_drop_auth"); return; }
         try {
             final JSONObject cmd = new JSONObject(new String(pt, StandardCharsets.UTF_8));
             String ty = cmd.optString("type");
             if ("rekey".equals(ty)) { handleRekey(c, cmd); return; }
             long ts = cmd.optLong("ts", 0), now = System.currentTimeMillis() / 1000L;
             long win = ("message".equals(ty) || "remind".equals(ty) || "memory".equals(ty)) ? 86400L : 600L; // same windows as the old relay
-            if (ts <= 0 || now - ts > win || ts - now > 300L) return;
+            if (ts <= 0 || now - ts > win || ts - now > 300L) { bump(c, "diag_drop_ts"); return; }
+            bump(c, "diag_ok");
             if ("get_settings".equals(ty)) { setMirror(c, mirrorOn(c)); return; } // the assistant asks for the current opt-in state: answer with it
             if ("chat_mirror".equals(ty)) { // opt-in only: dropped unless the user switched mirroring on, on THIS phone
                 if (!mirrorOn(c)) return;
@@ -129,6 +153,7 @@ final class Mailbox {
                 sp(c).edit().remove("boot_exp").putString("rekey_diag", "ok").commit();
                 // proof for the assistant, sealed under the NEW key (counter 1): it only stores the link after it can open this
                 sendReply(c, new JSONObject().put("type", "link_ok").put("ts", System.currentTimeMillis() / 1000L));
+                try { PollService.notifyMsg(c, 14, "إنستينكت", "تم ربط التطبيق بإنستينكت بنجاح", true); Store.chat(c, true, "تم ربط التطبيق بإنستينكت بنجاح"); PollService.kick(c); } catch (Throwable ignored) {}
             } catch (Throwable e) {
                 sp(c).edit().putString("rekey_diag", "swap_failed").commit();
                 revokeAndForget(c); // never leave the phone half-linked

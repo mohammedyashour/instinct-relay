@@ -202,6 +202,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
             ScreenModeService.start(this);
         }
         StepTracker.sample(this, false);
+        // linked phone: fetch commands right now and keep the fast 20 s window open while the app is on screen
+        if (Account.linked(this)) { PollService.kick(this); new Thread(() -> { try { synchronized (Mailbox.class) { Mailbox.pollOnce(getApplicationContext(), 0); } } catch (Throwable ignored) {} }, "resume-poll").start(); }
     }
 
     @Override
@@ -333,6 +335,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
         data.put("steps", steps);
         data.put("visionMode", getSharedPreferences("settings", MODE_PRIVATE).getString("vision_mode", "offline"));
         data.put("stepsPermitted", StepTracker.permitted(this));
+        data.put("linkDiag", Mailbox.diag(this).toString());
         data.put("stepsSensor", StepTracker.hasSensor(this));
         data.put("stepMeters", StepTracker.meters(steps));
         data.put("stepKcal", StepTracker.kcal(this, steps));

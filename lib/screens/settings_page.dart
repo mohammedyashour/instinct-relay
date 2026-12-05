@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
@@ -376,6 +377,7 @@ class _SettingsSectionPageState extends State<_SettingsSectionPage> {
                     : 'أنشئ رمز QR وأرسله لمحادثة Instinct على واتساب',
                 onTap: () => onOpen('pair'),
               ),
+              if (data['accountLinked'] == true) _LinkDiagCard(raw: data['linkDiag']?.toString() ?? ''),
               _ActionRow(
                 icon: Icons.hub_outlined,
                 title: 'النماذج والذكاء المحلي',
@@ -1456,6 +1458,53 @@ class _BackupCard extends StatelessWidget {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Link status box: plain facts about the app-to-Instinct channel (no keys, tokens or ids), so a delivery problem can be read from one screenshot.
+class _LinkDiagCard extends StatelessWidget {
+  const _LinkDiagCard({required this.raw});
+  final String raw;
+
+  String _ago(num ms) {
+    if (ms <= 0) return 'أبداً';
+    final s = (DateTime.now().millisecondsSinceEpoch - ms.toInt()) ~/ 1000;
+    if (s < 90) return 'قبل $s ثانية';
+    if (s < 5400) return 'قبل ${s ~/ 60} دقيقة';
+    return 'قبل ${s ~/ 3600} ساعة';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Map<String, dynamic> d = {};
+    try {
+      d = jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {}
+    if (d.isEmpty) return const SizedBox.shrink();
+    String yn(dynamic v) => v == true ? 'نعم' : 'لا';
+    final rows = <String>[
+      'مربوط: ${yn(d['linked'])}',
+      'آخر فحص للأوامر: ${_ago((d['lastPollAt'] ?? 0) as num)} (النتيجة: ${d['lastResult']})',
+      'آخر فحص ناجح: ${_ago((d['lastOkAt'] ?? 0) as num)}',
+      'عدد الفحوصات: ${d['polls']} · المؤشر: ${d['cursor']}',
+      'أوامر وصلت: ${d['framesOk']} · مرفوضة (تشفير): ${d['droppedAuth']} · مرفوضة (وقت): ${d['droppedTime']}',
+      'آخر أمر: ${(d['lastCmd'] ?? '').toString().isEmpty ? '—' : d['lastCmd']}',
+      'خدمة الخلفية شغالة: ${yn(d['serviceRunning'])} · إشعارات الدفع مسجّلة: ${yn(d['pushRegistered'])}',
+      'البطارية بدون قيود: ${yn(d['batteryUnrestricted'])} · إعادة الربط: ${(d['rekey'] ?? '').toString().isEmpty ? '—' : d['rekey']}',
+    ];
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('حالة الربط', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          for (final r in rows)
+            Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(r, style: Theme.of(context).textTheme.bodySmall)),
         ],
       ),
     );
