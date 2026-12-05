@@ -212,221 +212,269 @@ class _ModelsPageState extends State<ModelsPage> {
     final usedMb = (_state['usedMb'] as num?)?.toDouble() ?? 0.0;
     final freeGb = (_state['freeGb'] as num?)?.toDouble() ?? 0.0;
 
-    return Column(
-      children: [
-        PageHeader(
-          title: 'النماذج والذكاء المحلي',
-          subtitle: 'تنزيل عند الطلب · يعمل بدون إنترنت',
-          leading: RoundBackButton(onTap: widget.onBack),
+    final isVision = currentCategory == 'vision';
+    final itemCount = visible.length + (isVision ? 1 : 0);
+
+    // One scroll for the whole screen: header, top cards and the model list
+    // all move together instead of a fixed header over an inner list.
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(),
+      slivers: [
+        SliverToBoxAdapter(
+          child: PageHeader(
+            title: 'النماذج والذكاء المحلي',
+            subtitle: 'تنزيل عند الطلب · يعمل بدون إنترنت',
+            leading: RoundBackButton(onTap: widget.onBack),
+          ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-          child: SurfaceCard(
-            onTap: RelayApi.openOfflineChat,
-            padding: const EdgeInsets.all(14),
-            child: Row(
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+            child: SurfaceCard(
+              onTap: RelayApi.openOfflineChat,
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: p.mintSoft,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(Icons.smart_toy_outlined, color: p.emerald, size: 24),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'المحادثة المحلية (بدون إنترنت)',
+                          style: TextStyle(
+                            color: p.ink,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'تحدث مع النموذج المحمّل على جهازك',
+                          style: TextStyle(color: p.muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_left_rounded, color: p.muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [p.heroStart, p.heroMid, p.heroEnd],
+                ),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.memory_rounded,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'تخزين النماذج على الجهاز',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'المستخدم: ${usedMb.toStringAsFixed(1)} MB  ·  المتوفر: ${freeGb.toStringAsFixed(1)} GB',
+                          style: const TextStyle(
+                            color: Color(0xFFD5EFE3),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 2, 18, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _busy == null ? _import : null,
+                    icon: const Icon(Icons.upload_file_rounded, size: 18),
+                    label: const Text('استيراد نموذج من ملف'),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
                     color: p.mintSoft,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(Icons.smart_toy_outlined, color: p.emerald, size: 24),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Column(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'المحادثة المحلية (بدون إنترنت)',
-                        style: TextStyle(
-                          color: p.ink,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14.5,
-                        ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Icon(Icons.info_outline_rounded, size: 16, color: p.emerald),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'تحدث مع النموذج المحمّل على جهازك',
-                        style: TextStyle(color: p.muted, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_left_rounded, color: p.muted),
-              ],
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-                colors: [p.heroStart, p.heroMid, p.heroEnd],
-              ),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(
-                    Icons.memory_rounded,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'تخزين النماذج على الجهاز',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14.5,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'المستخدم: ${usedMb.toStringAsFixed(1)} MB  ·  المتوفر: ${freeGb.toStringAsFixed(1)} GB',
-                        style: const TextStyle(
-                          color: Color(0xFFD5EFE3),
-                          fontSize: 12,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'النسخ الاحتياطي والاستيراد والمشاركة للنماذج ذات الملف الواحد فقط (محادثة ورؤية). نماذج الصوت وفهم الكلام عبارة عن مجلدات وما انضافت بعد. الملف ما ينثبّت إلا إذا طابق نموذجاً معروفاً.',
+                          style: TextStyle(fontSize: 12, color: p.muted, height: 1.6),
                         ),
                       ),
                     ],
                   ),
                 ),
+                if (_busy != null) ...[
+                  const SizedBox(height: 10),
+                  LinearProgressIndicator(color: p.emerald, backgroundColor: p.mintSoft),
+                  const SizedBox(height: 4),
+                  Text(_busy!, style: TextStyle(fontSize: 11.5, color: p.emerald, fontWeight: FontWeight.w700)),
+                ],
               ],
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _busy == null ? _import : null,
-                icon: const Icon(Icons.upload_file_rounded, size: 18),
-                label: const Text('استيراد نموذج من ملف'),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'النسخ الاحتياطي والاستيراد والمشاركة للنماذج ذات الملف الواحد فقط (محادثة ورؤية). نماذج الصوت وفهم الكلام عبارة عن مجلدات وما انضافت بعد. الملف ما ينثبّت إلا إذا طابق نموذجاً معروفاً.',
-                style: TextStyle(fontSize: 11.5, color: context.palette.muted, height: 1.45),
-              ),
-              if (_busy != null) ...[
-                const SizedBox(height: 8),
-                LinearProgressIndicator(color: context.palette.emerald, backgroundColor: context.palette.mintSoft),
-                const SizedBox(height: 4),
-                Text(_busy!, style: TextStyle(fontSize: 11.5, color: context.palette.emerald, fontWeight: FontWeight.w700)),
-              ],
-            ],
-          ),
-        ),
-        SizedBox(
-          height: 40,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            itemCount: _tabs.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, i) {
-              final selected = i == _tab;
-              final count = allModels
-                  .where((m) => m['category'] == _tabs[i].$1)
-                  .length;
-              return PressableScale(
-                onTap: () => setState(() => _tab = i),
-                child: AnimatedContainer(
-                  duration: RelayMotion.fast,
-                  curve: RelayMotion.easeOut,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected ? p.emerald : p.surface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: selected ? p.emerald : p.line),
-                  ),
-                  child: Text(
-                    count > 0 ? '${_tabs[i].$2} ($count)' : _tabs[i].$2,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: selected
-                          ? (p.isDark ? const Color(0xFF06251C) : Colors.white)
-                          : p.muted,
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: 42,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              itemCount: _tabs.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final selected = i == _tab;
+                final count = allModels
+                    .where((m) => m['category'] == _tabs[i].$1)
+                    .length;
+                return PressableScale(
+                  onTap: () => setState(() => _tab = i),
+                  child: AnimatedContainer(
+                    duration: RelayMotion.fast,
+                    curve: RelayMotion.easeOut,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? p.emerald : p.surface,
+                      borderRadius: BorderRadius.circular(21),
+                      border: Border.all(color: selected ? p.emerald : p.line),
+                    ),
+                    child: Text(
+                      count > 0 ? '${_tabs[i].$2} ($count)' : _tabs[i].$2,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? (p.isDark ? const Color(0xFF06251C) : Colors.white)
+                            : p.muted,
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
-        const SizedBox(height: 12),
-        Expanded(
-          child: _loading
-              ? Center(child: CircularProgressIndicator(color: p.emerald))
-              : (visible.isEmpty && currentCategory != 'vision')
-              ? const EmptyState(
-                  icon: Icons.cloud_download_outlined,
-                  title: 'لا توجد نماذج في هذا القسم',
-                  detail: 'جرّب فتح الشاشة على جهاز Android لعرض كل النماذج.',
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-                  itemCount: visible.length + (currentCategory == 'vision' ? 1 : 0),
-                  separatorBuilder: (_, _) => const SizedBox(height: 11),
-                  itemBuilder: (context, index) {
-                    if (currentCategory == 'vision') {
-                      if (index == 0) {
-                        return Column(
-                          children: [
-                            _VisionModeCard(
-                              online: _state['visionMode'] == 'online',
-                              onChanged: (v) async {
-                                await RelayApi.setVisionMode(v ? 'online' : 'offline');
-                                await _load();
-                              },
-                              onTry: _describeImage,
-                            ),
-                            const SizedBox(height: 11),
-                            const _ImageGenCard(),
-                          ],
-                        );
-                      }
-                      index -= 1;
+        const SliverToBoxAdapter(child: SizedBox(height: 14)),
+        if (_loading)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(child: CircularProgressIndicator(color: p.emerald)),
+          )
+        else if (visible.isEmpty && !isVision)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyState(
+              icon: Icons.cloud_download_outlined,
+              title: 'لا توجد نماذج في هذا القسم',
+              detail: 'جرّب فتح الشاشة على جهاز Android لعرض كل النماذج.',
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  if (index.isOdd) return const SizedBox(height: 11);
+                  var i = index ~/ 2;
+                  if (isVision) {
+                    if (i == 0) {
+                      return Column(
+                        children: [
+                          _VisionModeCard(
+                            online: _state['visionMode'] == 'online',
+                            onChanged: (v) async {
+                              await RelayApi.setVisionMode(v ? 'online' : 'offline');
+                              await _load();
+                            },
+                            onTry: _describeImage,
+                          ),
+                          const SizedBox(height: 11),
+                          const _ImageGenCard(),
+                        ],
+                      );
                     }
-                    return _ModelCard(
-                      model: visible[index],
-                      onAction: (act) =>
-                          _act(act, visible[index]['key'].toString()),
-                      onDelete: () => _confirmDelete(visible[index]),
-                      onBackup: () => _backup(visible[index]),
-                      onShare: () => _share(visible[index]),
-                      busy: _busy != null,
-                    );
-                  },
-                ),
-        ),
+                    i -= 1;
+                  }
+                  return _ModelCard(
+                    model: visible[i],
+                    onAction: (act) => _act(act, visible[i]['key'].toString()),
+                    onDelete: () => _confirmDelete(visible[i]),
+                    onBackup: () => _backup(visible[i]),
+                    onShare: () => _share(visible[i]),
+                    busy: _busy != null,
+                  );
+                },
+                childCount: itemCount == 0 ? 0 : itemCount * 2 - 1,
+              ),
+            ),
+          ),
       ],
     );
   }
