@@ -114,6 +114,18 @@ public class OfflineAi {
         }
     }
 
+    /** Approximate parameter count in billions (total, or effective for Gemma 3n) so the UI can warn about tiny models. Unknown ids give 0. */
+    static double paramsB(String id) {
+        if (id == null) return 0;
+        switch (id) {
+            case "gemma270": return 0.27; case "smol360": return 0.36; case "llm05": return 0.5; case "gemma1b": return 1.0; case "llm15": return 1.5;
+            case "gemma3n_e2b": return 2.0; case "hermes3_3b": return 3.0; case "qwen3_4b": case "glmedge_4b": case "gemma3n_e4b": return 4.0;
+            case "qwen3_8b": case "hermes3_8b": return 8.0; case "glm4_9b": return 9.0; case "qwen3_14b": case "hermes4_14b": return 14.0; case "moonlight16": return 16.0;
+            default: return 0;
+        }
+    }
+    static String chosenLabel(Context c) { M m = byId(chosenLlm(c)); return m == null ? "" : m.label; }
+
     static M byId(String id) { for (M m : MODELS) if (m.id.equals(id)) return m; return null; }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("settings", Context.MODE_PRIVATE); }

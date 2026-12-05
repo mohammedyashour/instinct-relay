@@ -535,6 +535,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
         data.put("stepKcal", StepTracker.kcal(this, steps));
         data.put("phoenixRunning", PhoenixService.running);
         data.put("chosenLlm", OfflineAi.chosenLlm(this));
+        data.put("chosenLlmLabel", OfflineAi.chosenLabel(this));
+        data.put("chosenLlmParamsB", OfflineAi.paramsB(OfflineAi.chosenLlm(this)));
         data.put("chosenVoice", OfflineVoice.selected(this));
         int installedCount = 0;
         for (OfflineAi.M m : OfflineAi.MODELS) if (OfflineAi.installed(this, m)) installedCount++;
@@ -892,6 +894,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
         out.put("freeGb", free / 1e9);
         out.put("online", OfflineVoice.online(this));
         out.put("chosenLlm", chosenLlm);
+        out.put("chosenLlmLabel", OfflineAi.chosenLabel(this));
+        out.put("chosenLlmParamsB", OfflineAi.paramsB(chosenLlm));
         out.put("chosenVoice", chosenVoice);
         out.put("activeCount", ModelDl.activeCount());
         out.put("models", list);
