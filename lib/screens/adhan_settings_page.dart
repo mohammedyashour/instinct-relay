@@ -219,6 +219,33 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
                     _customName.isEmpty ? 'لم يتم اختيار ملف' : _customName,
                     Icons.folder_open_rounded,
                   ),
+                  SurfaceCard(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'شاشة الأذان الكاملة',
+                          style: _t(p, 13, FontWeight.w800),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'على أجهزة شاومي فعّل من إعدادات التطبيق: الظهور على شاشة القفل، والنوافذ المنبثقة في الخلفية، وأوقف تقييد البطارية. وعلى أندرويد 14 فعّل الإشعارات بملء الشاشة.',
+                          style: TextStyle(color: p.muted, fontSize: 12, height: 1.5),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.tonalIcon(
+                            onPressed: RelayApi.openAppSettings,
+                            icon: const Icon(Icons.settings_rounded, size: 18),
+                            label: const Text('فتح إعدادات التطبيق'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   if (_note != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),

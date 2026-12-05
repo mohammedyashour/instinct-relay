@@ -113,6 +113,14 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "openWhatsApp": openWhatsApp(stringArg(call, "text"), result); break;
                 case "prayerTimes": result.success(prayerTimes()); break;
                 case "adhanPreview": result.success(Adhan.preview(this, stringArg(call, "voice"))); break;
+                case "openAppSettings": {
+                    try {
+                        android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getPackageName()));
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Exception ignored) {}
+                    result.success(true); break;
+                }
                 case "adhanStopPreview": Adhan.stop(this); result.success(true); break;
                 case "modelExport": {
                     OfflineAi.M mm = ModelBackup.fromKey(stringArg(call, "key"));

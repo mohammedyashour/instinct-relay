@@ -30,6 +30,8 @@ class RelayApi {
 
   static Future<void> stopAll() => _channel.invokeMethod<void>('stopAll');
 
+  static Future<void> openAppSettings() => _channel.invokeMethod<void>('openAppSettings');
+
   static Future<void> openAssistant() =>
       _channel.invokeMethod<void>('openAssistant');
 
