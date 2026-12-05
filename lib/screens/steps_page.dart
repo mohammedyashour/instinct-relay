@@ -192,6 +192,8 @@ class StepsPage extends StatelessWidget {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              _HistoryCard(history: data['stepsHistory'], goal: goal),
               const SizedBox(height: 10),
               TextButton.icon(
                 onPressed: () => _editGoal(context),
@@ -312,4 +314,199 @@ class _Note extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Day {
+  _Day(this.date, this.steps);
+  final DateTime date;
+  final int steps;
+}
+
+/// 7 and 30 day history from the dashboard key stepsHistory
+/// (list of {d: 'yyyy-MM-dd', s: int}, oldest first, today last).
+class _HistoryCard extends StatefulWidget {
+  const _HistoryCard({required this.history, required this.goal});
+  final Object? history;
+  final int goal;
+
+  @override
+  State<_HistoryCard> createState() => _HistoryCardState();
+}
+
+class _HistoryCardState extends State<_HistoryCard> {
+  static const _weekdays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+  int _range = 7;
+
+  List<_Day> get _all {
+    final h = widget.history;
+    if (h is! List) return const [];
+    final out = <_Day>[];
+    for (final e in h) {
+      if (e is! Map) continue;
+      final d = DateTime.tryParse(e['d']?.toString() ?? '');
+      final n = (e['s'] as num?)?.toInt();
+      if (d != null && n != null) out.add(_Day(d, n));
+    }
+    return out;
+  }
+
+  int _streak(List<_Day> all, int goal) {
+    var i = all.length - 1;
+    // Today may still be in progress: if it has not met the goal, start from yesterday.
+    if (i >= 0 && all[i].steps < goal) i--;
+    var n = 0;
+    while (i >= 0 && all[i].steps >= goal) {
+      n++;
+      i--;
+    }
+    return n;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final all = _all;
+    final goal = widget.goal;
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('سجل الخطوات',
+                    style: TextStyle(color: p.ink, fontWeight: FontWeight.w800, fontSize: 15)),
+              ),
+              ChoiceChip(
+                label: const Text('7 أيام'),
+                selected: _range == 7,
+                onSelected: (_) => setState(() => _range = 7),
+              ),
+              const SizedBox(width: 6),
+              ChoiceChip(
+                label: const Text('30 يوم'),
+                selected: _range == 30,
+                onSelected: (_) => setState(() => _range = 30),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (all.length <= 1)
+            Text(
+              'لسا ما فيه سجل. بكرا بيبلش يظهر هون يومك مع الأيام اللي قبله.',
+              style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.5),
+            )
+          else
+            ..._content(p, all, goal),
+          const SizedBox(height: 10),
+          Text(
+            'سجل خطواتك يُحفظ مع حسابك على Google Firebase',
+            style: TextStyle(color: p.muted, fontSize: 11.5),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _content(RelayPalette p, List<_Day> all, int goal) {
+    final shown = all.length > _range ? all.sublist(all.length - _range) : all;
+    final week = all.length > 7 ? all.sublist(all.length - 7) : all;
+    final weekTotal = week.fold<int>(0, (a, d) => a + d.steps);
+    final avg = shown.isEmpty ? 0 : (shown.fold<int>(0, (a, d) => a + d.steps) / shown.length).round();
+    final met = shown.where((d) => d.steps >= goal).length;
+    final streak = _streak(all, goal);
+    return [
+      SizedBox(
+        height: 140,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final maxV = shown.fold<int>(goal, (m, d) => d.steps > m ? d.steps : m).toDouble();
+            const labelH = 18.0;
+            final chartH = c.maxHeight - labelH;
+            final goalY = chartH - chartH * (goal / maxV);
+            return Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: goalY,
+                  child: Container(height: 1.2, color: p.amber.withValues(alpha: 0.8)),
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (var i = 0; i < shown.length; i++)
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            if (shown[i].steps >= goal && _range == 7)
+                              Icon(Icons.check_circle_rounded, size: 13, color: p.emerald),
+                            Container(
+                              margin: EdgeInsets.symmetric(horizontal: _range == 7 ? 5 : 1),
+                              height: ((chartH - 14) * shown[i].steps / maxV).clamp(2.0, chartH),
+                              decoration: BoxDecoration(
+                                color: shown[i].steps >= goal
+                                    ? p.emerald
+                                    : p.emerald.withValues(alpha: 0.35),
+                                borderRadius: BorderRadius.circular(_range == 7 ? 8 : 3),
+                              ),
+                            ),
+                            SizedBox(
+                              height: labelH,
+                              child: Center(
+                                child: Text(
+                                  _range == 7
+                                      ? _weekdays[shown[i].date.weekday - 1]
+                                      : (i == 0 || i == shown.length - 1 || i % 7 == 0
+                                          ? '${shown[i].date.day}'
+                                          : ''),
+                                  style: TextStyle(color: p.muted, fontSize: _range == 7 ? 9.5 : 9),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+      const SizedBox(height: 6),
+      Row(
+        children: [
+          Container(width: 14, height: 2, color: p.amber),
+          const SizedBox(width: 6),
+          Text('الهدف $goal', style: TextStyle(color: p.muted, fontSize: 11.5)),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          _mini(p, '$streak', 'أيام متتالية'),
+          _mini(p, '$weekTotal', 'مجموع الأسبوع'),
+          _mini(p, '$avg', 'المعدل اليومي'),
+          _mini(p, '$met', 'أيام الهدف'),
+        ],
+      ),
+    ];
+  }
+
+  Widget _mini(RelayPalette p, String value, String label) => Expanded(
+        child: Column(
+          children: [
+            Text(value, style: TextStyle(color: p.ink, fontWeight: FontWeight.w900, fontSize: 17)),
+            const SizedBox(height: 2),
+            Text(label,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.muted, fontSize: 10.5)),
+          ],
+        ),
+      );
 }

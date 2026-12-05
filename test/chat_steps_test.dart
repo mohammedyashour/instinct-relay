@@ -13,6 +13,7 @@ Widget host(Widget child) => MaterialApp(
     );
 
 void main() {
+  historyTests();
   final calls = <String>[];
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -44,6 +45,9 @@ void main() {
   });
 
   testWidgets('steps page shows values', (t) async {
+    t.view.physicalSize = const Size(900, 3200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     await t.pumpWidget(host(StepsPage(
       data: const {'steps': 4200, 'stepMeters': 3100, 'stepKcal': 160},
       onBack: () {},
@@ -56,6 +60,9 @@ void main() {
   });
 
   testWidgets('steps page: no sensor and not permitted states', (t) async {
+    t.view.physicalSize = const Size(900, 3200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     await t.pumpWidget(host(StepsPage(
       data: const {'steps': 0, 'stepsSensor': false},
       onBack: () {},
@@ -76,5 +83,30 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     await t.tap(find.byIcon(Icons.mic_rounded));
     expect(opened, 1);
+  });
+}
+
+void historyTests() {
+  testWidgets('steps history: empty state, then chart numbers and disclosure', (t) async {
+    t.view.physicalSize = const Size(900, 3200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(host(StepsPage(
+      data: const {'steps': 100, 'stepsHistory': [{'d': '2026-12-05', 's': 100}]},
+      onBack: () {},
+    )));
+    expect(find.textContaining('لسا ما فيه سجل'), findsOneWidget);
+    final days = [
+      for (var i = 0; i < 7; i++) {'d': '2026-11-${(29 + i) <= 30 ? 29 + i : "0${29 + i - 30}"}', 's': i == 6 ? 5200 : 6000},
+    ];
+    await t.pumpWidget(host(StepsPage(
+      data: {'steps': 5200, 'stepsHistory': days},
+      onBack: () {},
+    )));
+    await t.pump();
+    expect(find.text('سجل خطواتك يُحفظ مع حسابك على Google Firebase'), findsOneWidget);
+    expect(find.text('7'), findsWidgets);
+    expect(find.text('41200'), findsOneWidget);
+    expect(find.text('الهدف 5000'), findsWidgets);
   });
 }
