@@ -13,3 +13,7 @@
 -keep class androidx.startup.** { *; }
 -keep class * extends androidx.work.ListenableWorker { <init>(...); }
 -keep class com.instinct.relay.** { *; }
+
+# ONNX Runtime Java API is called from native code by class and field name.
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**

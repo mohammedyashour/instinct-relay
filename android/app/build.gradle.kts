@@ -25,6 +25,9 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // ONNX Runtime comes twice: the sherpa-onnx lib in app/jniLibs and the Java library for offline image models. Same 1.28 family; keep one copy.
+            pickFirsts += "**/libonnxruntime.so"
+            excludes += listOf("lib/x86/libonnxruntime*.so", "lib/x86_64/libonnxruntime*.so", "lib/armeabi-v7a/libonnxruntime*.so")
         }
     }
 
@@ -60,6 +63,7 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     implementation(files("../../app/libs/sherpa-onnx-classes.jar"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
     implementation("org.apache.commons:commons-compress:1.26.2")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0") {
         exclude(group = "org.bouncycastle")
