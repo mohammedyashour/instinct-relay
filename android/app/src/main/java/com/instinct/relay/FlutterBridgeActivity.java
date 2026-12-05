@@ -1265,11 +1265,25 @@ public class FlutterBridgeActivity extends FlutterActivity {
         authReply(result, true, "تم تسجيل الخروج من الحساب.", false);
     }
 
+    private static final Object LINK_LOCK = new Object();
+    private static String cachedBlob; private static byte[] cachedPng; private static long cachedUntil;
+
     private void accountAction(MethodCall call, MethodChannel.Result result) {
         String action = stringArg(call, "action");
         if ("link".equals(action)) {
+            final boolean force = Boolean.TRUE.equals(call.argument("force"));
             new Thread(() -> {
                 Map<String, Object> out = new HashMap<>();
+                // Idempotent: while a QR is still fresh, hand back the SAME code. A second issue would kill the first token (the server keeps only the newest),
+                // and resume/double calls were killing the code the user had just sent. Kept in process memory only, never on disk.
+                synchronized (LINK_LOCK) {
+                    if (!force && cachedBlob != null && Mailbox.bootstrapPending(this) && System.currentTimeMillis() < cachedUntil) {
+                        out.put("ok", true); out.put("blob", cachedBlob); if (cachedPng != null) out.put("qrPng", cachedPng); out.put("message", "رمز الربط الحالي ما زال صالحاً.");
+                        runOnUiThread(() -> result.success(out));
+                        return;
+                    }
+                    cachedBlob = null; cachedPng = null; cachedUntil = 0;
+                }
                 try {
                     byte[] key = PairCrypto.rand(32);
                     PairApi.Result r = PairApi.issueBootToken();
@@ -1306,6 +1320,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
                             fos.write(qrBytes);
                         }
                     }
+                    synchronized (LINK_LOCK) { cachedBlob = blobStr; cachedPng = qrBytes; cachedUntil = System.currentTimeMillis() + 240000L; }
                     out.put("ok", true);
                     out.put("blob", blobStr);
                     if (qrBytes != null) out.put("qrPng", qrBytes);
@@ -1318,6 +1333,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 runOnUiThread(() -> result.success(out));
             }, "flutter-acct-link").start();
         } else if ("revoke".equals(action)) {
+            synchronized (LINK_LOCK) { cachedBlob = null; cachedPng = null; cachedUntil = 0; }
             Mailbox.forgetLocal(this);
             new Thread(() -> {
                 Map<String, Object> out = new HashMap<>();
