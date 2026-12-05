@@ -72,6 +72,12 @@ public class OfflineAi {
         new M("glmedge_4b", "GLM-Edge 4B (متوسط)", "GLM-Edge من Zhipu. أقدم وأضعف، طول المحادثة قصير (حوالي 3 آلاف كلمة) وعربيته ضعيفة. بياخذ حوالي 4 جيجا رام.",
             "https://huggingface.co/zai-org/glm-edge-4b-chat-gguf/resolve/e168d9e95cf9af8bfbe54e04df7123516a51415d/ggml-model-Q4_K_M.gguf",
             "8868cf22ae605bb294e40bfcb8924d94368e8c9f8741c4aedf21ecece7b1bdb1", "gguf", 2627),
+        new M("gemma3n_e2b", "Gemma 3n E2B (متوسط)", "نموذج Gemma 3n من جوجل، مصمم للجوالات. شغّال مثل نموذج 2 مليار. عربيته أحسن من Gemma 3 الصغير. بياخذ حوالي 4 جيجا رام. نص فقط هنا (بدون صورة وصوت). ما انجرّب على جوال.",
+            "https://huggingface.co/unsloth/gemma-3n-E2B-it-GGUF/resolve/d7bd20d510eff26f3f95260c50f032fee8931a35/gemma-3n-E2B-it-Q4_K_M.gguf",
+            "189d42b4303cb1078ea8d00963f437cd6d884069b7ba2ba80b38cd09585dc415", "gguf", 3027),
+        new M("gemma3n_e4b", "Gemma 3n E4B (قوي)", "Gemma 3n الأكبر من جوجل. بياخذ حوالي 6 جيجا رام. مناسب لجوال 8 جيجا وأكثر. نص فقط (بدون صورة وصوت). ما انجرّب على جوال.",
+            "https://huggingface.co/unsloth/gemma-3n-E4B-it-GGUF/resolve/90fa8b0e431faeae50c305828bc260d6f71720e1/gemma-3n-E4B-it-Q4_K_M.gguf",
+            "43b489bb77a81bda85180e7c490d40ad7f1d5c2ce654c9b05e15e104bd3c777e", "gguf", 4539),
         new M("moonlight16", "Kimi Moonlight 16B-A3B (ثقيل جداً)", "نموذج من Moonshot (شركة Kimi). هذا الأصغر المفتوح، وهو حجم 16 مليار مع 3 مليار نشطة. الملف 10.5 جيجا وكله لازم يكون بالذاكرة، فعلى جوال 12 جيجا غالباً يسكّر التطبيق. جرّبه على مسؤوليتك. نص فقط.",
             "https://huggingface.co/gabriellarson/Moonlight-16B-A3B-Instruct-GGUF/resolve/6e9f9f427482f8231466c200351d0f4d28e9f6de/Moonlight-16B-A3B-Instruct-Q4_K_M.gguf",
             "2b113655999f11730a6dc31b7ba93463e6523a323f46074b01c55d96101df360", "gguf", 10541),
@@ -101,6 +107,8 @@ public class OfflineAi {
             case "hermes4_14b": return new Info("Apache-2.0", "https://huggingface.co/NousResearch/Hermes-4-14B", 15000);
             case "glm4_9b": return new Info("MIT", "https://huggingface.co/zai-org/GLM-4-9B-0414", 10000);
             case "glmedge_4b": return new Info("GLM-Edge License", "https://huggingface.co/zai-org/glm-edge-4b-chat-gguf/blob/main/LICENSE", 6000);
+            case "gemma3n_e2b": return new Info("Gemma Terms of Use", "https://ai.google.dev/gemma/terms", 6000);
+            case "gemma3n_e4b": return new Info("Gemma Terms of Use", "https://ai.google.dev/gemma/terms", 8000);
             case "moonlight16": return new Info("MIT", "https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct", 15000);
             default: return null;
         }
