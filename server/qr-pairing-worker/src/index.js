@@ -61,7 +61,7 @@ const handle = {
         return stub.fetch(new Request(req.url, { method: req.method, headers: h, body: body || undefined }));
       }
       // Assistant side of the mailbox (Bearer assistant token, scoped to this phone only)
-      if (p[0] === "box" && PHONE_ID.test(p[1] || "") && ["cmd", "reply", "mem"].includes(p[2])) {
+      if (p[0] === "box" && PHONE_ID.test(p[1] || "") && ["cmd", "reply", "mem", "cmdstate"].includes(p[2])) {
         if (await limited(env, "box:" + ip, 300, 60)) return E429();
         return env.ACCOUNT.get(env.ACCOUNT.idFromName(p[1])).fetch(req);
       }

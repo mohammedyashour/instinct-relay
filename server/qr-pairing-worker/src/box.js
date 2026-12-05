@@ -123,6 +123,10 @@ export class Box {
       if (p[2] === "cmd" && req.method === "POST") { let b; try { b = JSON.parse(await readText(req, LIM.FRAME_CHARS + 200)); } catch { return E400(); } return this.put("cmd", b.frame); }
       if (p[2] === "reply" && req.method === "GET") return this.longPoll("reply", after, waitMs);
       if (p[2] === "reply" && p[3] === "ack" && req.method === "POST") { const b = JSON.parse((await readText(req, 200)) || "{}"); const n = Math.floor(Number(b.upto)); if (!Number.isFinite(n) || n < 0) return E400(); this.sql.exec("DELETE FROM msgs WHERE dir = 'reply' AND seq <= ?", n); return json({ ok: true }); }
+      if (p[2] === "cmdstate" && req.method === "GET") { // which commands the phone has NOT fetched yet (the phone deletes a command on the server when it fetches it). No frames returned.
+        const rows = this.rows("SELECT seq, ts FROM msgs WHERE dir = 'cmd' AND exp > ? ORDER BY seq LIMIT 50", Date.now());
+        return json({ pending: rows.map((x) => ({ seq: x.seq, ts: x.ts })), count: rows.length });
+      }
       if (p[2] === "mem" && req.method === "GET") return this.getMem();
       return E404();
     }

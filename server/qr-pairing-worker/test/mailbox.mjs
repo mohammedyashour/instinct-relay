@@ -21,6 +21,8 @@ r = await as(t1, "POST", `/box/${pidReal}/cmd`, JSON.stringify({ frame: "not bas
 r = await ph("GET", "/box/me/cmd", "", { q: "?after=0" }); const m = await r.json(); ok(m.messages.length === 1 && m.messages[0].seq === c1.seq, "phone fetches command (signed)");
 r = await ph("POST", "/box/me/ack", JSON.stringify({ upto: c1.seq })); ok(r.status === 200, "phone acks");
 r = await ph("GET", "/box/me/cmd", "", { q: "?after=0" }); ok((await r.json()).messages.length === 0, "acked command is gone");
+r = await as(t1, "GET", `/box/${pidReal}/cmdstate`); const cs = await r.json(); ok(r.status === 200 && cs.count === 0, "cmdstate: acked command no longer pending");
+r = await as("bad", "GET", `/box/${pidReal}/cmdstate`); ok(r.status === 401, "cmdstate needs the assistant token");
 // long poll: start waiting, then post
 const t0 = Date.now(); const lp = ph("GET", "/box/me/cmd", "", { q: `?after=${c1.seq}&wait=10` }).then((x) => x.json());
 await sleep(500); await as(t1, "POST", `/box/${pidReal}/cmd`, JSON.stringify({ frame: frame(40) })); const lj = await lp;
