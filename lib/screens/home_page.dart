@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/steps_goal.dart';
+import '../services/interests.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
@@ -110,6 +111,35 @@ class HomePage extends StatelessWidget {
             onTap: () => onOpen('habits'),
           ),
           const SizedBox(height: 18),
+          ValueListenableBuilder<bool>(
+            valueListenable: Interests.done,
+            builder: (context, done, _) => done
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SurfaceCard(
+                      onTap: () => onOpen('interests'),
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Icon(Icons.interests_rounded, color: context.palette.emerald),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'اختر اهتماماتك لنخصّص لك المحتوى',
+                              style: TextStyle(
+                                color: context.palette.ink,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                          Icon(Icons.chevron_left_rounded, color: context.palette.muted),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
           const _AccentSectionHeader(title: 'الأقسام'),
           const SizedBox(height: 10),
           GridView.count(
@@ -171,6 +201,13 @@ class HomePage extends StatelessWidget {
                 subtitle: 'تابع خطواتك اليومية',
                 iconColor: const Color(0xFF168A6B),
                 onTap: () => onOpen('steps'),
+              ),
+              _SectionMenuCard(
+                icon: Icons.auto_awesome_rounded,
+                title: 'إنشاء صور',
+                subtitle: 'ولّد صورة من وصفك',
+                iconColor: const Color(0xFF12906F),
+                onTap: () => onOpen('images'),
               ),
               _SectionMenuCard(
                 icon: Icons.link_rounded,

@@ -70,4 +70,30 @@ final class ProfileSync {
             return out;
         } catch (Throwable t) { return null; }
     }
+
+    /** Best effort upload of the interest ids (list of short strings). Never throws. */
+    static void pushInterests(java.util.List<String> ids) {
+        try {
+            org.json.JSONArray vals = new org.json.JSONArray();
+            for (String i : ids) vals.put(new JSONObject().put("stringValue", i));
+            JSONObject f = new JSONObject().put("interests", new JSONObject().put("arrayValue", new JSONObject().put("values", vals)))
+                .put("updated", sv(String.valueOf(System.currentTimeMillis())));
+            call("PATCH", "?updateMask.fieldPaths=interests&updateMask.fieldPaths=updated", new JSONObject().put("fields", f).toString());
+        } catch (Throwable ignored) {}
+    }
+
+    /** The saved interest ids of the signed-in account, or null (none saved, offline, or error). */
+    static java.util.List<String> pullInterests() {
+        try {
+            JSONObject r = call("GET", "", null);
+            if (r == null || r.optBoolean("_missing")) return null;
+            JSONObject f = r.optJSONObject("fields");
+            JSONObject a = f == null ? null : f.optJSONObject("interests");
+            org.json.JSONArray v = a == null ? null : a.optJSONObject("arrayValue") == null ? null : a.optJSONObject("arrayValue").optJSONArray("values");
+            if (v == null) return null;
+            java.util.ArrayList<String> out = new java.util.ArrayList<>();
+            for (int i = 0; i < v.length() && out.size() < 20; i++) { String x = v.getJSONObject(i).optString("stringValue", ""); if (!x.isEmpty()) out.add(x); }
+            return out;
+        } catch (Throwable t) { return null; }
+    }
 }

@@ -371,6 +371,12 @@ class _SettingsSectionPageState extends State<_SettingsSectionPage> {
                 onTap: () => onOpen('profile_edit'),
               ),
               _ActionRow(
+                icon: Icons.interests_outlined,
+                title: 'الاهتمامات',
+                subtitle: 'رياضة، تقنية، طبخ... لتخصيص المحتوى',
+                onTap: () => onOpen('interests'),
+              ),
+              _ActionRow(
                 icon: Icons.qr_code_2_rounded,
                 title: 'ربط إنستنكت عبر QR وواتساب',
                 subtitle: data['accountLinked'] == true

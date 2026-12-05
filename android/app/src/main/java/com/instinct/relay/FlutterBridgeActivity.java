@@ -400,6 +400,10 @@ public class FlutterBridgeActivity extends FlutterActivity {
             String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
             data.put("imagesDailyLimit", 3);
             data.put("imagesLeftToday", today.equals(ps.getString("imgLeftDay", "")) ? Math.max(0, ps.getInt("imgLeft", 3)) : 3);
+            String iv = ps.getString("interests", "");
+            org.json.JSONArray ia = new org.json.JSONArray();
+            if (!iv.isEmpty()) for (String x : iv.split(",")) ia.put(x);
+            data.put("interests", ia);
             data.put("imageGenNoticeAck", ps.getBoolean("imageGenNoticeAck", false));
         }
         data.put("stepsSensor", StepTracker.hasSensor(this));
@@ -497,6 +501,14 @@ public class FlutterBridgeActivity extends FlutterActivity {
         String key = stringArg(call, "key");
         Object value = call.argument("value");
         SharedPreferences.Editor editor = getSharedPreferences("settings", MODE_PRIVATE).edit();
+        if ("interests".equals(key) && value instanceof java.util.List) {
+            final java.util.ArrayList<String> ids = new java.util.ArrayList<>();
+            for (Object o : (java.util.List<?>) value) { String x = String.valueOf(o).replaceAll("[^a-z0-9_]", ""); if (!x.isEmpty() && x.length() <= 24 && !ids.contains(x) && ids.size() < 20) ids.add(x); }
+            editor.putString("interests", android.text.TextUtils.join(",", ids)).apply();
+            try { if (FirebaseBoot.init(this) && FirebaseAuth.getInstance().getCurrentUser() != null) new Thread(() -> ProfileSync.pushInterests(ids), "interests-push").start(); } catch (Throwable ignored) {}
+            result.success(true);
+            return;
+        }
         if (value instanceof Boolean) editor.putBoolean(key, (Boolean) value);
         else if (("poll_ms".equals(key) || "alarm_ms".equals(key)) && value instanceof Number) editor.putLong(key, ((Number) value).longValue());
         else if (value instanceof Integer) editor.putInt(key, (Integer) value);
@@ -1308,6 +1320,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private void restoreProfileIfMissing() {
         try {
             SharedPreferences sp = getSharedPreferences("settings", MODE_PRIVATE);
+            if (sp.getString("interests", "").isEmpty()) { java.util.List<String> ri = ProfileSync.pullInterests(); if (ri != null && !ri.isEmpty()) sp.edit().putString("interests", android.text.TextUtils.join(",", ri)).apply(); } else { java.util.List<String> ri2 = ProfileSync.pullInterests(); if (ri2 == null || ri2.isEmpty()) ProfileSync.pushInterests(java.util.Arrays.asList(sp.getString("interests", "").split(","))); }
             if (isProfileDoneForCurrentUser(sp)) return;
             JSONObject p = ProfileSync.pull();
             if (p == null) return;

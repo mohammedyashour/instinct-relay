@@ -25,6 +25,9 @@ import 'screens/profile_setup_page.dart';
 import 'screens/reminders_page.dart';
 import 'screens/settings_page.dart';
 import 'screens/steps_page.dart';
+import 'screens/image_gen_page.dart';
+import 'screens/interests_page.dart';
+import 'services/interests.dart';
 import 'services/steps_goal.dart';
 import 'services/relay_api.dart';
 import 'theme/app_theme.dart';
@@ -35,6 +38,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   FanakOutfit.instance.load();
   FanakGrowth.instance.load();
+  Interests.load();
   runApp(const InstinctRelayApp());
 }
 
@@ -205,6 +209,7 @@ class _RelayShellState extends State<RelayShell> {
       if (!mounted) return;
       setState(() {
         _data = result;
+        Interests.adoptRemote(result['interests']);
         _loading = false;
       });
       widget.onDashboardLoaded?.call(result);
@@ -235,6 +240,8 @@ class _RelayShellState extends State<RelayShell> {
     'profile_edit' => 'البيانات الشخصية',
     'pet' => 'فنك',
     'steps' => 'الخطوات',
+    'images' => 'إنشاء صور',
+    'interests' => 'اهتماماتك',
     'levels' => 'المستويات',
     _ => 'Instinct Relay',
   };
@@ -243,7 +250,8 @@ class _RelayShellState extends State<RelayShell> {
     return switch (_page) {
       'models' || 'account' || 'profile_edit' => 'settings',
       'notifications' => 'home',
-      'pet' || 'steps' => 'home',
+      'pet' || 'steps' || 'images' => 'home',
+      'interests' => 'home',
       'levels' => 'pet',
       'auth' || 'auth_recover' => 'settings',
       'pair' => 'account',
@@ -312,7 +320,7 @@ class _RelayShellState extends State<RelayShell> {
       'auth_recover' ||
       'profile_edit' ||
       'pair' => 4,
-      'memory' || 'log' || 'pet' || 'levels' || 'steps' => 0,
+      'memory' || 'log' || 'pet' || 'levels' || 'steps' || 'images' || 'interests' => 0,
       'phoenix' => 2,
       _ => activeIndex < 0 ? 0 : activeIndex,
     };
@@ -338,6 +346,15 @@ class _RelayShellState extends State<RelayShell> {
       ),
       'models' => ModelsPage(onBack: () => _go('settings')),
       'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
+      'images' => ImageGenPage(
+        data: _data,
+        onBack: () => _go('home'),
+        onChanged: _refresh,
+      ),
+      'interests' => InterestsPage(
+        onBack: () => _go('home'),
+        onDone: () => _go('home'),
+      ),
       'steps' => StepsPage(
         data: _data,
         onBack: () => _go('home'),
@@ -403,7 +420,9 @@ class _RelayShellState extends State<RelayShell> {
         _page != 'notifications' &&
         _page != 'pet' &&
         _page != 'levels' &&
-        _page != 'steps';
+        _page != 'steps' &&
+        _page != 'images' &&
+        _page != 'interests';
 
     return PopScope(
       canPop: _page == 'home',
