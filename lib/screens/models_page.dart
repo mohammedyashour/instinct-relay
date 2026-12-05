@@ -641,7 +641,7 @@ class _ImageGenCardState extends State<_ImageGenCard> {
           ),
           const SizedBox(height: 8),
           Text(
-            'يولّد الصورة على خادمنا بنموذج FLUX.1 schnell (مجاني ضمن حد يومي، 15 صورة لكل جهاز). ما يشتغل بدون إنترنت.',
+            'يولّد الصورة على خادمنا بنموذج FLUX.1 schnell (مجاني ضمن حد يومي، 3 صور يوميًا لكل مستخدم). ما يشتغل بدون إنترنت.',
             style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.45),
           ),
           const SizedBox(height: 10),

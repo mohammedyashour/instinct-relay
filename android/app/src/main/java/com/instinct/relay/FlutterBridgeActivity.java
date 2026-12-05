@@ -397,6 +397,10 @@ public class FlutterBridgeActivity extends FlutterActivity {
             data.put("nextAlarm", Adhan.nextText(this));
             data.put("stepsGoal", ps.getInt("stepsGoal", 5000));
             data.put("stepsGoalNotify", ps.getBoolean("stepsGoalNotify", true));
+            String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
+            data.put("imagesDailyLimit", 3);
+            data.put("imagesLeftToday", today.equals(ps.getString("imgLeftDay", "")) ? Math.max(0, ps.getInt("imgLeft", 3)) : 3);
+            data.put("imageGenNoticeAck", ps.getBoolean("imageGenNoticeAck", false));
         }
         data.put("stepsSensor", StepTracker.hasSensor(this));
         data.put("stepMeters", StepTracker.meters(steps));

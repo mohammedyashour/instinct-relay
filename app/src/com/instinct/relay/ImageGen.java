@@ -50,7 +50,7 @@ final class ImageGen {
             if (code != 200 || !j.optBoolean("ok")) {
                 String e = j.optString("error", "http_" + code);
                 String msgAr;
-                if (e.equals("phone_limit")) msgAr = "وصلت حدك اليومي (15 صورة). جرب بكرة.";
+                if (e.equals("phone_limit")) msgAr = "وصلت حدك اليومي (3 صور). جرب بكرة.";
                 else if (e.equals("daily_cap")) msgAr = "الحد اليومي المجاني للخدمة خلص. جرب بكرة.";
                 else if (e.equals("unauthorized")) msgAr = "رُفض الطلب (توقيع أو وقت الجهاز غير صحيح).";
                 else msgAr = "فشل التوليد (" + e + ")";
@@ -60,7 +60,9 @@ final class ImageGen {
             File dir = new File(c.getCacheDir(), "gen"); dir.mkdirs();
             File f = new File(dir, "gen_" + System.currentTimeMillis() + ".jpg");
             try (FileOutputStream fo = new FileOutputStream(f)) { fo.write(img); }
-            return out.put("ok", true).put("path", f.getAbsolutePath()).put("left", j.optInt("left_today", -1));
+            int left = j.optInt("left_today", -1);
+            c.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putInt("imgLeft", left).putString("imgLeftDay", new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date())).apply();
+            return out.put("ok", true).put("path", f.getAbsolutePath()).put("left", left);
         } catch (java.net.UnknownHostException | java.net.SocketTimeoutException | java.net.ConnectException e) {
             try { return out.put("ok", false).put("error", "ما في اتصال بالإنترنت، والتوليد يحتاج إنترنت."); } catch (Exception x) { return out; }
         } catch (Throwable e) {
