@@ -258,6 +258,17 @@ class RelayApi {
 
   static Future<void> openSteps() => _channel.invokeMethod<void>('openSteps');
 
+  /// Asks for the Physical activity permission and starts counting. Returns {hasSensor, permitted, steps}.
+  static Future<Map<String, dynamic>> requestStepsPermission() async {
+    final r = await _channel.invokeMethod<Object?>('requestStepsPermission');
+    return r is Map ? Map<String, dynamic>.from(r) : {};
+  }
+
+  static Future<Map<String, dynamic>> stepsStatus() async {
+    final r = await _channel.invokeMethod<Object?>('stepsStatus');
+    return r is Map ? Map<String, dynamic>.from(r) : {};
+  }
+
   static Future<void> openDeliveryCheck() =>
       _channel.invokeMethod<void>('openDeliveryCheck');
 

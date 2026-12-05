@@ -59,6 +59,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private static final int REQUEST_EXPORT_BACKUP = 9411;
     private static final int REQUEST_IMPORT_BACKUP = 9412;
     private static final int REQUEST_PICK_IMAGE = 9414;
+    private static final int REQUEST_STEPS = 9415;
+    private MethodChannel.Result pendingStepsResult;
     private MethodChannel.Result pendingPickResult;
     private String pendingPickPrompt = "";
     private static final int REQUEST_MIC_PHOENIX = 9413;
@@ -175,7 +177,9 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "openAccount": startActivity(new Intent(this, AccountActivity.class)); result.success(true); break;
                 // v2.92 native pages
                 case "openPrayer": startActivity(new Intent(this, PrayerActivity.class)); result.success(true); break;
-                case "openSteps": startActivity(new Intent(this, StepsActivity.class)); result.success(true); break;
+                case "openSteps": // old plain Steps screen removed: same as requestStepsPermission
+                case "requestStepsPermission": requestStepsPermission(result); break;
+                case "stepsStatus": result.success(stepsStatus()); break;
                 case "openDeliveryCheck": startActivity(new Intent(this, DeliveryCheckActivity.class)); result.success(true); break;
                 // Profile & QR WhatsApp share
                 case "getProfile": result.success(getProfile()); break;
@@ -202,6 +206,13 @@ public class FlutterBridgeActivity extends FlutterActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_STEPS && pendingStepsResult != null) {
+            MethodChannel.Result cb = pendingStepsResult;
+            pendingStepsResult = null;
+            if (StepTracker.permitted(this)) StepTracker.sample(this, true);
+            cb.success(stepsStatus());
+            return;
+        }
         if (requestCode == REQUEST_MIC_PHOENIX && pendingMicResult != null) {
             MethodChannel.Result cb = pendingMicResult;
             pendingMicResult = null;
@@ -319,6 +330,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
         data.put("uiTheme", settings.getString("ui_theme", "system"));
         long steps = StepTracker.todaySteps(this);
         data.put("steps", steps);
+        data.put("stepsPermitted", StepTracker.permitted(this));
+        data.put("stepsSensor", StepTracker.hasSensor(this));
         data.put("stepMeters", StepTracker.meters(steps));
         data.put("stepKcal", StepTracker.kcal(this, steps));
         data.put("phoenixRunning", PhoenixService.running);
@@ -662,6 +675,23 @@ public class FlutterBridgeActivity extends FlutterActivity {
         out.put("activeCount", ModelDl.activeCount());
         out.put("models", list);
         return out;
+    }
+
+    private Map<String, Object> stepsStatus() {
+        Map<String, Object> m = new HashMap<>();
+        m.put("hasSensor", StepTracker.hasSensor(this));
+        m.put("permitted", StepTracker.permitted(this));
+        m.put("steps", StepTracker.todaySteps(this));
+        return m;
+    }
+
+    /** Asks for ACTIVITY_RECOGNITION (Android 10+) and starts counting. Returns {hasSensor, permitted, steps}. */
+    private void requestStepsPermission(MethodChannel.Result result) {
+        if (!StepTracker.hasSensor(this)) { result.success(stepsStatus()); return; }
+        if (StepTracker.permitted(this)) { StepTracker.sample(this, true); result.success(stepsStatus()); return; }
+        if (pendingStepsResult != null) { result.success(stepsStatus()); return; }
+        pendingStepsResult = result;
+        requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION}, REQUEST_STEPS);
     }
 
     /** Opens the system image picker (no storage permission needed), then describes the chosen picture with the offline vision model. */
