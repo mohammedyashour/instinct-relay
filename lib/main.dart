@@ -26,6 +26,7 @@ import 'screens/reminders_page.dart';
 import 'screens/settings_page.dart';
 import 'screens/steps_page.dart';
 import 'screens/image_gen_page.dart';
+import 'screens/image_studio_page.dart';
 import 'screens/interests_page.dart';
 import 'services/interests.dart';
 import 'services/steps_goal.dart';
@@ -353,11 +354,7 @@ class _RelayShellState extends State<RelayShell> {
       ),
       'models' => ModelsPage(onBack: () => _go('settings')),
       'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
-      'images' => ImageGenPage(
-        data: _data,
-        onBack: () => _go('home'),
-        onChanged: _refresh,
-      ),
+      'images' => ImageStudioPage(onBack: () => _go('home')),
       'interests' => InterestsPage(
         onBack: () => _go('home'),
         onDone: () => _go('home'),
