@@ -91,7 +91,7 @@ export class Box {
     const after = Math.max(0, parseInt(u.searchParams.get("after") || "0", 10) || 0);
     if (p[0] === "account") {
       if (!phone) return E401();
-      if (p[1] === "assistant-token" && req.method === "POST") {
+      if (p[1] === "assistant-token" && p.length === 2 && req.method === "POST") { // exactly /account/assistant-token (the /boot and /confirm sub-routes below were being shadowed by this branch)
         if (!(await this.a.canIssueToken())) return json({ error: "account_required" }, 403); // accounts build: new phones bind first
         return this.issueToken();
       }
@@ -100,7 +100,7 @@ export class Box {
         return this.issueToken(true);
       }
       if (p[1] === "assistant-token" && p[2] === "confirm" && req.method === "POST") return this.confirmToken();
-      if (p[1] === "assistant-token" && req.method === "DELETE") return this.revokeToken();
+      if (p[1] === "assistant-token" && p.length === 2 && req.method === "DELETE") return this.revokeToken();
       if (p.length === 1 && req.method === "DELETE") return this.wipe(); // delete-my-data
       return E404();
     }
