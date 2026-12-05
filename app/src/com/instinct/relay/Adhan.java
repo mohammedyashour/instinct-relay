@@ -39,10 +39,12 @@ final class Adhan {
     private static final Handler H = new Handler(Looper.getMainLooper());
     private static Runnable autoStop;
 
-    // state read by AlarmActivity
+    // state read by AlarmActivity / AdhanActivity
     static volatile boolean fajrActive = false;
     static volatile long fajrStartedAt = 0;
     static volatile String challenge = "none", level = "easy";
+    static volatile boolean adhanActive = false;
+    static volatile String adhanName = "";
 
     static SharedPreferences s(Context c) { return c.getSharedPreferences("settings", Context.MODE_PRIVATE); }
 
@@ -137,7 +139,8 @@ final class Adhan {
             Uri u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
             m.setDataSource(c, u);
         } else {
-            AssetFileDescriptor afd = c.getAssets().openFd("adhan/beautiful_adhan.ogg");
+            String asset = "cairo".equals(voice) ? "adhan/adhan_cairo.ogg" : "marrakech".equals(voice) ? "adhan/adhan_marrakech.ogg" : "adhan/beautiful_adhan.ogg";
+            AssetFileDescriptor afd = c.getAssets().openFd(asset);
             m.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
             afd.close();
         }
@@ -160,6 +163,8 @@ final class Adhan {
         try { if (vib != null) vib.cancel(); } catch (Throwable ignored) {}
         if (autoStop != null) { H.removeCallbacks(autoStop); autoStop = null; }
         fajrActive = false;
+        adhanActive = false;
+        adhanName = "";
         try { if (c != null) ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NOTE_ID); } catch (Throwable ignored) {}
     }
 
@@ -182,7 +187,7 @@ final class Adhan {
         }
     }
 
-    private static void note(Context c, String title, String text) {
+    private static void note(Context c, String title, String text, boolean fullScreen) {
         try {
             channel(c);
             Intent stopI = new Intent(c, AdhanReceiver.class).setAction(ACT_STOP);
@@ -192,6 +197,11 @@ final class Adhan {
             android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "adhan") : new android.app.Notification.Builder(c);
             b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(text).setContentIntent(op)
              .addAction(new android.app.Notification.Action.Builder(null, "إيقاف", sp).build()).setAutoCancel(true);
+            if (fullScreen) {
+                Intent fs = new Intent(c, AdhanActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                PendingIntent fp = PendingIntent.getActivity(c, 6952, fs, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                b.setFullScreenIntent(fp, true);
+            }
             ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(NOTE_ID, b.build());
         } catch (Throwable ignored) {}
     }
@@ -201,9 +211,11 @@ final class Adhan {
         final Context c = c0.getApplicationContext();
         if (!s(c).getBoolean("adhanOn", false) || !muslim(c)) return;
         int city = Math.min(Math.max(s(c).getInt("city", 0), 0), Prayer.CITY.length - 1);
-        note(c, "حان الآن موعد أذان " + Prayer.NAMES[idx], Prayer.CITY_NAMES[city]);
+        boolean muted = PollService.muted(c);
+        if (!muted) { adhanActive = true; adhanName = Prayer.NAMES[idx]; }
+        note(c, "حان الآن موعد أذان " + Prayer.NAMES[idx], Prayer.CITY_NAMES[city], !muted);
         try { PollService.kick(c, false); } catch (Throwable ignored) {}
-        if (PollService.muted(c)) return;
+        if (muted) return;
         release();
         try {
             mp = open(c, voice(c), false, AudioAttributes.USAGE_ALARM);

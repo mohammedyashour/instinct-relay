@@ -54,6 +54,7 @@
         </activity>
         <meta-data android:name="flutterEmbedding" android:value="2" />
         <activity android:name=".AlarmActivity" android:exported="false" android:launchMode="singleTask" android:showOnLockScreen="true" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@style/AppTheme" />
+        <activity android:name=".AdhanActivity" android:exported="false" android:launchMode="singleTask" android:showOnLockScreen="true" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@style/AppTheme" />
         <service android:name=".PollService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Polls a private command relay and executes alarm and voice commands on this device." />
         </service>
