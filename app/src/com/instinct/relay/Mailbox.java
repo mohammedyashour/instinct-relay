@@ -151,6 +151,7 @@ final class Mailbox {
                 if (chk == null || !java.util.Arrays.equals(chk, d[1])) throw new IllegalStateException("swap");
                 java.util.Arrays.fill(d[1], (byte) 0);
                 sp(c).edit().remove("boot_exp").putString("rekey_diag", "ok").commit();
+                try { PairApi.confirmBootToken(); } catch (Throwable ignored) {} // server: the one-time token window is closed (confirmed)
                 // proof for the assistant, sealed under the NEW key (counter 1): it only stores the link after it can open this
                 sendReply(c, new JSONObject().put("type", "link_ok").put("ts", System.currentTimeMillis() / 1000L));
                 try { PollService.notifyMsg(c, 14, "إنستينكت", "تم ربط التطبيق بإنستينكت بنجاح", true); Store.chat(c, true, "تم ربط التطبيق بإنستينكت بنجاح"); PollService.kick(c); } catch (Throwable ignored) {}

@@ -1159,7 +1159,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 Map<String, Object> out = new HashMap<>();
                 try {
                     byte[] key = PairCrypto.rand(32);
-                    PairApi.Result r = PairApi.issueAssistantToken();
+                    PairApi.Result r = PairApi.issueBootToken();
+                    if (r.code == 404 || r.code == 405) r = PairApi.issueAssistantToken(); // server without the one-time flag
                     if (r.code == 403 && r.json != null && "account_required".equals(r.json.optString("error"))) {
                         out.put("ok", false);
                         out.put("accountRequired", true);

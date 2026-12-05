@@ -48,7 +48,7 @@ const handle = {
 
       // Phone-signed account routes: /account/*, /box/me/*, /relay/phone
       if (p[0] === "account" || (p[0] === "box" && p[1] === "me") || (p[0] === "relay" && p[1] === "phone")) {
-        if (p[0] === "account" && p[1] === "assistant-token" && req.method === "POST" && (await limited(env, "tok:" + ip, 10, 3600))) return E429();
+        if (p[0] === "account" && p[1] === "assistant-token" && p[2] !== "confirm" && req.method === "POST" && (await limited(env, "tok:" + ip, 30, 3600))) return E429();
         if (p[0] === "account" && (p[1] === "bind" || p[1] === "recover") && (await limited(env, "bind:" + ip, 20, 60))) return E429();
         if (await limited(env, "acct:" + ip, 300, 60)) return E429();
         const isWs = req.headers.get("upgrade") === "websocket";

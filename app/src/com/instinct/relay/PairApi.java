@@ -94,6 +94,8 @@ final class PairApi {
     static Result boxAck(long upto) throws Exception { return call("POST", "/box/me/ack", new JSONObject().put("upto", upto).toString(), true); }
     static Result boxReply(String frame) throws Exception { return call("POST", "/box/me/reply", new JSONObject().put("frame", frame).toString(), true); }
     static Result issueAssistantToken() throws Exception { return call("POST", "/account/assistant-token", "", true); }
+    static Result issueBootToken() throws Exception { return call("POST", "/account/assistant-token/boot", "", true); }
+    static Result confirmBootToken() throws Exception { return call("POST", "/account/assistant-token/confirm", "", true); }
     static Result revokeAssistantToken() throws Exception { return call("DELETE", "/account/assistant-token", null, true); }
     static Result deleteAccount() throws Exception { return call("DELETE", "/account", null, true); }
 

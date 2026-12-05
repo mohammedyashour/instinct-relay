@@ -3,6 +3,7 @@ import { pushCmdNudge } from "./push.js";
 
 // Per-phone mailbox, mixed into PhoneAccount (one DO per phone_id). SQLite tables are created lazily.
 // Server holds only opaque ciphertext frames. Limits are per phone.
+const BOOT_TOKEN_MS = 6 * 60 * 1000; // 5 min code + slack
 export const LIM = { FRAME_CHARS: 87400, PENDING: 200, TTL_MS: 7 * 24 * 3600 * 1000, MEM_CHARS: 1_000_000, TOTAL_CHARS: 8_000_000, POLL_MS: 20000, ASSIST_PER_MIN: 60 };
 const B64U = /^[A-Za-z0-9_-]+$/;
 
@@ -50,10 +51,18 @@ export class Box {
     return json({ ok: true, seq });
   }
   // ---- assistant token (stored as hash only; shown once)
-  async issueToken() {
+  async issueToken(boot) {
     const tok = rand(32);
-    await this.a.ctx.storage.put("atok", { hash: await sha256(tok), created: Date.now() });
+    const now = Date.now();
+    // boot=true: a QR-link token. Strictly one-time: it dies at exp unless the phone confirms the rekey (confirmToken) first.
+    await this.a.ctx.storage.put("atok", boot ? { hash: await sha256(tok), created: now, boot: true, exp: now + BOOT_TOKEN_MS } : { hash: await sha256(tok), created: now });
     return json({ assistant_token: tok, note: "shown once; re-issuing kills the old one" });
+  }
+  async confirmToken() { // phone says: the one rekey happened, the link is real. Clears the expiry; the QR key is already dead phone-side.
+    const rec = await this.a.ctx.storage.get("atok");
+    if (!rec) return json({ error: "no_token" }, 404);
+    if (rec.boot) { delete rec.boot; delete rec.exp; rec.confirmed = Date.now(); await this.a.ctx.storage.put("atok", rec); }
+    return json({ ok: true });
   }
   async revokeToken() { await this.a.ctx.storage.delete("atok"); return new Response(null, { status: 204 }); }
   async assistantOk(req) {
@@ -62,6 +71,7 @@ export class Box {
     const th = await sha256(tok || "x");
     const ok = !!rec && !!tok && ctEq(rec.hash, th);
     if (!ok) return false;
+    if (rec.boot && Date.now() > rec.exp) { await this.a.ctx.storage.delete("atok"); return false; } // unconfirmed QR token past its single window: burned
     const now = Date.now(); this.rl = this.rl.filter((t) => now - t < 60000);
     if (this.rl.length >= LIM.ASSIST_PER_MIN) return "rate"; this.rl.push(now);
     return true;
@@ -81,6 +91,11 @@ export class Box {
         if (!(await this.a.canIssueToken())) return json({ error: "account_required" }, 403); // accounts build: new phones bind first
         return this.issueToken();
       }
+      if (p[1] === "assistant-token" && p[2] === "boot" && req.method === "POST") {
+        if (!(await this.a.canIssueToken())) return json({ error: "account_required" }, 403);
+        return this.issueToken(true);
+      }
+      if (p[1] === "assistant-token" && p[2] === "confirm" && req.method === "POST") return this.confirmToken();
       if (p[1] === "assistant-token" && req.method === "DELETE") return this.revokeToken();
       if (p.length === 1 && req.method === "DELETE") return this.wipe(); // delete-my-data
       return E404();
