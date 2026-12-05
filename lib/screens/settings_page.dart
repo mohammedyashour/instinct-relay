@@ -641,6 +641,7 @@ class _SettingsSectionPageState extends State<_SettingsSectionPage> {
                     ),
                   ],
                 ),
+                ..._adhanSection(data, onChanged),
               ]
             : [
                 SurfaceCard(
@@ -1509,4 +1510,152 @@ class _LinkDiagCard extends StatelessWidget {
       ),
     );
   }
+}
+
+
+const _adhanVoices = ['cc0', 'alert', 'custom'];
+const _challengeKinds = ['none', 'math', 'shake', 'phrase', 'steps', 'sequence'];
+const _challengeLevels = ['easy', 'medium', 'hard'];
+const _prayerIdx = [0, 2, 3, 4, 5];
+const _prayerNames = ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
+
+int _idxOf(List<String> l, Object? v) {
+  final i = l.indexOf(v?.toString() ?? '');
+  return i < 0 ? 0 : i;
+}
+
+/// Adhan voice, per-prayer adhan, Fajr wake-up alarm and the challenge needed to stop it.
+List<Widget> _adhanSection(Map<String, dynamic> data, VoidCallback onChanged) {
+  final selected = (data['adhanPrayers']?.toString() ?? '0,2,3,4,5').split(',').map((e) => e.trim()).toSet();
+  final custom = data['adhanCustomName']?.toString() ?? '';
+  final next = data['nextAlarm']?.toString() ?? '';
+  return [
+    const _GroupLabel(title: 'الأذان'),
+    _GroupedSettingsCard(
+      children: [
+        _SwitchRow(
+          icon: Icons.volume_up_outlined,
+          title: 'الأذان عند دخول الوقت',
+          subtitle: next.isEmpty ? 'يشتغل صوت الأذان مع إشعار فيه زر إيقاف' : 'التالي: $next',
+          value: data['adhanOn'] == true,
+          onChanged: (v) async {
+            await RelayApi.preference('adhanOn', v);
+            onChanged();
+          },
+        ),
+        for (var i = 0; i < _prayerIdx.length; i++)
+          _SwitchRow(
+            icon: Icons.access_time_rounded,
+            title: 'أذان ${_prayerNames[i]}',
+            subtitle: '',
+            value: selected.contains(_prayerIdx[i].toString()),
+            onChanged: (v) async {
+              final set = {...selected};
+              if (v) {
+                set.add(_prayerIdx[i].toString());
+              } else {
+                set.remove(_prayerIdx[i].toString());
+              }
+              final ordered = _prayerIdx.map((e) => e.toString()).where(set.contains).join(',');
+              await RelayApi.preference('adhanPrayers', ordered);
+              onChanged();
+            },
+          ),
+        _ChoiceRow(
+          icon: Icons.graphic_eq_rounded,
+          title: 'صوت الأذان',
+          selected: _idxOf(_adhanVoices, data['adhanVoice']),
+          options: const ['أذان مجاني (CC0)', 'نغمة قصيرة', 'ملفي'],
+          values: const [0, 1, 2],
+          onChanged: (v) async {
+            await RelayApi.preference('adhanVoice', _adhanVoices[v.toInt()]);
+            onChanged();
+          },
+        ),
+        _ActionRow(
+          icon: Icons.play_circle_outline_rounded,
+          title: 'سماع الصوت المختار',
+          subtitle: 'معاينة قصيرة',
+          onTap: () => RelayApi.adhanPreview(data['adhanVoice']?.toString() ?? 'cc0'),
+        ),
+        _ActionRow(
+          icon: Icons.stop_circle_outlined,
+          title: 'إيقاف المعاينة',
+          subtitle: '',
+          onTap: RelayApi.adhanStopPreview,
+        ),
+        _ActionRow(
+          icon: Icons.audio_file_outlined,
+          title: 'اختيار ملف أذان من جوالك',
+          subtitle: custom.isEmpty ? 'لا يوجد ملف مختار' : 'الملف: $custom',
+          onTap: () async {
+            final r = await RelayApi.pickAdhanFile();
+            if (r['ok'] == true) await RelayApi.preference('adhanVoice', 'custom');
+            onChanged();
+          },
+        ),
+      ],
+    ),
+    const _GroupLabel(title: 'منبه الفجر'),
+    _GroupedSettingsCard(
+      children: [
+        _SwitchRow(
+          icon: Icons.alarm_rounded,
+          title: 'منبه الفجر',
+          subtitle: 'منبه يرن مثل الساعة بصوت الأذان المختار',
+          value: data['fajrAlarmOn'] == true,
+          onChanged: (v) async {
+            await RelayApi.preference('fajrAlarmOn', v);
+            onChanged();
+          },
+        ),
+        _ChoiceRow(
+          icon: Icons.timer_outlined,
+          title: 'قبل الفجر بـ',
+          selected: closestChoiceIndex(data['fajrOffsetMin'], const [0, 10, 20, 30, 45, 60]),
+          options: const ['وقت الفجر', '10 دقائق', '20 دقيقة', '30 دقيقة', '45 دقيقة', 'ساعة'],
+          values: const [0, 10, 20, 30, 45, 60],
+          onChanged: (v) async {
+            await RelayApi.preference('fajrOffsetMin', v.toInt());
+            onChanged();
+          },
+        ),
+        _ChoiceRow(
+          icon: Icons.extension_outlined,
+          title: 'تحدي إيقاف المنبه',
+          selected: _idxOf(_challengeKinds, data['alarmChallenge']),
+          options: const ['بدون', 'مسائل حساب', 'هزّ الجوال', 'اكتب عبارة', 'امشِ خطوات', 'رتّب الأرقام'],
+          values: const [0, 1, 2, 3, 4, 5],
+          onChanged: (v) async {
+            await RelayApi.preference('alarmChallenge', _challengeKinds[v.toInt()]);
+            onChanged();
+          },
+        ),
+        _ChoiceRow(
+          icon: Icons.speed_rounded,
+          title: 'مستوى التحدي',
+          selected: _idxOf(_challengeLevels, data['challengeLevel']),
+          options: const ['سهل', 'متوسط', 'صعب'],
+          values: const [0, 1, 2],
+          onChanged: (v) async {
+            await RelayApi.preference('challengeLevel', _challengeLevels[v.toInt()]);
+            onChanged();
+          },
+        ),
+        if (data['exactAlarmAllowed'] == false)
+          _ActionRow(
+            icon: Icons.warning_amber_rounded,
+            title: 'اسمح بالمنبهات الدقيقة',
+            subtitle: 'بدونها الأذان ممكن يتأخر. اضغط لفتح إعداد النظام',
+            onTap: RelayApi.requestExactAlarm,
+          ),
+        _ActionRow(
+          icon: Icons.bolt_rounded,
+          title: 'جرّب المنبه الآن',
+          subtitle: 'يرن فوراً مع التحدي المختار، وبعد 10 دقائق يظهر زر إيقاف طارئ',
+          onTap: RelayApi.testChallengeAlarm,
+        ),
+      ],
+    ),
+  ];
 }

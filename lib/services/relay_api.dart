@@ -274,6 +274,32 @@ class RelayApi {
     return r is Map ? Map<String, dynamic>.from(r) : {};
   }
 
+
+  // ---- Adhan, Fajr alarm and alarm challenges (v126) ----
+  static Future<bool> adhanPreview(String voice) async =>
+      (await _channel.invokeMethod<bool>('adhanPreview', {'voice': voice})) ?? false;
+  static Future<void> adhanStopPreview() =>
+      _channel.invokeMethod<void>('adhanStopPreview');
+  static Future<Map<String, dynamic>> pickAdhanFile() async {
+    final r = await _channel.invokeMethod<Object?>('pickAdhanFile');
+    return r is Map ? Map<String, dynamic>.from(r) : {};
+  }
+
+  static Future<bool> exactAlarmAllowed() async {
+    final r = await _channel.invokeMethod<Object?>('exactAlarmStatus');
+    return r is Map && r['allowed'] == true;
+  }
+
+  static Future<void> requestExactAlarm() =>
+      _channel.invokeMethod<void>('requestExactAlarm');
+  static Future<Map<String, dynamic>> nextAlarms() async {
+    final r = await _channel.invokeMethod<Object?>('nextAlarms');
+    return r is Map ? Map<String, dynamic>.from(r) : {};
+  }
+
+  static Future<void> testChallengeAlarm() =>
+      _channel.invokeMethod<void>('testChallengeAlarm');
+
   static Future<void> openDeliveryCheck() =>
       _channel.invokeMethod<void>('openDeliveryCheck');
 
