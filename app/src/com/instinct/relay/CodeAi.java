@@ -21,17 +21,17 @@ final class CodeAi {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     /** Starts a background generation. Returns false right away when no offline model is ready. */
-    static boolean start(final Context ctx, final String id, final String system, final List<String> roles, final List<String> texts,
+    static boolean start(final Context ctx, final String id, final String model, final String system, final List<String> roles, final List<String> texts,
                          final int maxTokens, final float temp, final MethodChannel channel) {
         if (id == null || id.length() == 0 || channel == null) return false;
         final Context app = ctx.getApplicationContext();
-        if (!OfflineAi.llmReady(app)) return false;
+        if (model != null && model.length() > 0 ? !OfflineAi.llmReadyFor(app, model) : !OfflineAi.llmReady(app)) return false; // an unknown or not-installed model is rejected, never swapped for another
         final String[] rs = roles == null ? new String[0] : roles.toArray(new String[0]);
         final String[] cs = texts == null ? new String[0] : texts.toArray(new String[0]);
         if (rs.length != cs.length) return false;
         new Thread(new Runnable() { @Override public void run() {
             try {
-                final String full = OfflineAi.chatStreamRaw(app, system == null ? "" : system, rs, cs,
+                final String full = OfflineAi.chatStreamRaw(app, model, system == null ? "" : system, rs, cs,
                         maxTokens <= 0 ? 1024 : maxTokens, temp <= 0 ? 0.2f : temp, new OfflineAi.RawSink() { @Override public void piece(final String s) {
                             event(channel, id, "text", s, null);
                         } });

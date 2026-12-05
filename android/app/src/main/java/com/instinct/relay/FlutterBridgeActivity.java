@@ -97,7 +97,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "dashboard": result.success(dashboard()); break;
                 case "codeAiStart": {
                     Number mt = call.argument("maxTokens"), tp = call.argument("temp");
-                    result.success(CodeAi.start(this, stringArg(call, "id"), stringArg(call, "system"),
+                    result.success(CodeAi.start(this, stringArg(call, "id"), stringArg(call, "model"), stringArg(call, "system"),
                             call.argument("roles"), call.argument("texts"),
                             mt == null ? 1024 : mt.intValue(), tp == null ? 0.2f : tp.floatValue(), appChannel));
                     break;
@@ -842,6 +842,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
         m.put("desc", desc);
         m.put("license", modelLicense(id));
         m.put("mb", mb);
+        m.put("paramsB", "chat".equals(category) ? OfflineAi.paramsB(id) : 0.0);
         m.put("installed", installed);
         m.put("selected", selected);
         m.put("canSelect", canSelect);

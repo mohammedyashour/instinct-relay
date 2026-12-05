@@ -151,6 +151,8 @@ public class OfflineAi {
         for (M m : MODELS) if (m.kind.equals("gguf") && installed(c, m)) return m.id; // chosen one was deleted: use another one he has
         return byId(s) == null ? "llm05" : s;
     }
+    /** True when id is an installed chat model (not asr / vision) and the CPU can run it. */
+    static boolean llmReadyFor(Context c, String id) { M m = byId(id); return m != null && m.kind.equals("gguf") && !id.startsWith("v2") && !id.startsWith("v5") && paramsB(id) > 0 && installed(c, m) && cpuOk(); }
     static boolean llmReady(Context c) { M m = byId(chosenLlm(c)); return installed(c, m) && cpuOk(); }
     static boolean asrReady(Context c) { return installed(c, byId("asr")) && asrLibOk(); }
     static boolean ready(Context c) { return llmReady(c) && asrReady(c); }
@@ -367,11 +369,12 @@ public class OfflineAi {
 
     /** Raw streaming for Mobile Code phase 2: same offline model and lock, but no sentence splitting and no markdown stripping (think blocks are still stripped). Streams visible deltas as they arrive. */
     interface RawSink { void piece(String s); }
-    static String chatStreamRaw(Context ctx, String system, String[] roles, String[] texts, int maxTok, float temp, final RawSink sink) throws Exception {
-        if (!llmReady(ctx)) throw new Exception("no_model");
+    static String chatStreamRaw(Context ctx, String modelId, String system, String[] roles, String[] texts, int maxTok, float temp, final RawSink sink) throws Exception {
+        boolean useOwn = modelId != null && modelId.length() > 0;
+        if (useOwn ? !llmReadyFor(ctx, modelId) : !llmReady(ctx)) throw new Exception("no_model");
         if (!llmLibOk()) throw new Exception("no_cpu");
         synchronized (LOCK) {
-            String want = chosenLlm(ctx);
+            String want = useOwn ? modelId : chosenLlm(ctx);
             if (llm == 0 || !want.equals(llmId) || llmNctx < 4096) { // code prompts need a bigger window than voice chat
                 if (llm != 0) { Native.llmFree(llm); llm = 0; }
                 llm = Native.llmLoad(fileOf(ctx, byId(want)).getPath(), 4096, Runtime.getRuntime().availableProcessors() >= 6 ? 4 : 3);
