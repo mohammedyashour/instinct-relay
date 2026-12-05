@@ -24,10 +24,12 @@ public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context ctx, Intent intent) {
         String a = intent.getAction();
         if (a == null) return;
+        if (Intent.ACTION_TIME_CHANGED.equals(a) || Intent.ACTION_TIMEZONE_CHANGED.equals(a)) { Adhan.scheduleAll(ctx); return; }
         boolean boot = Intent.ACTION_BOOT_COMPLETED.equals(a) || "android.intent.action.QUICKBOOT_POWERON".equals(a)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a);
         if (!boot && !WATCHDOG.equals(a)) return;
         SharedPreferences s = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        if (boot) Adhan.scheduleAll(ctx); // alarms do not survive a reboot or an app update: plan them again
         if (!s.getBoolean("service_enabled", true)) return;
         try {
             if (!PollService.running) {

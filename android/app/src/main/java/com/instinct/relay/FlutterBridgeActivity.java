@@ -60,6 +60,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private static final int REQUEST_IMPORT_BACKUP = 9412;
     private static final int REQUEST_PICK_IMAGE = 9414;
     private static final int REQUEST_STEPS = 9415;
+    private static final int REQUEST_PICK_ADHAN = 9416;
+    private MethodChannel.Result pendingAdhanResult;
     private MethodChannel.Result pendingStepsResult;
     private MethodChannel.Result pendingPickResult;
     private String pendingPickPrompt = "";
@@ -106,6 +108,27 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "batterySettings": openBatterySettings(result); break;
                 case "openWhatsApp": openWhatsApp(stringArg(call, "text"), result); break;
                 case "prayerTimes": result.success(prayerTimes()); break;
+                case "adhanPreview": result.success(Adhan.preview(this, stringArg(call, "voice"))); break;
+                case "adhanStopPreview": Adhan.stop(this); result.success(true); break;
+                case "pickAdhanFile": {
+                    pendingAdhanResult = result;
+                    Intent pi = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    pi.addCategory(Intent.CATEGORY_OPENABLE);
+                    pi.setType("audio/*");
+                    startActivityForResult(pi, REQUEST_PICK_ADHAN);
+                    break;
+                }
+                case "exactAlarmStatus": { Map<String, Object> m = new HashMap<>(); m.put("allowed", Adhan.canExact(this)); result.success(m); break; }
+                case "requestExactAlarm":
+                    if (Build.VERSION.SDK_INT >= 31) startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + getPackageName())));
+                    result.success(true); break;
+                case "nextAlarms": {
+                    List<Object> items = new ArrayList<>();
+                    int cnt = 0;
+                    for (Adhan.Ev e : Adhan.plan(this)) { if (cnt++ >= 6) break; Map<String, Object> m = new HashMap<>(); m.put("label", e.label); m.put("atMillis", e.at); items.add(m); }
+                    Map<String, Object> out = new HashMap<>(); out.put("items", items); out.put("exact", Adhan.canExact(this)); result.success(out); break;
+                }
+                case "testChallengeAlarm": Adhan.fajrAlarm(this); result.success(true); break;
                 case "memory": result.success(memory()); break;
                 case "systemInfo": result.success(systemInfo()); break;
                 case "exportBackup": chooseBackupExport(call, result); break;
@@ -203,6 +226,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
             ScreenModeService.start(this);
         }
         StepTracker.sample(this, false);
+        Adhan.scheduleAll(this);
         // linked phone: fetch commands right now and keep the fast 20 s window open while the app is on screen
         if (Account.linked(this)) { PollService.kick(this); new Thread(() -> { try { synchronized (Mailbox.class) { Mailbox.pollOnce(getApplicationContext(), 0); } } catch (Throwable ignored) {} }, "resume-poll").start(); }
     }
@@ -254,6 +278,28 @@ public class FlutterBridgeActivity extends FlutterActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_PICK_ADHAN) {
+            MethodChannel.Result cb = pendingAdhanResult; pendingAdhanResult = null;
+            if (cb == null) return;
+            Map<String, Object> m = new HashMap<>();
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) { m.put("ok", false); m.put("error", "ما اخترت ملف"); cb.success(m); return; }
+            final android.net.Uri u = data.getData();
+            new Thread(() -> {
+                Map<String, Object> r = new HashMap<>();
+                try (java.io.InputStream in = getContentResolver().openInputStream(u); java.io.FileOutputStream out = new java.io.FileOutputStream(Adhan.customFile(this))) {
+                    byte[] buf = new byte[65536]; long total = 0; int n;
+                    while ((n = in.read(buf)) > 0) { total += n; if (total > 30L * 1024 * 1024) throw new java.io.IOException("big"); out.write(buf, 0, n); }
+                    String name = "ملفي";
+                    try (android.database.Cursor cu = getContentResolver().query(u, null, null, null, null)) { if (cu != null && cu.moveToFirst()) { int i = cu.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME); if (i >= 0) name = cu.getString(i); } } catch (Throwable ignored) {}
+                    boolean playable = Adhan.preview(this, "custom");
+                    Adhan.stop(this);
+                    if (!playable) { Adhan.customFile(this).delete(); r.put("ok", false); r.put("error", "الملف مو صوتي أو ما انفتح"); }
+                    else { getSharedPreferences("settings", MODE_PRIVATE).edit().putString("adhanCustomName", name).apply(); r.put("ok", true); r.put("name", name); }
+                } catch (Throwable e) { Adhan.customFile(this).delete(); r.put("ok", false); r.put("error", "تعذّر نسخ الملف (الحد 30 ميغا)"); }
+                runOnUiThread(() -> cb.success(r));
+            }).start();
+            return;
+        }
         if (requestCode == REQUEST_PICK_IMAGE) {
             MethodChannel.Result cb = pendingPickResult; pendingPickResult = null;
             if (cb == null) return;
@@ -337,6 +383,21 @@ public class FlutterBridgeActivity extends FlutterActivity {
         data.put("visionMode", getSharedPreferences("settings", MODE_PRIVATE).getString("vision_mode", "offline"));
         data.put("stepsPermitted", StepTracker.permitted(this));
         data.put("linkDiag", Mailbox.diag(this).toString());
+        {
+            SharedPreferences ps = getSharedPreferences("settings", MODE_PRIVATE);
+            data.put("adhanOn", ps.getBoolean("adhanOn", false));
+            data.put("adhanPrayers", ps.getString("adhanPrayers", "0,2,3,4,5"));
+            data.put("adhanVoice", ps.getString("adhanVoice", "cc0"));
+            data.put("adhanCustomName", ps.getString("adhanCustomName", ""));
+            data.put("fajrAlarmOn", ps.getBoolean("fajrAlarmOn", false));
+            data.put("fajrOffsetMin", ps.getInt("fajrOffsetMin", 0));
+            data.put("alarmChallenge", ps.getString("alarmChallenge", "none"));
+            data.put("challengeLevel", ps.getString("challengeLevel", "easy"));
+            data.put("exactAlarmAllowed", Adhan.canExact(this));
+            data.put("nextAlarm", Adhan.nextText(this));
+            data.put("stepsGoal", ps.getInt("stepsGoal", 5000));
+            data.put("stepsGoalNotify", ps.getBoolean("stepsGoalNotify", true));
+        }
         data.put("stepsSensor", StepTracker.hasSensor(this));
         data.put("stepMeters", StepTracker.meters(steps));
         data.put("stepKcal", StepTracker.kcal(this, steps));
@@ -439,6 +500,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
         else if (value instanceof Number) editor.putFloat(key, ((Number) value).floatValue());
         else if (value instanceof String) editor.putString(key, (String) value);
         editor.apply();
+        if (key != null && (key.startsWith("adhan") || key.startsWith("fajr") || "alarmChallenge".equals(key) || "challengeLevel".equals(key) || "city".equals(key) || "prayer_on".equals(key) || "religion".equals(key))) Adhan.scheduleAll(this);
         if ("service_enabled".equals(key)) {
             if (Boolean.TRUE.equals(value)) startRelay(); else stopService(new Intent(this, PollService.class));
         }

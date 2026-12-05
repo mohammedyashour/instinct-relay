@@ -20,10 +20,12 @@ import java.util.Locale;
 public class AlarmActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView clock;
+    private TextView emergency;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             clock.setText(new SimpleDateFormat("HH:mm", Locale.US).format(new Date()));
             if (!PollService.alarmActive) { finish(); return; }
+            if (emergency != null && Adhan.emergencyAvailable()) emergency.setVisibility(View.VISIBLE);
             h.postDelayed(this, 1000);
         }
     };
@@ -75,27 +77,48 @@ public class AlarmActivity extends Activity {
         clock.setPadding(0, Ui.dp(this, 26), 0, Ui.dp(this, 8));
         root.addView(clock);
 
+        final boolean ch = Adhan.challengeOn();
         TextView sub = new TextView(this);
-        sub.setText("اضغط إيقاف لإسكات المنبه");
+        sub.setText(ch ? "حلّ التحدي لإيقاف المنبه" : "اضغط إيقاف لإسكات المنبه");
         sub.setTextColor(Color.rgb(194, 224, 211));
         sub.setTextSize(15);
         sub.setGravity(Gravity.CENTER);
         root.addView(sub);
 
-        TextView stop = new TextView(this);
-        stop.setText("إيقاف المنبه");
-        stop.setTextSize(20);
-        stop.setTypeface(Typeface.DEFAULT_BOLD);
-        stop.setTextColor(Color.rgb(7, 57, 48));
-        stop.setGravity(Gravity.CENTER);
-        stop.setBackground(Ui.rounded(Color.WHITE, 28, this));
-        stop.setElevation(Ui.dp(this, 6));
-        stop.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { PollService.stopAll(); finish(); }
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 68));
-        lp.topMargin = Ui.dp(this, 56);
-        root.addView(stop, lp);
+        View panel = ch ? AlarmChallenge.build(this, Adhan.challenge, Adhan.level, new AlarmChallenge.Done() {
+            @Override public void solved() { PollService.stopAll(); finish(); }
+        }) : null;
+        if (panel != null) {
+            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
+            pl.topMargin = Ui.dp(this, 22);
+            root.addView(panel, pl);
+            // safety: never lock the user out. The emergency stop shows after 10 minutes of ringing.
+            final TextView em = new TextView(this);
+            em.setText("إيقاف طارئ");
+            em.setTextSize(16); em.setTextColor(Color.WHITE); em.setGravity(Gravity.CENTER);
+            em.setBackground(Ui.rounded(0x55FFFFFF, 20, this));
+            em.setVisibility(View.GONE);
+            em.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.stopAll(); finish(); } });
+            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(this, 52));
+            el.topMargin = Ui.dp(this, 28);
+            root.addView(em, el);
+            emergency = em;
+        } else {
+            TextView stop = new TextView(this);
+            stop.setText("إيقاف المنبه");
+            stop.setTextSize(20);
+            stop.setTypeface(Typeface.DEFAULT_BOLD);
+            stop.setTextColor(Color.rgb(7, 57, 48));
+            stop.setGravity(Gravity.CENTER);
+            stop.setBackground(Ui.rounded(Color.WHITE, 28, this));
+            stop.setElevation(Ui.dp(this, 6));
+            stop.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { PollService.stopAll(); finish(); }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 68));
+            lp.topMargin = Ui.dp(this, 56);
+            root.addView(stop, lp);
+        }
         setContentView(root);
         tick.run();
     }

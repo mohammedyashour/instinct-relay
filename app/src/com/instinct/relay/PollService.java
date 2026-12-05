@@ -81,8 +81,38 @@ public class PollService extends Service {
         }
     };
 
+    private long lastGoalCheck;
+    /** Step-goal notifications: "reached" once a day, and one evening reminder (20:00 to 22:00) with the steps left. Off when the user switched it off. */
+    private void goalCheck() {
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - lastGoalCheck < 60000L) return;
+        lastGoalCheck = nowMs;
+        try {
+            SharedPreferences st = settings(this);
+            if (!st.getBoolean("stepsGoalNotify", true) || !StepTracker.permitted(this)) return;
+            int goal = Math.max(1000, Math.min(50000, st.getInt("stepsGoal", 5000)));
+            long steps = StepTracker.todaySteps(this);
+            Calendar c = Calendar.getInstance();
+            String day = c.get(Calendar.YEAR) + "-" + c.get(Calendar.DAY_OF_YEAR);
+            if (muted(this)) return;
+            if (steps >= goal) {
+                if (!day.equals(st.getString("goal_reached_day", ""))) {
+                    st.edit().putString("goal_reached_day", day).apply();
+                    notifyMsg(this, 16, "ما شاء الله، حققت هدف اليوم", steps + " خطوة من " + goal);
+                }
+            } else {
+                int h = c.get(Calendar.HOUR_OF_DAY);
+                if (h >= 20 && h < 22 && !day.equals(st.getString("goal_remind_day", ""))) {
+                    st.edit().putString("goal_remind_day", day).apply();
+                    notifyMsg(this, 17, "هدف الخطوات", "باقي " + (goal - steps) + " خطوة لتوصل هدفك (" + goal + ")");
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private void tick() {
         StepTracker.sample(this, false);
+        goalCheck();
         long now = System.currentTimeMillis();
         org.json.JSONArray rem = Store.get(this, "rem");
         boolean changed = false;
@@ -413,7 +443,7 @@ public class PollService extends Service {
     static String alarmReason = "منبه من إنستينكت";
     private static Context alarmCtx;
     /** The alarm stream volume before an alarm raised it. Persisted so a killed process can still put it back. */
-    private static void saveAlarmVol(Context ctx, AudioManager am) {
+    static void saveAlarmVol(Context ctx, AudioManager am) {
         SharedPreferences s = settings(ctx);
         if (s.getInt("alarm_vol_saved", -1) >= 0) return; // already saved by an alarm still ringing
         s.edit().putInt("alarm_vol_saved", am.getStreamVolume(AudioManager.STREAM_ALARM)).apply();
@@ -1102,6 +1132,7 @@ public class PollService extends Service {
 
     static void stopAll() {
         alarmActive = false;
+        try { Adhan.stop(alarmCtx); } catch (Throwable ignored) {}
         if (alarmCtx != null) restoreAlarmVol(alarmCtx);
         try { if (alarmCtx != null) ((NotificationManager) alarmCtx.getSystemService(NOTIFICATION_SERVICE)).cancel(99); } catch (Exception ignored) {}
         try { if (ringtone != null && ringtone.isPlaying()) ringtone.stop(); } catch (Exception ignored) {}
