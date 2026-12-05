@@ -67,8 +67,27 @@ public class StepTracker {
             org.json.JSONArray n = new org.json.JSONArray();
             for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (o != null && !day.equals(o.optString("d"))) n.put(o); }
             n.put(new org.json.JSONObject().put("d", day).put("s", steps));
-            while (n.length() > 7) n.remove(0);
+            while (n.length() > 30) n.remove(0);
             sp(c).edit().putString("hist", n.toString()).apply();
+            final String fd = day; final long fs = steps;
+            new Thread(new Runnable() { @Override public void run() { try { if (FirebaseBoot.init(c)) ProfileSync.pushStepDay(fd, fs); } catch (Throwable ignored) {} } }, "steps-push").start();
+        } catch (Throwable ignored) {}
+    }
+
+    /** Merge days restored from the account into the local history (local wins for days it has), keep the newest 30, and upload local days the account lacks. Blocking: worker thread only. */
+    static void syncWithAccount(Context c) {
+        try {
+            java.util.Map<String, Long> remote = ProfileSync.pullStepDays();
+            if (remote == null) return;
+            org.json.JSONArray a = history(c);
+            java.util.TreeMap<String, Long> all = new java.util.TreeMap<>(remote);
+            java.util.ArrayList<String[]> toPush = new java.util.ArrayList<>();
+            for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (o == null) continue; String d = o.optString("d"); long st = o.optLong("s"); if (!remote.containsKey(d)) toPush.add(new String[]{d, String.valueOf(st)}); all.put(d, st); }
+            org.json.JSONArray n = new org.json.JSONArray();
+            java.util.ArrayList<String> keys = new java.util.ArrayList<>(all.keySet());
+            for (int i = Math.max(0, keys.size() - 30); i < keys.size(); i++) n.put(new org.json.JSONObject().put("d", keys.get(i)).put("s", all.get(keys.get(i))));
+            sp(c).edit().putString("hist", n.toString()).apply();
+            for (String[] t : toPush) ProfileSync.pushStepDay(t[0], Long.parseLong(t[1]));
         } catch (Throwable ignored) {}
     }
 

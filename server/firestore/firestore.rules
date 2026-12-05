@@ -13,6 +13,16 @@ service cloud.firestore {
         && (!('interests' in request.resource.data) || (request.resource.data.interests is list && request.resource.data.interests.size() <= 20));
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
+    // Daily step counts: users/{uid}/steps/{yyyy-MM-dd} = {steps, updated}. Owner only.
+    match /users/{uid}/steps/{day} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.keys().hasOnly(['steps','updated'])
+        && request.resource.data.steps is int && request.resource.data.steps >= 0 && request.resource.data.steps <= 200000
+        && request.resource.data.updated is string && request.resource.data.updated.size() <= 20;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
     match /{document=**} {
       allow read, write: if false;
     }

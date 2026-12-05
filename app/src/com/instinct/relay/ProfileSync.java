@@ -96,4 +96,51 @@ final class ProfileSync {
             return out;
         } catch (Throwable t) { return null; }
     }
+
+    private static String stepsUrl(String uid, String day) { return "https://firestore.googleapis.com/v1/projects/" + PROJECT + "/databases/(default)/documents/users/" + uid + "/steps" + (day == null ? "?pageSize=60" : "/" + day + "?updateMask.fieldPaths=steps&updateMask.fieldPaths=updated"); }
+
+    /** Best effort: users/{uid}/steps/{yyyy-MM-dd} = {steps, updated}. Never throws. */
+    static void pushStepDay(String day, long steps) {
+        try {
+            if (day == null || !day.matches("\\d{4}-\\d{2}-\\d{2}") || steps < 0 || steps > 200000) return;
+            FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+            if (u == null) return;
+            String tok = Tasks.await(u.getIdToken(false), 15, TimeUnit.SECONDS).getToken();
+            JSONObject f = new JSONObject().put("steps", new JSONObject().put("integerValue", String.valueOf(steps))).put("updated", sv(String.valueOf(System.currentTimeMillis())));
+            HttpURLConnection h = (HttpURLConnection) new URL(stepsUrl(u.getUid(), day)).openConnection();
+            h.setRequestMethod("PATCH");
+            h.setConnectTimeout(8000); h.setReadTimeout(12000); h.setInstanceFollowRedirects(false);
+            h.setRequestProperty("authorization", "Bearer " + tok);
+            h.setRequestProperty("content-type", "application/json");
+            h.setDoOutput(true);
+            try (OutputStream o = h.getOutputStream()) { o.write(new JSONObject().put("fields", f).toString().getBytes(StandardCharsets.UTF_8)); }
+            h.getResponseCode();
+        } catch (Throwable ignored) {}
+    }
+
+    /** Saved step days of the signed-in account as {yyyy-MM-dd: steps}, or null (offline or error). */
+    static java.util.Map<String, Long> pullStepDays() {
+        try {
+            FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+            if (u == null) return null;
+            String tok = Tasks.await(u.getIdToken(false), 15, TimeUnit.SECONDS).getToken();
+            HttpURLConnection h = (HttpURLConnection) new URL(stepsUrl(u.getUid(), null)).openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(12000); h.setInstanceFollowRedirects(false);
+            h.setRequestProperty("authorization", "Bearer " + tok);
+            int code = h.getResponseCode();
+            java.util.HashMap<String, Long> out = new java.util.HashMap<>();
+            if (code == 404) return out;
+            if (code != 200) return null;
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            try (InputStream in = h.getInputStream()) { byte[] b = new byte[4096]; int n; while ((n = in.read(b)) > 0 && bo.size() < 200000) bo.write(b, 0, n); }
+            org.json.JSONArray docs = new JSONObject(bo.toString("UTF-8")).optJSONArray("documents");
+            if (docs != null) for (int i = 0; i < docs.length(); i++) {
+                JSONObject d = docs.getJSONObject(i);
+                String nm = d.optString("name", ""); String day = nm.substring(nm.lastIndexOf('/') + 1);
+                JSONObject f = d.optJSONObject("fields"); JSONObject sv = f == null ? null : f.optJSONObject("steps");
+                if (sv != null && day.matches("\\d{4}-\\d{2}-\\d{2}")) out.put(day, Long.parseLong(sv.optString("integerValue", "0")));
+            }
+            return out;
+        } catch (Throwable t) { return null; }
+    }
 }

@@ -398,11 +398,25 @@ public class FlutterBridgeActivity extends FlutterActivity {
             data.put("stepsGoal", ps.getInt("stepsGoal", 5000));
             data.put("stepsGoalNotify", ps.getBoolean("stepsGoalNotify", true));
             String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
+            java.util.List<Object> sh = new java.util.ArrayList<>();
+            String sday = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH).format(new java.util.Date());
+            boolean hasToday = false;
+            org.json.JSONArray hj = StepTracker.history(this);
+            for (int i = 0; i < hj.length(); i++) {
+                org.json.JSONObject ho = hj.optJSONObject(i);
+                if (ho == null) continue;
+                Map<String, Object> hm = new HashMap<>();
+                hm.put("d", ho.optString("d")); hm.put("s", ho.optLong("s"));
+                if (sday.equals(ho.optString("d"))) hasToday = true;
+                sh.add(hm);
+            }
+            if (!hasToday) { Map<String, Object> hm = new HashMap<>(); hm.put("d", sday); hm.put("s", StepTracker.todaySteps(this)); sh.add(hm); }
+            data.put("stepsHistory", sh);
             data.put("imagesDailyLimit", 3);
             data.put("imagesLeftToday", today.equals(ps.getString("imgLeftDay", "")) ? Math.max(0, ps.getInt("imgLeft", 3)) : 3);
             String iv = ps.getString("interests", "");
-            org.json.JSONArray ia = new org.json.JSONArray();
-            if (!iv.isEmpty()) for (String x : iv.split(",")) ia.put(x);
+            java.util.List<String> ia = new java.util.ArrayList<>();
+            if (!iv.isEmpty()) for (String x : iv.split(",")) ia.add(x);
             data.put("interests", ia);
             data.put("imageGenNoticeAck", ps.getBoolean("imageGenNoticeAck", false));
         }
@@ -1320,6 +1334,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private void restoreProfileIfMissing() {
         try {
             SharedPreferences sp = getSharedPreferences("settings", MODE_PRIVATE);
+            StepTracker.syncWithAccount(this);
             if (sp.getString("interests", "").isEmpty()) { java.util.List<String> ri = ProfileSync.pullInterests(); if (ri != null && !ri.isEmpty()) sp.edit().putString("interests", android.text.TextUtils.join(",", ri)).apply(); } else { java.util.List<String> ri2 = ProfileSync.pullInterests(); if (ri2 == null || ri2.isEmpty()) ProfileSync.pushInterests(java.util.Arrays.asList(sp.getString("interests", "").split(","))); }
             if (isProfileDoneForCurrentUser(sp)) return;
             JSONObject p = ProfileSync.pull();
