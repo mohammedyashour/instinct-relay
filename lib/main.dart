@@ -35,6 +35,7 @@ import 'services/relay_api.dart';
 import 'screens/mobile_code_page.dart';
 import 'screens/mobile_code_ai_page.dart';
 import 'services/code_ai.dart';
+import 'services/native_code_chat.dart';
 import 'screens/xiaomi_setup_page.dart';
 import 'screens/self_test_page.dart';
 import 'screens/receipt_view_page.dart';
@@ -372,7 +373,7 @@ class _RelayShellState extends State<RelayShell> {
       'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
       'images' => ImageStudioPage(onBack: () => _go('home')),
       'code' => _CodeHost(onBack: () => _go('home'), onOpenAi: () => _go('codeai')),
-      'codeai' => _CodeAiHost(onBack: () => _go('code')),
+      'codeai' => _CodeAiHost(onBack: () => _go('code'), modelLabel: _data['chosenLlm']?.toString() ?? ''),
       'xiaomi' => XiaomiSetupPage(onBack: () => _go('settings')),
       'selftest' => SelfTestPage(onBack: () => _go('settings')),
       'receipts' => ReceiptViewPage(onBack: () => _go('log')),
@@ -759,8 +760,9 @@ class _CodeHostState extends State<_CodeHost> {
 
 /// Host for the Mobile Code AI assistant page (phase 2). Backend is the scripted Fake until the native streaming call lands; then it swaps to the offline model, no cloud.
 class _CodeAiHost extends StatefulWidget {
-  const _CodeAiHost({required this.onBack});
+  const _CodeAiHost({required this.onBack, this.modelLabel = ''});
   final VoidCallback onBack;
+  final String modelLabel;
   @override
   State<_CodeAiHost> createState() => _CodeAiHostState();
 }
@@ -769,9 +771,8 @@ class _CodeAiHostState extends State<_CodeAiHost> {
   late final Future<String> _root = RelayApi.filesDir();
   final CodeSessionStore _sessions = CodeSessionStore();
   final CodeAgentPermissions _perms = CodeAgentPermissions();
-  late final CodeChatBackend _backend = FakeCodeChatBackend(const [
-    [AiText('هذا نموذج تجريبي مؤقت. مساعد الكود الحقيقي بيشتغل على النموذج المحلي قريباً، بدون أي سحابة.'), AiDone()],
-  ]);
+  // Offline-only backend on the downloaded chat model; swaps to Fake only in tests. The Java half (codeAiStart/codeAiCancel/codeAiEvent) lands in v143.
+  late final CodeChatBackend _backend = NativeCodeChatBackend(label: widget.modelLabel.isEmpty ? 'الموديل المحلي' : widget.modelLabel);
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<String>(
