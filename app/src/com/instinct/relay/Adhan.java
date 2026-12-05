@@ -45,6 +45,7 @@ final class Adhan {
     static volatile String challenge = "none", level = "easy";
     static volatile boolean adhanActive = false;
     static volatile String adhanName = "";
+    static volatile int adhanIdx = -1;
 
     static SharedPreferences s(Context c) { return c.getSharedPreferences("settings", Context.MODE_PRIVATE); }
 
@@ -223,6 +224,7 @@ final class Adhan {
         fajrActive = false;
         adhanActive = false;
         adhanName = "";
+        adhanIdx = -1;
         try { if (c != null) ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NOTE_ID); } catch (Throwable ignored) {}
     }
 
@@ -301,7 +303,7 @@ final class Adhan {
         if (!s(c).getBoolean("adhanOn", false) || !muslim(c)) return;
         int city = Math.min(Math.max(s(c).getInt("city", 0), 0), Prayer.CITY.length - 1);
         boolean muted = PollService.muted(c);
-        if (!muted) { adhanActive = true; adhanName = Prayer.NAMES[idx]; }
+        if (!muted) { adhanActive = true; adhanName = Prayer.NAMES[idx]; adhanIdx = idx; }
         note(c, "حان الآن موعد أذان " + Prayer.NAMES[idx], Prayer.CITY_NAMES[city], !muted);
         try { PollService.kick(c, false); } catch (Throwable ignored) {}
         if (muted) return;
