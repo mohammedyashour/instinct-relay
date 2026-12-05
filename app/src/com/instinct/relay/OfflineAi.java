@@ -202,6 +202,7 @@ public class OfflineAi {
     // ---------- models in memory ----------
     private static final Object LOCK = new Object();
     private static long llm, asr; private static String llmId = "";
+    private static int llmNctx = 0;
     static void release() {
         synchronized (LOCK) {
             try { if (llm != 0) Native.llmFree(llm); } catch (Throwable ignored) {}
@@ -318,7 +319,7 @@ public class OfflineAi {
                 if (llm != 0) { Native.llmFree(llm); llm = 0; }
                 llm = Native.llmLoad(fileOf(ctx, byId(want)).getPath(), 2048, Runtime.getRuntime().availableProcessors() >= 6 ? 4 : 3);
                 if (llm == 0) throw new Exception("تعذر تحميل النموذج (ذاكرة الجهاز؟)");
-                llmId = want;
+                llmId = want; llmNctx = 2048;
             }
             int n = history.size() + 2;
             String[] roles = new String[n], cs = new String[n];
@@ -348,6 +349,40 @@ public class OfflineAi {
             if (rest.length() > 1) sink.sentence(rest);
             String t = all.toString().trim();
             if (t.length() == 0 && r == null) throw new Exception("جواب فاضي");
+            return t;
+        }
+    }
+
+    /** Raw streaming for Mobile Code phase 2: same offline model and lock, but no sentence splitting and no markdown stripping (think blocks are still stripped). Streams visible deltas as they arrive. */
+    interface RawSink { void piece(String s); }
+    static String chatStreamRaw(Context ctx, String system, String[] roles, String[] texts, int maxTok, float temp, final RawSink sink) throws Exception {
+        if (!llmReady(ctx)) throw new Exception("no_model");
+        if (!llmLibOk()) throw new Exception("no_cpu");
+        synchronized (LOCK) {
+            String want = chosenLlm(ctx);
+            if (llm == 0 || !want.equals(llmId) || llmNctx < 4096) { // code prompts need a bigger window than voice chat
+                if (llm != 0) { Native.llmFree(llm); llm = 0; }
+                llm = Native.llmLoad(fileOf(ctx, byId(want)).getPath(), 4096, Runtime.getRuntime().availableProcessors() >= 6 ? 4 : 3);
+                if (llm == 0) { llmId = ""; llmNctx = 0; throw new Exception("load_failed"); }
+                llmId = want; llmNctx = 4096;
+            }
+            int n = roles.length + 1;
+            String[] rs = new String[n], cs = new String[n];
+            rs[0] = "system"; cs[0] = system + (thinker(want) ? " /no_think" : "");
+            for (int i = 0; i < roles.length; i++) { rs[i + 1] = roles[i]; cs[i + 1] = texts[i]; }
+            final StringBuilder all = new StringBuilder();
+            final StringBuilder raw = new StringBuilder(); final int[] em = {0};
+            byte[] r = Native.llmChatStream(llm, rs, cs, maxTok, temp, new Native.Cb() { @Override public void piece(byte[] b) {
+                try {
+                    raw.append(new String(b, "UTF-8"));
+                    String vis = visible(raw.toString());
+                    if (vis.length() <= em[0]) return;
+                    String t = vis.substring(em[0]); em[0] = vis.length();
+                    all.append(t); sink.piece(t);
+                } catch (Throwable ignored) {}
+            } });
+            String t = all.toString();
+            if (t.trim().length() == 0 && r == null) throw new Exception("empty_reply");
             return t;
         }
     }
@@ -382,7 +417,7 @@ public class OfflineAi {
                 if (llm != 0) { Native.llmFree(llm); llm = 0; }
                 llm = Native.llmLoad(fileOf(ctx, byId(want)).getPath(), 2048, Runtime.getRuntime().availableProcessors() >= 6 ? 4 : 3);
                 if (llm == 0) throw new Exception("تعذر تحميل النموذج (ذاكرة الجهاز؟)");
-                llmId = want;
+                llmId = want; llmNctx = 2048;
             }
             int n = history.size() + 2;
             String[] roles = new String[n], cs = new String[n];

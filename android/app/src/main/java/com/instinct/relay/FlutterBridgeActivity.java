@@ -63,6 +63,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private static final int REQUEST_PICK_ADHAN = 9416;
     private static final int REQUEST_MODEL_EXPORT = 9417;
     private static final int REQUEST_MODEL_IMPORT = 9418;
+    private MethodChannel appChannel;
     private MethodChannel.Result pendingModelResult;
     private String pendingModelKey = "";
     private MethodChannel.Result pendingAdhanResult;
@@ -77,8 +78,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine engine) {
         super.configureFlutterEngine(engine);
-        new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), CHANNEL)
-            .setMethodCallHandler(this::handle);
+        appChannel = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), CHANNEL);
+        appChannel.setMethodCallHandler(this::handle);
         SharedPreferences settings = getSharedPreferences("settings", MODE_PRIVATE);
         // Launch must never crash because of a background helper: each start is isolated and logged (Settings > error log).
         try { if (settings.getBoolean("service_enabled", true)) startRelay(); } catch (Throwable t) { CrashLog.record(this, "launch: start relay service", t); }
@@ -94,6 +95,14 @@ public class FlutterBridgeActivity extends FlutterActivity {
         try {
             switch (call.method) {
                 case "dashboard": result.success(dashboard()); break;
+                case "codeAiStart": {
+                    Number mt = call.argument("maxTokens"), tp = call.argument("temp");
+                    result.success(CodeAi.start(this, stringArg(call, "id"), stringArg(call, "system"),
+                            call.argument("roles"), call.argument("texts"),
+                            mt == null ? 1024 : mt.intValue(), tp == null ? 0.2f : tp.floatValue(), appChannel));
+                    break;
+                }
+                case "codeAiCancel": CodeAi.cancel(); result.success(true); break;
                 case "collection": result.success(collection(call.argument("key"))); break;
                 case "saveCollection": saveCollection(call, result); break;
                 case "setPreference": setPreference(call, result); break;
