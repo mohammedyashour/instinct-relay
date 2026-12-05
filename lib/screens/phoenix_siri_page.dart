@@ -29,6 +29,8 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
   String _localUser = '';
   String _localAnswer = '';
   bool _sending = false;
+  bool _creditsDeclined = false;
+  String _lastQuestion = '';
 
   static const _quickPrompts = [
     'رتب لي مهام اليوم باختصار',
@@ -76,8 +78,46 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
     } catch (_) {}
   }
 
+  /// The built-in default API (free daily Gemini credits) is what answers
+  /// unless the user saved an own key in the settings sheet. The privacy
+  /// notice is still shown once, before the first question goes online.
+  /// Returns false only if the user declined it (the native message then
+  /// explains and the page offers the default API again).
+  Future<bool> _ensureDefaultApi() async {
+    if ((_state['gemKey']?.toString() ?? '').trim().isNotEmpty) return true;
+    if ((_state['aiKey']?.toString() ?? '').trim().isNotEmpty) return true;
+    try {
+      final dash = await RelayApi.dashboard();
+      if (dash['creditsOptIn'] == true) return true;
+    } catch (_) {
+      return true; // cannot tell: let native decide, never block the user
+    }
+    if (_creditsDeclined || !mounted) return false;
+    final ok = await _confirmCredits(context);
+    if (ok != true) {
+      _creditsDeclined = true;
+      return false;
+    }
+    try {
+      await RelayApi.preference('creditsOptIn', true);
+    } catch (_) {}
+    return true;
+  }
+
+  Future<void> _useDefaultApi() async {
+    _creditsDeclined = false;
+    if (!await _ensureDefaultApi()) return;
+    final q = _lastQuestion;
+    if (q.isNotEmpty) {
+      await _askText(q);
+    } else {
+      setState(() => _localAnswer = '');
+    }
+  }
+
   Future<void> _askVoice() async {
     HapticFeedback.mediumImpact();
+    await _ensureDefaultApi();
     final ok = await RelayApi.phoenixAskVoice();
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -93,7 +133,10 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
     final q = (preset ?? _textController.text).trim();
     if (q.isEmpty || _sending) return;
     if (preset == null) _textController.clear();
+    _lastQuestion = q;
     HapticFeedback.lightImpact();
+    await _ensureDefaultApi();
+    if (!mounted) return;
     setState(() {
       _sending = true;
       _localState = 'thinking';
@@ -277,7 +320,8 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
                   obscureText: true,
                   textDirection: TextDirection.ltr,
                   decoration: const InputDecoration(
-                    labelText: 'مفتاح Gemini API',
+                    labelText: 'مفتاح Gemini الخاص (اختياري)',
+                    helperText: 'اتركه فاضي لاستخدام الـ API الافتراضي المدمج',
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -538,9 +582,14 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
                         if (answerText.contains('مفتاح')) ...[
                           const SizedBox(height: 12),
                           FilledButton.icon(
+                            key: const Key('useDefaultApi'),
+                            onPressed: _useDefaultApi,
+                            icon: const Icon(Icons.bolt_rounded),
+                            label: const Text('استخدم الـ API الافتراضي'),
+                          ),
+                          TextButton(
                             onPressed: _openSettingsSheet,
-                            icon: const Icon(Icons.key_rounded),
-                            label: const Text('إدخال مفتاح AI الآن'),
+                            child: const Text('عندي مفتاحي الخاص'),
                           ),
                         ],
                       ],
