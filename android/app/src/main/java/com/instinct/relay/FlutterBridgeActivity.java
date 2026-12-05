@@ -197,6 +197,20 @@ public class FlutterBridgeActivity extends FlutterActivity {
                     }).start();
                     break;
                 }
+                case "imageOfflineModels": result.success(ImageOffline.list(this)); break;
+                case "imageOfflineDownload": result.success(ImageOffline.download(this, stringArg(call, "id"), Boolean.TRUE.equals(call.argument("accepted")))); break;
+                case "imageOfflinePause": ImageOffline.pause(this, stringArg(call, "id")); result.success(true); break;
+                case "imageOfflineDelete": ImageOffline.delete(this, stringArg(call, "id")); result.success(true); break;
+                case "imageOfflineStart": {
+                    Number sz = call.argument("size"), stp = call.argument("steps"), sd = call.argument("seed");
+                    result.success(ImageOffline.start(this, stringArg(call, "id"), stringArg(call, "prompt"), sz == null ? 0 : sz.intValue(), stp == null ? 0 : stp.intValue(), sd == null ? 0L : sd.longValue()));
+                    break;
+                }
+                case "imageOfflineStatus": result.success(ImageOffline.status(this)); break;
+                case "imageOfflineCancel": ImageOffline.cancel(this); result.success(true); break;
+                case "alarmScreenState": result.success(AlarmScreenFix.state(this)); break;
+                case "openAlarmScreenFix": result.success(AlarmScreenFix.openFix(this)); break;
+                case "selfTestAlarm": { Number sec = call.argument("seconds"); result.success(SelfTest.scheduleAlarmTest(this, sec == null ? 0 : sec.intValue())); break; }
                 case "saveGeneratedImage": result.success(ImageGen.saveToGallery(this, stringArg(call, "path"))); break;
                 case "setVisionMode": getSharedPreferences("settings", MODE_PRIVATE).edit().putString("vision_mode", "online".equals(stringArg(call, "mode")) ? "online" : "offline").apply(); result.success(true); break;
                 case "visionCancel": VisionAi.cancelRun(); result.success(true); break;
