@@ -55,6 +55,36 @@ final class AlarmChallenge {
         }
     }
 
+    /** A clearly visible input box (the plain EditText has an invisible underline on the dark alarm page). */
+    private static void styleInput(final Activity a, final EditText in, String hint) {
+        in.setHint(hint); in.setHintTextColor(Color.argb(150, 214, 249, 232));
+        in.setBackground(Ui.rounded(0x33FFFFFF, 18, a));
+        in.setPadding(Ui.dp(a, 14), Ui.dp(a, 12), Ui.dp(a, 14), Ui.dp(a, 12));
+        in.setSingleLine(true);
+        in.setFocusable(true); in.setFocusableInTouchMode(true);
+    }
+
+    /** Own on-screen number pad: works on the lock screen even where the phone's keyboard refuses to show. */
+    private static View keypad(final Activity a, final EditText in) {
+        GridLayout g = new GridLayout(a);
+        g.setColumnCount(3);
+        String[] keys = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "0", "⌫"};
+        for (final String k : keys) {
+            Button b = button(a, k);
+            b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+                String t = in.getText().toString();
+                if ("⌫".equals(k)) { if (t.length() > 0) t = t.substring(0, t.length() - 1); }
+                else if ("-".equals(k)) { t = t.startsWith("-") ? t.substring(1) : "-" + t; }
+                else if (t.length() < 6) t = t + k;
+                in.setText(t); in.setSelection(t.length());
+            } });
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+            lp.width = Ui.dp(a, 84); lp.height = Ui.dp(a, 52); lp.setMargins(Ui.dp(a, 5), Ui.dp(a, 4), Ui.dp(a, 5), Ui.dp(a, 4));
+            g.addView(b, lp);
+        }
+        return g;
+    }
+
     // ---- math ----
     private static View math(final Activity a, final int L, final Done done) {
         final int total = 2 + L; // 2, 3 or 4 problems
@@ -64,6 +94,8 @@ final class AlarmChallenge {
         final EditText in = new EditText(a);
         in.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
         in.setTextSize(28); in.setGravity(Gravity.CENTER); in.setTextColor(Color.WHITE); in.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        styleInput(a, in, "اكتب الجواب هنا");
+        in.setShowSoftInputOnFocus(false); // the number pad below is the keyboard
         final Button ok = button(a, "تأكيد");
         final int[] state = {0, 0}; // solved, answer
         final Runnable next = new Runnable() { @Override public void run() {
@@ -83,7 +115,7 @@ final class AlarmChallenge {
             next.run();
             q.setTextColor(Color.rgb(214, 249, 232));
         } });
-        box.addView(prog); box.addView(q); box.addView(in, new LinearLayout.LayoutParams(-1, -2)); box.addView(ok, new LinearLayout.LayoutParams(-1, Ui.dp(a, 60)));
+        box.addView(prog); box.addView(q); box.addView(in, new LinearLayout.LayoutParams(-1, -2)); box.addView(keypad(a, in)); box.addView(ok, new LinearLayout.LayoutParams(-1, Ui.dp(a, 60)));
         next.run();
         return box;
     }
@@ -137,6 +169,10 @@ final class AlarmChallenge {
         final EditText in = new EditText(a);
         in.setTextSize(20); in.setTextColor(Color.WHITE); in.setGravity(Gravity.CENTER);
         in.setInputType(InputType.TYPE_CLASS_TEXT);
+        styleInput(a, in, "اكتب العبارة هنا");
+        in.post(new Runnable() { @Override public void run() {
+            try { in.requestFocus(); ((android.view.inputmethod.InputMethodManager) a.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(in, 0); } catch (Throwable ignored) {}
+        } });
         final Button ok = button(a, "تأكيد");
         ok.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             if (norm(in.getText().toString()).equals(norm(target))) done.solved(); else in.setError("غير مطابق، حاول مرة ثانية");
