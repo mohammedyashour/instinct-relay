@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:instinct_relay/screens/pair_instinct_page.dart';
 import 'package:instinct_relay/theme/app_theme.dart';
+import 'package:instinct_relay/services/link_token.dart';
 
 Widget host(Widget child) => MaterialApp(
       theme: buildRelayTheme(Brightness.light),
@@ -18,6 +19,7 @@ void main() {
   var linkCalls = 0;
 
   setUp(() {
+    LinkToken.reset();
     link = 'none';
     pending = true;
     linkCalls = 0;

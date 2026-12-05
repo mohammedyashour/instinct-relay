@@ -80,10 +80,10 @@ class HomePage extends StatelessWidget {
             lastOk: (data['lastOk'] as num?)?.toInt() ?? 0,
             lastCommand: (data['lastCommand'] ?? '').toString().trim(),
             lastError: (data['lastError'] ?? '').toString().trim(),
-            onToggleService: () async {
-              HapticFeedback.mediumImpact();
-              await RelayApi.toggleService();
-              onChanged();
+            onToggleService: () {},
+            onOpenLog: () {
+              HapticFeedback.selectionClick();
+              onOpen('log');
             },
             points: points,
             onOpenLevels: () => onOpen('levels'),
@@ -746,7 +746,7 @@ class _HeroWavePainter extends CustomPainter {
       oldDelegate.end != end;
 }
 
-class _StatusRow extends StatelessWidget {
+class _StatusRow extends StatefulWidget {
   const _StatusRow({
     required this.connected,
     required this.loading,
@@ -755,10 +755,12 @@ class _StatusRow extends StatelessWidget {
     required this.lastCommand,
     required this.lastError,
     required this.onToggleService,
+    required this.onOpenLog,
     required this.points,
     required this.onOpenLevels,
   });
 
+  final VoidCallback onOpenLog;
   final bool connected;
   final bool loading;
   final bool screenMode;
@@ -769,8 +771,67 @@ class _StatusRow extends StatelessWidget {
   final int points;
   final VoidCallback onOpenLevels;
 
+  @override
+  State<_StatusRow> createState() => _StatusRowState();
+}
+
+class _StatusRowState extends State<_StatusRow> {
+  String _link = '';
+
+  bool get connected => widget.connected;
+  bool get loading => widget.loading;
+  bool get screenMode => widget.screenMode;
+  int get lastOk => widget.lastOk;
+  String get lastCommand => widget.lastCommand;
+  String get lastError => widget.lastError;
+  VoidCallback get onToggleService => widget.onToggleService;
+  int get points => widget.points;
+  VoidCallback get onOpenLevels => widget.onOpenLevels;
+
+  bool get _linked => _link == 'linked';
+
+  @override
+  void initState() {
+    super.initState();
+    _readLink();
+  }
+
+  @override
+  void didUpdateWidget(covariant _StatusRow old) {
+    super.didUpdateWidget(old);
+    if (old.lastOk != widget.lastOk || old.loading != widget.loading) {
+      _readLink();
+    }
+  }
+
+  Future<void> _readLink() async {
+    String st;
+    try {
+      st = await RelayApi.linkState();
+    } catch (_) {
+      st = '';
+    }
+    if (mounted && st != _link) setState(() => _link = st);
+  }
+
+  String _stateLabel() {
+    if (_link.isEmpty) return loading ? 'جاري الفحص…' : 'غير معروف';
+    if (!_linked) return 'غير مربوط';
+    if (!connected) return 'مربوط، الخدمة متوقفة';
+    return lastCommand.isEmpty ? 'متصل، بانتظار أوامر' : 'متصل';
+  }
+
+  Color _stateColor(RelayPalette p) {
+    if (_link.isEmpty) return p.muted;
+    if (!_linked) return p.amber;
+    if (!connected) return p.danger;
+    return p.emerald;
+  }
+
   String _lastSyncText() {
     if (loading) return 'جاري الفحص…';
+    if (!_linked && _link.isNotEmpty) return 'اربطه من الإعدادات';
+    if (!connected) return lastError.isNotEmpty ? lastError : 'شغّل الخدمة من الإعدادات';
     if (lastOk > 0) {
       final ago = DateTime.now().difference(
         DateTime.fromMillisecondsSinceEpoch(lastOk),
@@ -779,7 +840,7 @@ class _StatusRow extends StatelessWidget {
       if (ago.inMinutes < 60) return 'آخر تواصل منذ ${ago.inMinutes} دقيقة';
       return 'آخر تواصل منذ ${ago.inHours} ساعة';
     }
-    return lastError.isNotEmpty ? lastError : 'جاهز بالخلفية';
+    return lastError.isNotEmpty ? lastError : 'بانتظار أول أمر';
   }
 
   @override
@@ -793,7 +854,7 @@ class _StatusRow extends StatelessWidget {
             child: SurfaceCard(
               radius: RelayStyle.radiusTile,
               padding: const EdgeInsets.all(13),
-              onTap: onToggleService,
+              onTap: widget.onOpenLog,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -811,13 +872,11 @@ class _StatusRow extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          connected ? 'يعمل' : 'متوقف',
+                          _stateLabel(),
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
-                            color: connected
-                                ? const Color(0xFF2F80ED)
-                                : p.danger,
+                            color: _stateColor(p),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -855,7 +914,7 @@ class _StatusRow extends StatelessWidget {
                     ),
                     child: Icon(
                       Icons.bolt_rounded,
-                      color: connected ? const Color(0xFF3B82F6) : p.muted,
+                      color: _linked && connected ? const Color(0xFF3B82F6) : p.muted,
                       size: 20,
                     ),
                   ),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/link_token.dart';
 import '../services/relay_api.dart';
 import 'delete_account_page.dart';
 import '../theme/app_theme.dart';
@@ -94,7 +95,7 @@ class _AccountPageState extends State<AccountPage> {
 
   Future<void> _linkPhone() async {
     setState(() => _busy = true);
-    final res = await RelayApi.accountAction('link');
+    final res = await LinkToken.issue('account_link_phone');
     if (!mounted) return;
     setState(() => _busy = false);
     if (res['accountRequired'] == true) {

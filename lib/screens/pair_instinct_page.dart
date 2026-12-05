@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/link_token.dart';
 import '../services/relay_api.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
@@ -131,7 +132,7 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
         _finishLinked();
         return;
       }
-      final res = await RelayApi.accountAction('link');
+      final res = await LinkToken.issue('pair_rotate', force: true);
       if (!mounted || _linkDone || res['ok'] != true) return;
       final raw = res['qrPng'];
       Uint8List? bytes;
@@ -164,7 +165,7 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
       _finishLinked();
       return;
     }
-    final res = await RelayApi.accountAction('link');
+    final res = await LinkToken.issue('pair_generate');
     if (!mounted) return;
     final rawPng = res['qrPng'];
     Uint8List? bytes;
