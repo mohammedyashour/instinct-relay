@@ -17,6 +17,7 @@ class OfflineImageModel {
     required this.note,
     required this.minRamMb,
     required this.deviceRamMb,
+    required this.availRamMb,
     required this.ramOk,
     required this.sizes,
     required this.defSize,
@@ -37,6 +38,7 @@ class OfflineImageModel {
   final String note; // download error/note, empty when installed
   final int minRamMb;
   final int deviceRamMb;
+  final int availRamMb; // live free RAM at query time
   final bool ramOk;
   final List<int> sizes;
   final int defSize;
@@ -57,6 +59,7 @@ class OfflineImageModel {
         note: (m['note'] ?? '').toString(),
         minRamMb: (m['minRamMb'] as num? ?? 0).toInt(),
         deviceRamMb: (m['deviceRamMb'] as num? ?? 0).toInt(),
+        availRamMb: (m['availRamMb'] as num? ?? 0).toInt(),
         ramOk: m['ramOk'] == true,
         sizes: [for (final v in (m['sizes'] as List? ?? const [])) (v as num).toInt()],
         defSize: (m['defSize'] as num? ?? 0).toInt(),
@@ -77,6 +80,7 @@ class OfflineImageStatus {
     required this.msPerStep,
     required this.rssMb,
     required this.peakRssMb,
+    required this.availRamMb,
     required this.model,
     required this.log,
     required this.error,
@@ -92,6 +96,7 @@ class OfflineImageStatus {
   final int msPerStep;
   final int rssMb;
   final int peakRssMb;
+  final int availRamMb; // live free RAM at query time
   final String model;
   final String log;
   final String error;
@@ -108,6 +113,7 @@ class OfflineImageStatus {
         msPerStep: (m['msPerStep'] as num? ?? 0).toInt(),
         rssMb: (m['rssMb'] as num? ?? 0).toInt(),
         peakRssMb: (m['peakRssMb'] as num? ?? 0).toInt(),
+        availRamMb: (m['availRamMb'] as num? ?? 0).toInt(),
         model: (m['model'] ?? '').toString(),
         log: (m['log'] ?? '').toString(),
         error: (m['error'] ?? '').toString(),

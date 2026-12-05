@@ -122,7 +122,7 @@ final class ImageOffline {
             o.put("sizeMb", (int) (total / 1000000L)); o.put("installed", inst); o.put("downloading", active);
             o.put("progress", inst ? 100 : (int) (total > 0 ? Math.min(99, have * 100 / total) : 0));
             o.put("note", inst ? "" : note);
-            o.put("minRamMb", m.minTotalMb); o.put("deviceRamMb", (int) totalMb);
+            o.put("minRamMb", m.minTotalMb); o.put("deviceRamMb", (int) totalMb); o.put("availRamMb", (int) (mi.availMem / 1048576L));
             o.put("ramOk", totalMb >= (m.minTotalMb * 9L) / 10L); // the 12 GB phones report about 11.2 GB
             o.put("sizes", intList(m.sizes)); o.put("defSize", m.defSize); o.put("steps", intList(m.steps)); o.put("defSteps", m.defSteps);
             out.add(o);
@@ -236,6 +236,8 @@ final class ImageOffline {
 
     static Map<String, Object> status(Context c) {
         Map<String, Object> r = new HashMap<String, Object>();
+        ActivityManager.MemoryInfo mi = mem(c);
+        r.put("availRamMb", (int) (mi.availMem / 1048576L)); // live read so the UI can warn before starting
         JSONObject j = readStatus(c);
         if (j == null) { r.put("state", "idle"); return r; }
         String st = j.optString("state", "idle");
