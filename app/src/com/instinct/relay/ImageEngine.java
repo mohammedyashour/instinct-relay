@@ -94,7 +94,56 @@ final class ImageEngine {
 
     static void run(Req q, Progress p) throws Exception {
         OrtEnvironment env = OrtEnvironment.getEnvironment();
-        if ("lcm".equals(q.model)) runLcm(env, q, p); else runSdxl(env, q, p);
+        if ("lcm".equals(q.model)) runLcm(env, q, p);
+        else if ("realvis15".equals(q.model) || "dreamshaper15".equals(q.model)) runSd15(env, q, p);
+        else runSdxl(env, q, p);
+    }
+
+    // ---------------- Hyper-SD 1.5 (Realistic Vision / DreamShaper, Heliosoph ONNX): CFG-distilled, 1-8 steps, no negative prompt ----------------
+    private static void runSd15(OrtEnvironment env, Req q, Progress p) throws Exception {
+        File root = new File(q.root, "realvis15".equals(q.model) ? "realvis15" : "dreamshaper15");
+        int lat = q.size / 8, steps = q.steps;
+        p.on("text", 0, steps, "");
+        ClipTokenizer tok = new ClipTokenizer(new File(q.root, "hyper-tok/vocab.json"), new File(q.root, "hyper-tok/merges.txt"));
+        int[] ids = tok.encode(q.prompt, ClipTokenizer.EOS);
+        float[] hidden;
+        OrtSession te = open(env, new File(root, "text_encoder/model.onnx"), q.threads, false);
+        try {
+            String in = te.getInputNames().iterator().next();
+            Map<String, OnnxTensor> m = new LinkedHashMap<String, OnnxTensor>();
+            OnnxTensor t = OnnxTensor.createTensor(env, LongBuffer.wrap(longs(ids)), new long[]{1, ClipTokenizer.LEN});
+            m.put(in, t);
+            OrtSession.Result r = te.run(m);
+            try { hidden = firstFloat(r, 0); } finally { r.close(); t.close(); }
+        } finally { te.close(); }
+        if (p.cancelled()) return;
+        double[] ac = alphasCumprod();
+        int[] ts = new int[steps];
+        for (int i = 0; i < steps; i++) ts[i] = (int) Math.round(1000.0 - i * (1000.0 / steps)) - 1; // trailing: 999, 749, 499, 249 at 4 steps
+        float[] x = gaussian(q.seed, 4 * lat * lat);
+        p.on("load", 0, steps, "");
+        OrtSession un = open(env, new File(root, "unet/model.onnx"), q.threads, true);
+        try {
+            for (int s = 0; s < steps; s++) {
+                if (p.cancelled()) return;
+                p.on("unet", s, steps, "");
+                Map<String, OnnxTensor> m = new LinkedHashMap<String, OnnxTensor>();
+                OnnxTensor a = f32(env, x, 1, 4, lat, lat);
+                OnnxTensor b = OnnxTensor.createTensor(env, FloatBuffer.wrap(new float[]{(float) ts[s]}), new long[0]); // this UNet takes a scalar timestep
+                OnnxTensor c = f32(env, hidden, 1, ClipTokenizer.LEN, 768);
+                m.put("sample", a); m.put("timestep", b); m.put("encoder_hidden_states", c);
+                float[] eps;
+                OrtSession.Result r = un.run(m);
+                try { eps = firstFloat(r, 0); } finally { r.close(); a.close(); b.close(); c.close(); }
+                double at = ac[ts[s]], ap = s == steps - 1 ? 1.0 : ac[ts[s + 1]]; // DDIM eta=0, matches the PC reference
+                double sa = Math.sqrt(at), sb = Math.sqrt(1 - at), sp = Math.sqrt(ap), sq = Math.sqrt(1 - ap);
+                for (int i = 0; i < x.length; i++) {
+                    double x0 = (x[i] - sb * eps[i]) / sa;
+                    x[i] = (float) (sp * x0 + sq * eps[i]);
+                }
+            }
+        } finally { un.close(); }
+        decode(env, new File(root, "vae_decoder/model.onnx"), x, lat, 0.18215, q, p);
     }
 
     // ---------------- LCM-DreamShaper v7 (Stable Diffusion 1.5 family, a few steps) ----------------
