@@ -243,6 +243,17 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "authVerifyAndBind": authVerifyAndBind(call, result); break;
                 case "authResetPassword": authResetPassword(call, result); break;
                 case "authSignOut": authSignOut(result); break;
+                case "needsReauth": new Thread(() -> { Map<String, Object> o = new HashMap<>(); try { JSONObject j = AccountDelete.reauthState(); o.put("needed", j.optBoolean("needed", true)); o.put("provider", j.optString("provider", "")); o.put("ageSeconds", j.optLong("ageSeconds", -1)); } catch (Throwable e) { o.put("needed", true); o.put("provider", ""); o.put("ageSeconds", -1L); } runOnUiThread(() -> result.success(o)); }, "needs-reauth").start(); break;
+                case "deleteAccountFully": {
+                    final boolean keep = Boolean.TRUE.equals(call.argument("keepModels"));
+                    new Thread(() -> {
+                        JSONObject j = AccountDelete.run(this, keep);
+                        Map<String, Object> o = new HashMap<>(); o.put("ok", j.optBoolean("ok", false)); o.put("stage", j.optString("stage", "")); o.put("error", j.optString("error", ""));
+                        runOnUiThread(() -> result.success(o));
+                        if (j.optBoolean("ok", false)) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { finishAffinity(); System.exit(0); }, 1500);
+                    }, "delete-account").start();
+                    break;
+                }
                 case "accountAction": accountAction(call, result); break;
                 case "openAuth":
                     startActivity(new Intent(this, AuthActivity.class).putExtra("mode", stringArg(call, "mode")));
