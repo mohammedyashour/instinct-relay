@@ -285,6 +285,24 @@ class RelayApi {
     return r is Map ? Map<String, dynamic>.from(r) : {};
   }
 
+  /// Model backup: saves an installed model file where the user chooses. key is 'ai:<id>'. Returns {ok, error?, bytes?, cancelled?}.
+  static Future<Map<String, dynamic>> modelExport(String key) async {
+    final r = await _channel.invokeMethod<Object?>('modelExport', {'key': key});
+    return r is Map ? Map<String, dynamic>.from(r) : {'ok': false};
+  }
+
+  /// Model import: picks a file and installs it only if its SHA-256 matches a known model. Returns {ok, id?, label?, already?, error?, cancelled?}.
+  static Future<Map<String, dynamic>> modelImport() async {
+    final r = await _channel.invokeMethod<Object?>('modelImport');
+    return r is Map ? Map<String, dynamic>.from(r) : {'ok': false};
+  }
+
+  /// Opens the system share sheet for an installed model file. Returns {ok, error?}.
+  static Future<Map<String, dynamic>> modelShare(String key) async {
+    final r = await _channel.invokeMethod<Object?>('modelShare', {'key': key});
+    return r is Map ? Map<String, dynamic>.from(r) : {'ok': false};
+  }
+
   static Future<Map<String, dynamic>> exactAlarmStatus() async {
     final r = await _channel.invokeMethod<Object?>('exactAlarmStatus');
     return r is Map ? Map<String, dynamic>.from(r) : {};

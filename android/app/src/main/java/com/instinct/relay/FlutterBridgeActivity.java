@@ -61,6 +61,10 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private static final int REQUEST_PICK_IMAGE = 9414;
     private static final int REQUEST_STEPS = 9415;
     private static final int REQUEST_PICK_ADHAN = 9416;
+    private static final int REQUEST_MODEL_EXPORT = 9417;
+    private static final int REQUEST_MODEL_IMPORT = 9418;
+    private MethodChannel.Result pendingModelResult;
+    private String pendingModelKey = "";
     private MethodChannel.Result pendingAdhanResult;
     private MethodChannel.Result pendingStepsResult;
     private MethodChannel.Result pendingPickResult;
@@ -110,6 +114,43 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "prayerTimes": result.success(prayerTimes()); break;
                 case "adhanPreview": result.success(Adhan.preview(this, stringArg(call, "voice"))); break;
                 case "adhanStopPreview": Adhan.stop(this); result.success(true); break;
+                case "modelExport": {
+                    OfflineAi.M mm = ModelBackup.fromKey(stringArg(call, "key"));
+                    if (mm == null || !OfflineAi.installed(this, mm)) { Map<String, Object> e = new HashMap<>(); e.put("ok", false); e.put("error", "النموذج مو منزّل أو ما ينفع للنسخ"); result.success(e); break; }
+                    if (pendingModelResult != null) { Map<String, Object> e = new HashMap<>(); e.put("ok", false); e.put("error", "في عملية ثانية شغالة"); result.success(e); break; }
+                    pendingModelResult = result; pendingModelKey = stringArg(call, "key");
+                    Intent ei = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    ei.addCategory(Intent.CATEGORY_OPENABLE);
+                    ei.setType("application/octet-stream");
+                    ei.putExtra(Intent.EXTRA_TITLE, ModelBackup.suggestedName(mm));
+                    startActivityForResult(ei, REQUEST_MODEL_EXPORT);
+                    break;
+                }
+                case "modelImport": {
+                    if (pendingModelResult != null) { Map<String, Object> e = new HashMap<>(); e.put("ok", false); e.put("error", "في عملية ثانية شغالة"); result.success(e); break; }
+                    pendingModelResult = result;
+                    Intent ii = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    ii.addCategory(Intent.CATEGORY_OPENABLE);
+                    ii.setType("*/*");
+                    startActivityForResult(ii, REQUEST_MODEL_IMPORT);
+                    break;
+                }
+                case "modelShare": {
+                    Map<String, Object> e = new HashMap<>();
+                    OfflineAi.M mm = ModelBackup.fromKey(stringArg(call, "key"));
+                    if (mm == null || !OfflineAi.installed(this, mm)) { e.put("ok", false); e.put("error", "النموذج مو منزّل أو ما ينفع للمشاركة"); result.success(e); break; }
+                    try {
+                        android.net.Uri su = androidx.core.content.FileProvider.getUriForFile(this, "com.instinct.relay.files", OfflineAi.fileOf(this, mm));
+                        Intent si = new Intent(Intent.ACTION_SEND);
+                        si.setType("application/octet-stream");
+                        si.putExtra(Intent.EXTRA_STREAM, su);
+                        si.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(si, "مشاركة النموذج"));
+                        e.put("ok", true);
+                    } catch (Throwable t) { e.put("ok", false); e.put("error", "تعذّرت المشاركة"); }
+                    result.success(e);
+                    break;
+                }
                 case "pickAdhanFile": {
                     pendingAdhanResult = result;
                     Intent pi = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -278,6 +319,25 @@ public class FlutterBridgeActivity extends FlutterActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_MODEL_EXPORT || requestCode == REQUEST_MODEL_IMPORT) {
+            final MethodChannel.Result cb = pendingModelResult; pendingModelResult = null;
+            final String mkey = pendingModelKey; pendingModelKey = "";
+            if (cb == null) return;
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) { Map<String, Object> m = new HashMap<>(); m.put("ok", false); m.put("cancelled", true); m.put("error", "ما اخترت شي"); cb.success(m); return; }
+            final android.net.Uri mu = data.getData();
+            final boolean isExport = requestCode == REQUEST_MODEL_EXPORT;
+            new Thread(() -> {
+                Map<String, Object> r;
+                OfflineAi.M mm = isExport ? ModelBackup.fromKey(mkey) : null;
+                if (isExport) {
+                    if (mm == null) { r = new HashMap<>(); r.put("ok", false); r.put("error", "نموذج غير معروف"); }
+                    else r = ModelBackup.exportTo(this, mm, mu);
+                } else r = ModelBackup.importFrom(this, mu);
+                final Map<String, Object> fr = r;
+                runOnUiThread(() -> cb.success(fr));
+            }).start();
+            return;
+        }
         if (requestCode == REQUEST_PICK_ADHAN) {
             MethodChannel.Result cb = pendingAdhanResult; pendingAdhanResult = null;
             if (cb == null) return;
