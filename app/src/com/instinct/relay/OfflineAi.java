@@ -48,6 +48,33 @@ public class OfflineAi {
         new M("gemma1b", "Gemma 3 1B", "رخصة Gemma (شروط جوجل للاستخدام). أفضل من 270M بالعربية، بياخذ ذاكرة أكثر.",
             "https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf",
             "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135", "gguf", 806),
+        new M("qwen3_4b", "Qwen3 4B (متوسط)", "نموذج متوسط من علي بابا. أفضل بكثير من النماذج الصغيرة وعربيته مقبولة. بياخذ حوالي 4 جيجا رام. يشتغل على جوالات 8 جيجا.",
+            "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf",
+            "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5", "gguf", 2497),
+        new M("qwen3_8b", "Qwen3 8B (قوي)", "نموذج قوي. بياخذ حوالي 7 جيجا رام وبطيء (تقديراً 4 إلى 8 كلمات بالثانية، ما انقاس). مناسب لجوال 12 جيجا فقط.",
+            "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/7c41481f57cb95916b40956ab2f0b139b296d974/Qwen3-8B-Q4_K_M.gguf",
+            "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785", "gguf", 5028),
+        new M("qwen3_14b", "Qwen3 14B (الأقوى، ثقيل جداً)", "الأقوى، لكن يحتاج حوالي 11 جيجا رام. على جوال 12 جيجا ممكن يسكّر التطبيق أو يتأخر كثير. جرّبه على مسؤوليتك.",
+            "https://huggingface.co/Qwen/Qwen3-14B-GGUF/resolve/530227a7d994db8eca5ab5ced2fb692b614357fd/Qwen3-14B-Q4_K_M.gguf",
+            "500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0", "gguf", 9002),
+        new M("hermes3_3b", "Nous Hermes 3 (3B، متوسط)", "نموذج هيرميس من Nous Research على Llama 3.2. متوسط الحجم وسريع. عربيته محدودة. بياخذ حوالي 3.5 جيجا رام.",
+            "https://huggingface.co/NousResearch/Hermes-3-Llama-3.2-3B-GGUF/resolve/3cd927095d8cbab12c743f932aa63b6f7bbfa141/Hermes-3-Llama-3.2-3B.Q4_K_M.gguf",
+            "91776fe0f6cd7483d9d5e06162fdd1f8f0262c15ced269791b4d96a655e8a5a2", "gguf", 2019),
+        new M("hermes3_8b", "Nous Hermes 3 (8B، قوي)", "هيرميس 3 القوي على Llama 3.1. بياخذ حوالي 7 جيجا رام. مناسب لجوال 12 جيجا فقط.",
+            "https://huggingface.co/NousResearch/Hermes-3-Llama-3.1-8B-GGUF/resolve/307a5dfb59aa38d88b6cfd32f44b8ad7c1da9fb8/Hermes-3-Llama-3.1-8B.Q4_K_M.gguf",
+            "d4403ce5a6e930f4c2509456388c20d633a15ff08dd52ef3b142ff1810ec3553", "gguf", 4921),
+        new M("hermes4_14b", "Nous Hermes 4 (14B، ثقيل جداً)", "هيرميس 4 مبني على Qwen3 14B. يحتاج حوالي 11 جيجا رام: على جوال 12 جيجا ممكن يسكّر التطبيق. جرّبه على مسؤوليتك.",
+            "https://huggingface.co/bartowski/NousResearch_Hermes-4-14B-GGUF/resolve/0693c8f45031215d6734406947e6b43d1b3ee0de/NousResearch_Hermes-4-14B-Q4_K_M.gguf",
+            "7ad9be1e446e3da0c149fdf55284c90be666d3e13c6e2581587853f4f9538073", "gguf", 9002),
+        new M("glm4_9b", "GLM-4 9B (قوي)", "نموذج GLM من Zhipu. بياخذ حوالي 8 جيجا رام. مناسب لجوال 12 جيجا فقط. ما انجرّب على جوال.",
+            "https://huggingface.co/bartowski/THUDM_GLM-4-9B-0414-GGUF/resolve/211924cd949e153b1017ed635e5b127d0b594e6f/THUDM_GLM-4-9B-0414-Q4_K_M.gguf",
+            "2b95f0b88eca423bfb874c4f8e7b9574ec76acab2befd272076e8a8dce31216a", "gguf", 6167),
+        new M("glmedge_4b", "GLM-Edge 4B (متوسط)", "GLM-Edge من Zhipu. أقدم وأضعف، طول المحادثة قصير (حوالي 3 آلاف كلمة) وعربيته ضعيفة. بياخذ حوالي 4 جيجا رام.",
+            "https://huggingface.co/zai-org/glm-edge-4b-chat-gguf/resolve/e168d9e95cf9af8bfbe54e04df7123516a51415d/ggml-model-Q4_K_M.gguf",
+            "8868cf22ae605bb294e40bfcb8924d94368e8c9f8741c4aedf21ecece7b1bdb1", "gguf", 2627),
+        new M("moonlight16", "Kimi Moonlight 16B-A3B (ثقيل جداً)", "نموذج من Moonshot (شركة Kimi). هذا الأصغر المفتوح، وهو حجم 16 مليار مع 3 مليار نشطة. الملف 10.5 جيجا وكله لازم يكون بالذاكرة، فعلى جوال 12 جيجا غالباً يسكّر التطبيق. جرّبه على مسؤوليتك. نص فقط.",
+            "https://huggingface.co/gabriellarson/Moonlight-16B-A3B-Instruct-GGUF/resolve/6e9f9f427482f8231466c200351d0f4d28e9f6de/Moonlight-16B-A3B-Instruct-Q4_K_M.gguf",
+            "2b113655999f11730a6dc31b7ba93463e6523a323f46074b01c55d96101df360", "gguf", 10541),
         // Vision (image understanding): each model is two files, the language model and its mmproj. Apache-2.0, ggml-org.
         new M("v256", "SmolVLM 256M (نموذج)", "", "https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/main/SmolVLM-256M-Instruct-Q8_0.gguf",
             "2a31195d3769c0b0fd0a4906201666108834848db768af11de1d2cef7cd35e65", "vgguf", 176),
@@ -62,6 +89,23 @@ public class OfflineAi {
         new M("v22p", "SmolVLM2 2.2B (مُسقِط الصورة)", "", "https://huggingface.co/ggml-org/SmolVLM2-2.2B-Instruct-GGUF/resolve/main/mmproj-SmolVLM2-2.2B-Instruct-Q8_0.gguf",
             "ae07ea1facd07dd3230c4483b63e8cda96c6944ad2481f33d531f79e892dd024", "vgguf", 593)
     };
+    /** Licence text, link and RAM gate for the big chat models. A model not listed here has no special gate. minRamMb is total phone RAM; the check keeps 10% tolerance (a 12 GB phone reports about 11.2 GB). */
+    static final class Info { final String license, url; final int minRamMb; Info(String l, String u, int r) { license = l; url = u; minRamMb = r; } }
+    static Info info(String id) {
+        switch (id) {
+            case "qwen3_4b": return new Info("Apache-2.0", "https://huggingface.co/Qwen/Qwen3-4B-GGUF", 6000);
+            case "qwen3_8b": return new Info("Apache-2.0", "https://huggingface.co/Qwen/Qwen3-8B-GGUF", 10000);
+            case "qwen3_14b": return new Info("Apache-2.0", "https://huggingface.co/Qwen/Qwen3-14B-GGUF", 15000);
+            case "hermes3_3b": return new Info("Llama 3.2 Community License", "https://www.llama.com/llama3_2/license/", 6000);
+            case "hermes3_8b": return new Info("Llama 3.1 Community License", "https://www.llama.com/llama3_1/license/", 10000);
+            case "hermes4_14b": return new Info("Apache-2.0", "https://huggingface.co/NousResearch/Hermes-4-14B", 15000);
+            case "glm4_9b": return new Info("MIT", "https://huggingface.co/zai-org/GLM-4-9B-0414", 10000);
+            case "glmedge_4b": return new Info("GLM-Edge License", "https://huggingface.co/zai-org/glm-edge-4b-chat-gguf/blob/main/LICENSE", 6000);
+            case "moonlight16": return new Info("MIT", "https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct", 15000);
+            default: return null;
+        }
+    }
+
     static M byId(String id) { for (M m : MODELS) if (m.id.equals(id)) return m; return null; }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("settings", Context.MODE_PRIVATE); }
@@ -270,13 +314,17 @@ public class OfflineAi {
             }
             int n = history.size() + 2;
             String[] roles = new String[n], cs = new String[n];
-            roles[0] = "system"; cs[0] = SYSTEM + LocalMemory.promptBlock(ctx);
+            roles[0] = "system"; cs[0] = SYSTEM + LocalMemory.promptBlock(ctx) + (thinker(want) ? " /no_think" : "");
             for (int i = 0; i < history.size(); i++) { roles[i + 1] = history.get(i)[0]; cs[i + 1] = history.get(i)[1]; }
             roles[n - 1] = "user"; cs[n - 1] = userText;
             final StringBuilder cur = new StringBuilder(); final StringBuilder all = new StringBuilder();
-            byte[] r = Native.llmChatStream(llm, roles, cs, 200, 0.6f, new Native.Cb() { @Override public void piece(byte[] b) {
+            final StringBuilder raw = new StringBuilder(); final int[] em = {0};
+            byte[] r = Native.llmChatStream(llm, roles, cs, maxTokens(want), 0.6f, new Native.Cb() { @Override public void piece(byte[] b) {
                 try {
-                    String t = new String(b, "UTF-8").replaceAll("[*#`_>{}\\[\\]]+", "");
+                    raw.append(new String(b, "UTF-8"));
+                    String vis = visible(raw.toString());
+                    if (vis.length() <= em[0]) return;
+                    String t = vis.substring(em[0]).replaceAll("[*#`_>{}\\[\\]]+", ""); em[0] = vis.length();
                     cur.append(t); all.append(t);
                     int cut = -1;
                     for (int i = 0; i < cur.length(); i++) {
@@ -295,6 +343,24 @@ public class OfflineAi {
             return t;
         }
     }
+
+    /** Reasoning models (Qwen3, Hermes 4, Moonlight does not) write <think>..</think> first. We ask for no thinking and still strip any block so it is never spoken or shown. */
+    static boolean thinker(String id) { return id != null && (id.startsWith("qwen3") || id.startsWith("hermes4")); }
+    static int maxTokens(String id) { return thinker(id) ? 320 : 200; }
+    static String visible(String raw) {
+        StringBuilder o = new StringBuilder(); int i = 0;
+        while (i < raw.length()) {
+            int a = raw.indexOf("<think>", i);
+            if (a < 0) { o.append(raw, i, raw.length()); break; }
+            o.append(raw, i, a);
+            int b = raw.indexOf("</think>", a);
+            if (b < 0) return o.toString().trim().isEmpty() ? "" : o.toString();
+            i = b + 8;
+        }
+        String r = o.toString();
+        for (int k = 6; k >= 1; k--) if (r.endsWith("<think>".substring(0, k))) { r = r.substring(0, r.length() - k); break; }
+        return r.replaceFirst("^\\s+", "");
+    }
     static final String SYSTEM = "أنت فينكس، مساعد صوتي بيحكي بالعربية البسيطة. جاوب بجملة أو جملتين قصيرتين، بدون قوائم ولا رموز. إذا ما بتعرف قول ما بعرف. ما بتقدر تنفذ أي شي على الجوال، بس بتجاوب.";
 
     /** Blocking. Text only. Throws with a short readable reason. */
@@ -312,11 +378,11 @@ public class OfflineAi {
             }
             int n = history.size() + 2;
             String[] roles = new String[n], cs = new String[n];
-            roles[0] = "system"; cs[0] = SYSTEM + LocalMemory.promptBlock(ctx);
+            roles[0] = "system"; cs[0] = SYSTEM + LocalMemory.promptBlock(ctx) + (thinker(want) ? " /no_think" : "");
             for (int i = 0; i < history.size(); i++) { roles[i + 1] = history.get(i)[0]; cs[i + 1] = history.get(i)[1]; }
             roles[n - 1] = "user"; cs[n - 1] = userText;
-            byte[] r = Native.llmChat(llm, roles, cs, 200, 0.6f);
-            String t = r == null ? "" : new String(r, "UTF-8").replaceAll("[*#`_>{}\\[\\]]+", "").trim();
+            byte[] r = Native.llmChat(llm, roles, cs, maxTokens(want), 0.6f);
+            String t = r == null ? "" : visible(new String(r, "UTF-8")).replaceAll("[*#`_>{}\\[\\]]+", "").trim();
             if (t.length() == 0) throw new Exception("جواب فاضي");
             return t;
         }

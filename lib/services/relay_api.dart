@@ -88,10 +88,12 @@ class RelayApi {
   static Future<Map<String, dynamic>> modelsState() async =>
       _map(await _channel.invokeMethod<Object?>('modelsState'));
 
-  static Future<String> modelAction(String action, String key) async =>
+  /// accepted: pass true only after the user saw the licence dialog (big chat models answer 'licence_required' otherwise).
+  static Future<String> modelAction(String action, String key, {bool accepted = false}) async =>
       (await _channel.invokeMethod<String>('modelAction', {
         'action': action,
         'key': key,
+        if (accepted) 'accepted': true,
       })) ??
       '';
 

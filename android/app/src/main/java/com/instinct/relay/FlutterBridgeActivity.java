@@ -853,7 +853,17 @@ public class FlutterBridgeActivity extends FlutterActivity {
             if ("vgguf".equals(m.kind)) continue;
             boolean inst = OfflineAi.installed(this, m);
             boolean llm = "gguf".equals(m.kind);
-            list.add(modelEntry("ai:" + m.id, m.id, llm ? "chat" : "asr", m.label, m.desc, m.mb, inst, llm && inst && m.id.equals(chosenLlm), llm, OfflineAi.partOf(this, m)));
+            Map<String, Object> me = modelEntry("ai:" + m.id, m.id, llm ? "chat" : "asr", m.label, m.desc, m.mb, inst, llm && inst && m.id.equals(chosenLlm), llm, OfflineAi.partOf(this, m));
+            OfflineAi.Info inf = OfflineAi.info(m.id);
+            if (inf != null) { // big chat models: licence must be shown and accepted, RAM is a warning the user can override
+                android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+                ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi);
+                long totalMb = mi.totalMem / 1048576L;
+                me.put("license", inf.license); me.put("licenseUrl", inf.url); me.put("needsAccept", true);
+                me.put("minRamMb", inf.minRamMb); me.put("deviceRamMb", (int) totalMb); me.put("availRamMb", (int) (mi.availMem / 1048576L));
+                me.put("ramOk", totalMb >= (inf.minRamMb * 9L) / 10L); // false = show the warning with "continue anyway", never a hard block
+            }
+            list.add(me);
         }
         String chosenVis = VisionAi.chosen(this);
         for (String[] t : VisionAi.TIERS) {
@@ -962,6 +972,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
             case "download":
                 if (!OfflineVoice.online(this)) { result.success("لا يوجد اتصال بالإنترنت للتنزيل"); return; }
                 ModelDl.lastNotes.remove(key);
+                if (isAi && OfflineAi.info(id) != null && !Boolean.TRUE.equals(call.argument("accepted"))) { result.success("licence_required"); return; } // big models: the user must see and accept the licence first
                 if (isAi) OfflineAi.download(this, id); else OfflineVoice.download(this, id);
                 result.success("ok");
                 break;
