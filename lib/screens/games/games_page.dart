@@ -6,6 +6,7 @@ import '../../services/games/game_brain.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui_kit.dart';
 import 'bingo_page.dart';
+import 'dama_page.dart';
 import 'hangman_page.dart';
 import 'riddles_page.dart';
 import 'rps_page.dart';
@@ -199,6 +200,16 @@ class GamesPage extends StatelessWidget {
           title: 'حجرة ورقة مقص',
           subtitle: 'أفضل من 3 · خفيفة وسريعة',
           child: RpsPage(points: points, makeBrain: makeBrain),
+        ),
+        _gameTile(
+          context,
+          p,
+          key: const Key('games_dama'),
+          icon: Icons.grid_on_rounded,
+          color: p.emerald,
+          title: 'ضاما',
+          subtitle: 'قواعد كاملة · محرّك محلي بدون موديل',
+          child: DamaPage(points: points),
         ),
         const SizedBox(height: 6),
         Text(

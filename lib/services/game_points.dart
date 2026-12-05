@@ -67,3 +67,6 @@ const kChainWordPoints = 2;
 const kChainRoundPoints = 15;
 const kTwentyQWinPoints = 20;
 const kRpsMatchPoints = 5;
+
+/// ضاما points by difficulty (local alpha-beta engine, depth 1/3/5).
+const kDamaWinPoints = {'easy': 20, 'medium': 40, 'hard': 70};
