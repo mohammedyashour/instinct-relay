@@ -36,6 +36,7 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
   bool _refreshing = false;
   bool _checkingLink = true;
   bool _linked = false;
+  bool _linkDone = false;
 
   @override
   void initState() {
@@ -72,37 +73,66 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
     super.dispose();
   }
 
-  /// The QR is short-lived and single-use: while Instinct has not consumed it, a new one replaces it every minute (the old one dies);
+  /// The QR is short-lived and single-use: while Instinct has not consumed it, a new one replaces it every 5 minutes (the old one dies);
   /// once consumed the rotation stops. Leaving the page stops it too and the phone revokes the pending code by itself.
+  /// Hard rule: a newer token is never issued once the link is confirmed - the
+  /// live link state is checked right before every re-issue, because a pending
+  /// flag can stay true for a few seconds after redemption.
   void _startRotation() {
     _rotate?.cancel();
     _left = _lifeSec;
-    _rotate = Timer.periodic(const Duration(seconds: 1), (_) async {
-      if (!mounted || _refreshing) return;
-      setState(() => _left = _left > 0 ? _left - 1 : 0);
-      // every 3 s: has Instinct redeemed the code (or has it died)?
-      if (_left % 3 != 0 && _left > 0) return;
+    _rotate = Timer.periodic(const Duration(seconds: 1), (_) => _tickRotation());
+  }
+
+  void _finishLinked() {
+    _linkDone = true;
+    _rotate?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _blob = null;
+      _qrPng = null;
+      _isError = false;
+      _message = 'تم الربط مع إنستينكت.';
+    });
+  }
+
+  Future<void> _tickRotation() async {
+    if (!mounted || _refreshing || _linkDone) return;
+    setState(() => _left = _left > 0 ? _left - 1 : 0);
+    // every 3 s: has Instinct redeemed the code (or has it died)?
+    if (_left % 3 != 0 && _left > 0) return;
+    _refreshing = true;
+    try {
       final pending = await RelayApi.bootPending().catchError((_) => false);
-      if (!mounted) return;
+      if (!mounted || _linkDone) return;
       if (!pending) {
         _rotate?.cancel();
         final st = await RelayApi.linkState().catchError((_) => 'none');
-        if (!mounted) return;
-        setState(() {
-          _blob = null;
-          _qrPng = null;
-          _isError = st != 'linked';
-          _message = st == 'linked'
-              ? 'تم الربط مع إنستينكت.'
-              : 'ما اكتمل الربط: الرمز انتهى قبل ما تستلمه إنستينكت. أنشئ رمزاً جديداً وأرسله.';
-        });
+        if (!mounted || _linkDone) return;
+        if (st == 'linked') {
+          _finishLinked();
+        } else {
+          setState(() {
+            _blob = null;
+            _qrPng = null;
+            _isError = true;
+            _message =
+                'ما اكتمل الربط: الرمز انتهى قبل ما تستلمه إنستينكت. أنشئ رمزاً جديداً وأرسله.';
+          });
+        }
         return;
       }
       if (_left > 0) return;
-      _refreshing = true;
+      // About to issue a newer token: re-read the live link state first so a
+      // just-completed link is never killed by a rotation.
+      final st = await RelayApi.linkState().catchError((_) => 'unknown');
+      if (!mounted || _linkDone) return;
+      if (st == 'linked') {
+        _finishLinked();
+        return;
+      }
       final res = await RelayApi.accountAction('link');
-      _refreshing = false;
-      if (!mounted || res['ok'] != true) return;
+      if (!mounted || _linkDone || res['ok'] != true) return;
       final raw = res['qrPng'];
       Uint8List? bytes;
       if (raw is Uint8List) {
@@ -115,7 +145,9 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
         _qrPng = bytes;
         _left = _lifeSec;
       });
-    });
+    } finally {
+      _refreshing = false;
+    }
   }
 
   Future<void> _generateQr() async {
@@ -125,6 +157,13 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
       _message = null;
       _isError = false;
     });
+    final st = await RelayApi.linkState().catchError((_) => 'unknown');
+    if (!mounted) return;
+    if (st == 'linked') {
+      setState(() => _busy = false);
+      _finishLinked();
+      return;
+    }
     final res = await RelayApi.accountAction('link');
     if (!mounted) return;
     final rawPng = res['qrPng'];

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -114,82 +115,7 @@ class _AccountPageState extends State<AccountPage> {
       }
       await showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('رمز QR لربط إنستينكت'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'أرسل صورة رمز QR إلى محادثة إنستينكت على واتساب ليتم الربط ويستطيع تنفيذ أوامرك.',
-                  style: TextStyle(fontSize: 13, height: 1.45),
-                ),
-                const SizedBox(height: 14),
-                if (qrBytes != null)
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Image.memory(
-                        qrBytes,
-                        width: 190,
-                        height: 190,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  )
-                else
-                  SelectableText(
-                    blob,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: () async {
-                    final ok = await RelayApi.sharePairQrWhatsApp(blob);
-                    if (!ok && mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'تعذّر فتح واتساب مباشرة، انسخ الرمز يدوياً.',
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.send_rounded),
-                  label: const Text('إرسال QR إلى واتساب'),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إغلاق'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: blob));
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('تم نسخ رمز الربط')),
-                  );
-                }
-              },
-              icon: const Icon(Icons.copy_rounded, size: 17),
-              label: const Text('نسخ'),
-            ),
-          ],
-        ),
+        builder: (ctx) => _PairQrDialog(blob: blob, qrBytes: qrBytes),
       );
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -601,6 +527,146 @@ class _ProfileInfoLine extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// QR link dialog. The code is issued once when the dialog opens and is never
+/// re-issued from here; the dialog watches the live link state and closes
+/// itself as soon as the link is confirmed.
+class _PairQrDialog extends StatefulWidget {
+  const _PairQrDialog({required this.blob, required this.qrBytes});
+
+  final String blob;
+  final Uint8List? qrBytes;
+
+  @override
+  State<_PairQrDialog> createState() => _PairQrDialogState();
+}
+
+class _PairQrDialogState extends State<_PairQrDialog> {
+  Timer? _watch;
+  bool _linked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _watch = Timer.periodic(const Duration(seconds: 3), (_) async {
+      final st = await RelayApi.linkState().catchError((_) => 'unknown');
+      if (!mounted || _linked) return;
+      if (st == 'linked') {
+        setState(() => _linked = true);
+        _watch?.cancel();
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        if (mounted) Navigator.of(context).pop();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _watch?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('رمز QR لربط إنستينكت'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'أرسل صورة رمز QR إلى محادثة إنستينكت على واتساب ليتم الربط ويستطيع تنفيذ أوامرك.',
+              style: TextStyle(fontSize: 13, height: 1.45),
+            ),
+            const SizedBox(height: 14),
+            if (widget.qrBytes != null)
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Image.memory(
+                    widget.qrBytes!,
+                    width: 190,
+                    height: 190,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              )
+            else
+              SelectableText(
+                widget.blob,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontFamily: 'monospace',
+                ),
+              ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (_linked) ...[
+                  const Icon(Icons.check_circle_rounded, color: Color(0xFF0E8F68), size: 18),
+                  const SizedBox(width: 6),
+                  const Text('تم الربط مع إنستينكت', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                ] else ...[
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text('بانتظار استلام إنستينكت للرمز…', style: TextStyle(fontSize: 12.5)),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _linked
+                  ? null
+                  : () async {
+                      final ok = await RelayApi.sharePairQrWhatsApp(widget.blob);
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'تعذّر فتح واتساب مباشرة، انسخ الرمز يدوياً.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+              icon: const Icon(Icons.send_rounded),
+              label: const Text('إرسال QR إلى واتساب'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إغلاق'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: widget.blob));
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('تم نسخ رمز الربط')),
+              );
+              Navigator.pop(context);
+            }
+          },
+          icon: const Icon(Icons.copy_rounded, size: 17),
+          label: const Text('نسخ'),
+        ),
+      ],
     );
   }
 }
