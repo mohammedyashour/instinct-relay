@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:instinct_relay/screens/mobile_code_agent_page.dart';
+import 'package:instinct_relay/services/agent_model_pick.dart';
 import 'package:instinct_relay/services/code_agent.dart';
 import 'package:instinct_relay/services/code_ai.dart';
 import 'package:instinct_relay/services/code_workspace.dart';
@@ -278,18 +279,41 @@ void main() {
     },
   );
 
-  test(
-    'project mode: no file list -> clear message, nothing written',
-    () async {
-      final s = MemoryCodeStore();
-      final r = mk(s, [
-        [const AiText('hello')],
-      ]);
-      await r.send('make a website');
-      expect(r.activities.any((a) => a.kind == ActKind.blocked), isTrue);
-      expect(await s.list(), isEmpty);
-    },
-  );
+  test('project mode: no file list after a nudge -> raw chat + retry, nothing written', () async {
+    final s = MemoryCodeStore();
+    final be = FakeCodeChatBackend([
+      [const AiText('hello')],
+    ]);
+    final r = CodeAgentRunner(
+      store: s,
+      backend: be,
+      permissions: CodeAgentPermissions(),
+    );
+    await r.send('make a website');
+    // asked twice: the list request, then a one-time format nudge
+    expect(be.calls, 2);
+    expect(
+      r.messages.any(
+        (m) => m.role == 'user' && m.text.contains('only a list of file names'),
+      ),
+      isTrue,
+    );
+    expect(await s.list(), isEmpty);
+    expect(r.filePlan, isEmpty);
+    expect(r.activities.any((a) => a.kind == ActKind.blocked), isFalse);
+    expect(
+      r.activities.any(
+        (a) => a.kind == ActKind.say && a.text.contains('hello'),
+      ),
+      isTrue,
+    );
+    expect(
+      r.activities.any(
+        (a) => a.kind == ActKind.retry && a.state == ActState.pending,
+      ),
+      isTrue,
+    );
+  });
 
   test(
     'suggestion is never auto-saved; save uses chosen name + undo',
@@ -355,5 +379,156 @@ void main() {
     expect(validProjectName('../x'), isFalse);
     expect(validProjectName('a/b'), isFalse);
     expect(validProjectName(''), isFalse);
+  });
+
+  test(
+    'unreadable twice: raw shown as chat, retry offered, nothing written',
+    () async {
+      final s = MemoryCodeStore();
+      final r = mk(s, [
+        [const AiUnreadable('<<file path="a.dar')],
+        [const AiUnreadable('<<file path="a.dar')],
+      ]);
+      await r.send('add a button');
+      expect(await s.list(), isEmpty);
+      final retry = r.activities.where((a) => a.kind == ActKind.retry).single;
+      expect(retry.state, ActState.pending);
+      expect(
+        r.activities.any(
+          (a) => a.kind == ActKind.say && a.text.contains('<<file'),
+        ),
+        isTrue,
+      );
+      expect(r.activities.any((a) => a.kind == ActKind.error), isFalse);
+    },
+  );
+
+  test('recovers after one unreadable reply', () async {
+    final s = MemoryCodeStore();
+    final r = mk(s, [
+      [const AiUnreadable('<<file path="a.da')],
+      [const AiEditProposal('a.dart', 'ok'), const AiText('تم')],
+    ]);
+    await r.send('add a button');
+    expect(await s.read('a.dart'), 'ok');
+    expect(r.activities.any((a) => a.kind == ActKind.retry), isFalse);
+    // the nudge went to the model between the two tries
+    expect(
+      r.messages.any(
+        (m) => m.role == 'user' && m.text.contains('could not be read'),
+      ),
+      isTrue,
+    );
+  });
+
+  test(
+    'project plan unreadable twice: no files, no plan, retry offered',
+    () async {
+      final s = MemoryCodeStore();
+      final r = mk(s, [
+        [const AiUnreadable('<<file path="x.ht')],
+        [const AiUnreadable('<<file path="x.ht')],
+      ]);
+      await r.send('make a website');
+      expect(await s.list(), isEmpty);
+      expect(r.filePlan, isEmpty);
+      expect(
+        r.activities.any(
+          (a) => a.kind == ActKind.retry && a.state == ActState.pending,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test('retryLast sends the same prompt again after a model switch', () async {
+    final s = MemoryCodeStore();
+    final be = FakeCodeChatBackend([
+      [const AiUnreadable('<<file path="a.da')],
+      [const AiUnreadable('<<file path="a.da')],
+      [const AiEditProposal('a.dart', 'ok'), const AiText('تم')],
+    ]);
+    final r = CodeAgentRunner(
+      store: s,
+      backend: be,
+      permissions: CodeAgentPermissions(),
+    );
+    await r.send('add a button');
+    expect(be.calls, 2);
+    await r.retryLast();
+    expect(be.calls, 3);
+    expect(await s.read('a.dart'), 'ok');
+    expect(
+      r.activities.where((a) => a.kind == ActKind.retry).single.state,
+      ActState.done,
+    );
+  });
+
+  testWidgets('page: retry card offers the bigger installed model', (t) async {
+    final projects = MemoryCodeProjects();
+    final be = FakeCodeChatBackend([
+      [const AiUnreadable('<<file path="a.da')],
+      [const AiUnreadable('<<file path="a.da')],
+      [const AiEditProposal('a.txt', 'ok'), const AiText('تم')],
+    ]);
+    String? switched;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [RelayPalette.dark]),
+        home: Scaffold(
+          body: MobileCodeAgentPage(
+            projects: projects,
+            backend: be,
+            permissions: CodeAgentPermissions(),
+            installedModels: [
+              InstalledLlm('m1b', 'Gemma 1B', 1, 0),
+              InstalledLlm('qwen14b', 'Qwen 14B', 14, 0),
+            ],
+            currentModelKey: 'm1b',
+            onSwitchModel: (k) => switched = k,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('ag_input')), 'add a button');
+    await t.tap(find.byKey(const Key('ag_send')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('ag_retry_bigger')), findsOneWidget);
+    expect(find.text('جرّب بـ Qwen 14B (كبير، ممكن يبطّئ)'), findsOneWidget);
+    await t.tap(find.byKey(const Key('ag_retry_bigger')));
+    await t.pumpAndSettle();
+    expect(switched, 'qwen14b');
+    final store = await projects.open('my_project');
+    expect(await store.read('a.txt'), 'ok');
+  });
+
+  testWidgets('page: no bigger model -> models page button instead', (t) async {
+    var opened = false;
+    final be = FakeCodeChatBackend([
+      [const AiUnreadable('<<file path="a.da')],
+      [const AiUnreadable('<<file path="a.da')],
+    ]);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [RelayPalette.dark]),
+        home: Scaffold(
+          body: MobileCodeAgentPage(
+            projects: MemoryCodeProjects(),
+            backend: be,
+            permissions: CodeAgentPermissions(),
+            onOpenModels: () => opened = true,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('ag_input')), 'add a button');
+    await t.tap(find.byKey(const Key('ag_send')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('ag_retry_models')), findsOneWidget);
+    await t.tap(find.byKey(const Key('ag_retry_models')));
+    await t.pumpAndSettle();
+    expect(opened, isTrue);
   });
 }

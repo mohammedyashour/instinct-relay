@@ -43,6 +43,13 @@ class AiSaveSuggestion extends CodeAiEvent {
   final bool maybeIncomplete;
 }
 
+/// The reply could not be read safely. Carries the raw text; nothing from it
+/// is executed.
+class AiUnreadable extends CodeAiEvent {
+  const AiUnreadable(this.raw);
+  final String raw;
+}
+
 /// How much the model has written so far (reply is parsed when it ends).
 class AiProgress extends CodeAiEvent {
   const AiProgress(this.chars);

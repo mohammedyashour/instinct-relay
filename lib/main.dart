@@ -28,6 +28,7 @@ import 'screens/steps_page.dart';
 import 'screens/image_gen_page.dart';
 import 'screens/image_studio_page.dart';
 import 'screens/interests_page.dart';
+import 'services/agent_model_pick.dart';
 import 'services/interests.dart';
 import 'services/steps_goal.dart';
 import 'dart:io' show Directory;
@@ -374,8 +375,8 @@ class _RelayShellState extends State<RelayShell> {
       'models' => ModelsPage(onBack: () => _go('settings')),
       'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
       'images' => ImageStudioPage(onBack: () => _go('home')),
-      'code' => _CodeAiHost(onBack: () => _go('home'), modelLabel: (_data['chosenLlmLabel'] ?? _data['chosenLlm'])?.toString() ?? '', modelParamsB: (_data['chosenLlmParamsB'] as num?)?.toDouble(), onOpenModels: () => _go('models')),
-      'codeai' => _CodeAiHost(onBack: () => _go('code'), modelLabel: (_data['chosenLlmLabel'] ?? _data['chosenLlm'])?.toString() ?? '', modelParamsB: (_data['chosenLlmParamsB'] as num?)?.toDouble(), onOpenModels: () => _go('models')),
+      'code' => _CodeAiHost(onBack: () => _go('home'), modelLabel: (_data['chosenLlmLabel'] ?? _data['chosenLlm'])?.toString() ?? '', modelKey: _data['chosenLlm']?.toString() ?? '', modelParamsB: (_data['chosenLlmParamsB'] as num?)?.toDouble(), onOpenModels: () => _go('models')),
+      'codeai' => _CodeAiHost(onBack: () => _go('code'), modelLabel: (_data['chosenLlmLabel'] ?? _data['chosenLlm'])?.toString() ?? '', modelKey: _data['chosenLlm']?.toString() ?? '', modelParamsB: (_data['chosenLlmParamsB'] as num?)?.toDouble(), onOpenModels: () => _go('models')),
       'xiaomi' => XiaomiSetupPage(onBack: () => _go('settings')),
       'selftest' => SelfTestPage(onBack: () => _go('settings')),
       'receipts' => ReceiptViewPage(onBack: () => _go('log')),
@@ -762,9 +763,10 @@ class _CodeHostState extends State<_CodeHost> {
 
 /// Host for the Mobile Code AI assistant page (phase 2). Backend is the scripted Fake until the native streaming call lands; then it swaps to the offline model, no cloud.
 class _CodeAiHost extends StatefulWidget {
-  const _CodeAiHost({required this.onBack, this.modelLabel = '', this.modelParamsB, this.onOpenModels});
+  const _CodeAiHost({required this.onBack, this.modelLabel = '', this.modelKey = '', this.modelParamsB, this.onOpenModels});
   final VoidCallback onBack;
   final String modelLabel;
+  final String modelKey;
   final double? modelParamsB;
   final VoidCallback? onOpenModels;
   @override
@@ -776,7 +778,29 @@ class _CodeAiHostState extends State<_CodeAiHost> {
   final CodeSessionStore _sessions = CodeSessionStore();
   final CodeAgentPermissions _perms = CodeAgentPermissions();
   // Offline-only backend on the downloaded chat model; swaps to Fake only in tests. The Java half (codeAiStart/codeAiCancel/codeAiEvent) lands in v143.
-  late final CodeChatBackend _backend = NativeCodeChatBackend(label: widget.modelLabel.isEmpty ? 'الموديل المحلي' : widget.modelLabel);
+  CodeChatBackend _backend = NativeCodeChatBackend(label: widget.modelLabel.isEmpty ? 'الموديل المحلي' : widget.modelLabel);
+  List<InstalledLlm> _installed = const [];
+  String? _currentKey;
+  String? _userKey;
+  @override
+  void initState() {
+    super.initState();
+    RelayApi.modelsState().then((st) {
+      if (!mounted) return;
+      final list = parseInstalledLlms(st);
+      final pick = pickAgentModel(list, userKey: _userKey, chatKey: widget.modelKey.isEmpty ? null : widget.modelKey);
+      setState(() {
+        _installed = list;
+        if (pick != null) _useModel(pick);
+      });
+    }).catchError((_) {});
+  }
+
+  void _useModel(InstalledLlm m) {
+    _currentKey = m.key;
+    _backend = NativeCodeChatBackend(label: m.label, modelKey: m.key);
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<String>(
@@ -791,6 +815,13 @@ class _CodeAiHostState extends State<_CodeAiHost> {
           backend: _backend,
           permissions: _perms,
           modelParamsB: widget.modelParamsB,
+          installedModels: _installed,
+          currentModelKey: _currentKey ?? (widget.modelKey.isEmpty ? null : widget.modelKey),
+          onSwitchModel: (k) {
+            for (final m in _installed) {
+              if (m.key == k) setState(() { _userKey = k; _useModel(m); });
+            }
+          },
           onOpenModels: widget.onOpenModels,
           onBack: widget.onBack,
         );

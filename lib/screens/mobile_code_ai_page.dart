@@ -216,6 +216,8 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
                 );
               case AiProgress():
                 break;
+              case AiUnreadable():
+                list.add(_Item('ai', text: e.raw));
               case AiDone():
                 break;
             }

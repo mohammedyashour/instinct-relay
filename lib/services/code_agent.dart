@@ -10,6 +10,7 @@ const kAgentMaxSteps = 6;
 
 enum ActKind {
   suggest,
+  retry,
   user,
   say,
   read,
@@ -71,7 +72,9 @@ class CodeAgentRunner extends ChangeNotifier {
   });
 
   final CodeStore store;
-  final CodeChatBackend backend;
+
+  /// Swappable (e.g. after the user picks a bigger installed model).
+  CodeChatBackend backend;
   final CodeAgentPermissions permissions;
   final bool allowCloud;
   final int maxSteps;
@@ -82,6 +85,7 @@ class CodeAgentRunner extends ChangeNotifier {
   bool? projectOverride;
   List<PlanItem> filePlan = [];
   int progressChars = 0;
+  String? _unreadableRaw;
 
   final List<CodeAiMessage> messages = [];
   final List<Activity> activities = [];
@@ -141,8 +145,8 @@ class CodeAgentRunner extends ChangeNotifier {
       while (!_stop && step < maxSteps) {
         step++;
         notifyListeners();
-        final again = await _turn(run);
-        if (!again) break;
+        final again = await _readableTurn(run);
+        if (again != true) break;
       }
       if (!_stop && step >= maxSteps) {
         _add(
@@ -171,9 +175,34 @@ class CodeAgentRunner extends ChangeNotifier {
       ),
     );
     final planText = StringBuffer();
-    await _turn(run, collect: planText);
-    if (_stop) return;
-    final items = parsePlanList(planText.toString(), valid: _okPath);
+    final first = await _readableTurn(run, collect: planText);
+    if (first == null || _stop) return;
+    var items = parsePlanList(planText.toString(), valid: _okPath);
+    if (items.isEmpty &&
+        run.changes.isEmpty &&
+        !activities.any((a) => a.run == run.id && a.kind == ActKind.suggest)) {
+      // No list: one more try with a clear nudge before giving up.
+      messages.add(
+        const CodeAiMessage(
+          'user',
+          'I need only a list of file names. Reply like: "- index.html: the page". No code.',
+        ),
+      );
+      planText.clear();
+      step = 2;
+      final again = await _readableTurn(run, collect: planText);
+      if (again == null || _stop) return;
+      items = parsePlanList(planText.toString(), valid: _okPath);
+      if (items.isEmpty) {
+        _giveUp(
+          run,
+          planText.toString().trim().isEmpty
+              ? '(رد فاضي)'
+              : planText.toString(),
+        );
+        return;
+      }
+    }
     if (items.isEmpty) {
       // The model did not give a list. If it already wrote files, fine.
       if (run.changes.isEmpty &&
@@ -217,7 +246,11 @@ class CodeAgentRunner extends ChangeNotifier {
               '<<file path="${it.path}">> block with the COMPLETE file, then <<end>>.',
         ),
       );
-      await _turn(run);
+      final got = await _readableTurn(run);
+      if (got == null) {
+        it.status = 'failed';
+        break;
+      }
       final wrote =
           run.changes.containsKey(it.path) ||
           activities.any(
@@ -242,8 +275,61 @@ class CodeAgentRunner extends ChangeNotifier {
     }
   }
 
+  static const _nudge =
+      'Your last reply could not be read. Reply again using exactly this format: '
+      '<<file path="x.ext">> then the complete file, then <<end>>.';
+
+  /// Runs a turn. An unreadable reply is retried once with a nudge. A second
+  /// unreadable reply gives up: null. Nothing from an unreadable reply is
+  /// ever run.
+  Future<bool?> _readableTurn(AgentRun run, {StringBuffer? collect}) async {
+    final r = await _turn(run, collect: collect);
+    if (_unreadableRaw == null || _stop) return r;
+    final raw = _unreadableRaw!;
+    messages.add(
+      CodeAiMessage(
+        'assistant',
+        raw.length > 800 ? '${raw.substring(0, 800)}...' : raw,
+      ),
+    );
+    messages.add(const CodeAiMessage('user', _nudge));
+    collect?.clear();
+    final r2 = await _turn(run, collect: collect);
+    if (_unreadableRaw == null || _stop) return r2;
+    _giveUp(run, _unreadableRaw!);
+    return null;
+  }
+
+  /// Two unreadable replies in a row: show the raw reply as normal chat and
+  /// offer a bigger model. No error state.
+  void _giveUp(AgentRun run, String raw) {
+    _unreadableRaw = null;
+    _add(Activity(++_n, ActKind.say, text: raw, run: run.id));
+    _add(
+      Activity(
+        ++_n,
+        ActKind.retry,
+        text: 'ما قدرت أقرأ رد الموديل مرتين، فما نفّذت شي. هذا رده كنص عادي.',
+        run: run.id,
+      )..state = ActState.pending,
+    );
+  }
+
+  /// Sends the last request again (after a model switch).
+  Future<void> retryLast() async {
+    if (runs.isEmpty || busy) return;
+    for (final a in activities) {
+      if (a.kind == ActKind.retry && a.state == ActState.pending) {
+        a.state = ActState.done;
+      }
+    }
+    notifyListeners();
+    await send(runs.last.prompt);
+  }
+
   /// One backend call. True when a tool result should go back to the model.
   Future<bool> _turn(AgentRun run, {StringBuffer? collect}) async {
+    _unreadableRaw = null;
     final say = Activity(++_n, ActKind.say, run: run.id);
     var sayShown = false;
     var toolRan = false;
@@ -254,6 +340,8 @@ class CodeAgentRunner extends ChangeNotifier {
         switch (e) {
           case AiProgress():
             progressChars = e.chars;
+          case AiUnreadable():
+            _unreadableRaw = e.raw;
           case AiSaveSuggestion():
             _add(
               Activity(++_n, ActKind.suggest, path: e.name, run: run.id)

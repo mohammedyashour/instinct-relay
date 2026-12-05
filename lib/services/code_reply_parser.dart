@@ -3,7 +3,42 @@ import 'code_ai.dart';
 /// Turns a whole model reply into events. Tolerant on purpose: small models
 /// often break the file-block format. Anything that clearly is a file becomes
 /// a proposal; code with no safe file name becomes a [AiSaveSuggestion].
-List<CodeAiEvent> parseModelReply(String raw) {
+List<CodeAiEvent> parseModelReply(String raw) =>
+    parseModelReplyChecked(raw).events;
+
+class ParsedReply {
+  ParsedReply(this.events, this.unreadable);
+  final List<CodeAiEvent> events;
+
+  /// True when the reply tried to use blocks but not all of them could be
+  /// read. The caller must then discard [events] entirely.
+  final bool unreadable;
+}
+
+final _looseOpener = RegExp(
+  r'''<<\s*["']?\s*(file|tool|delete)\b''',
+  caseSensitive: false,
+);
+
+/// Like [parseModelReply] but also says when the reply was only half
+/// understood (an opener that produced nothing), so nothing runs on it.
+ParsedReply parseModelReplyChecked(String raw) {
+  final events = _parse(raw);
+  final openers = _looseOpener.allMatches(raw).length;
+  final produced = events
+      .where(
+        (e) =>
+            e is AiEditProposal ||
+            e is AiDeleteProposal ||
+            e is AiToolRequest ||
+            e is AiSaveSuggestion,
+      )
+      .length;
+  final fenceOnly = openers == 0;
+  return ParsedReply(events, !fenceOnly && openers > produced);
+}
+
+List<CodeAiEvent> _parse(String raw) {
   final out = <CodeAiEvent>[];
   final text = raw.replaceAll('\r\n', '\n');
   var pos = 0;

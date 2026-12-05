@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/agent_model_pick.dart';
 import '../services/code_agent.dart';
 import '../services/code_ai.dart';
 import '../services/code_reply_parser.dart';
@@ -28,6 +29,9 @@ class MobileCodeAgentPage extends StatefulWidget {
     this.initialProject = 'my_project',
     this.modelParamsB,
     this.onOpenModels,
+    this.installedModels = const [],
+    this.currentModelKey,
+    this.onSwitchModel,
   });
 
   final CodeProjects projects;
@@ -43,6 +47,14 @@ class MobileCodeAgentPage extends StatefulWidget {
 
   /// Opens the models page from the small-model warning.
   final VoidCallback? onOpenModels;
+
+  /// Installed on-device chat models (never online ones) and the one in use.
+  final List<InstalledLlm> installedModels;
+  final String? currentModelKey;
+
+  /// Host switches the agent to this installed model and passes a new
+  /// [backend]. Offline only.
+  final ValueChanged<String>? onSwitchModel;
 
   @override
   State<MobileCodeAgentPage> createState() => _MobileCodeAgentPageState();
@@ -63,6 +75,16 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
   void initState() {
     super.initState();
     _switch(_project);
+  }
+
+  @override
+  void didUpdateWidget(covariant MobileCodeAgentPage old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.backend, widget.backend)) {
+      for (final r in _runners.values) {
+        r.backend = widget.backend;
+      }
+    }
   }
 
   @override
@@ -454,6 +476,8 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
             child: Text(a.text, style: TextStyle(color: p.ink)),
           ),
         );
+      case ActKind.retry:
+        return _retryCard(p, r, a);
       case ActKind.suggest:
         return _suggestCard(p, r, a);
       case ActKind.read:
@@ -786,6 +810,65 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
         await r.undoFile(run, c, force: true);
       }
     }
+  }
+
+  Widget _retryCard(RelayPalette p, CodeAgentRunner r, Activity a) {
+    final bigger = largerThan(widget.installedModels, widget.currentModelKey);
+    final pending = a.state == ActState.pending;
+    return SurfaceCard(
+      key: Key('ag_retry_${a.id}'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      borderColor: p.amber,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.psychology_alt_outlined, color: p.amber, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  a.text,
+                  style: TextStyle(color: p.ink, fontSize: 13, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+          if (pending) ...[
+            const SizedBox(height: 8),
+            if (bigger != null && widget.onSwitchModel != null)
+              FilledButton.icon(
+                key: const Key('ag_retry_bigger'),
+                onPressed: () {
+                  widget.onSwitchModel!(bigger.key);
+                  Future<void>.delayed(const Duration(milliseconds: 100), () {
+                    if (mounted) r.retryLast();
+                  });
+                },
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(
+                  bigger.paramsB > kAgentDefaultMaxParamsB
+                      ? 'جرّب بـ ${bigger.label} (كبير، ممكن يبطّئ)'
+                      : 'جرّب بـ ${bigger.label}',
+                ),
+              )
+            else
+              OutlinedButton.icon(
+                key: const Key('ag_retry_models'),
+                onPressed: widget.onOpenModels,
+                icon: const Icon(Icons.download_rounded, size: 18),
+                label: const Text('نزّل موديلاً أكبر'),
+              ),
+            const SizedBox(height: 4),
+            Text(
+              'أوفلاين فقط: ما بنستعمل أي موديل أونلاين.',
+              style: TextStyle(color: p.muted, fontSize: 11.5),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   String _stepText(CodeAgentRunner r) {

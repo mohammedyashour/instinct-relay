@@ -27,7 +27,8 @@ class CodeStreamParser {
   List<CodeAiEvent> finish() {
     final text = _buf.toString();
     _buf.clear();
-    return parseModelReply(text);
+    final r = parseModelReplyChecked(text);
+    return r.unreadable ? [AiUnreadable(text)] : r.events;
   }
 }
 
@@ -131,6 +132,7 @@ class NativeCodeChatBackend implements CodeChatBackend {
     required this.label,
     MethodChannel? channel,
     NativeCodeAiBridge? bridge,
+    this.modelKey,
     this.idle = kCodeAiIdle,
     this.maxTokens = kCodeAiMaxTokens,
     this.temp = kCodeAiTemp,
@@ -148,6 +150,9 @@ class NativeCodeChatBackend implements CodeChatBackend {
 
   final NativeCodeAiBridge _bridge;
   final MethodChannel _channel;
+
+  /// Installed model to use for the agent (null = the chat-selected one).
+  final String? modelKey;
   final Duration idle;
   final int maxTokens;
   final double temp;
@@ -239,6 +244,7 @@ class NativeCodeChatBackend implements CodeChatBackend {
           'texts': texts,
           'maxTokens': maxTokens,
           'temp': temp,
+          if (modelKey != null) 'model': modelKey,
         });
         if (ok != true && !finished) {
           out.add(

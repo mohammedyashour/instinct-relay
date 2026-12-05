@@ -91,4 +91,39 @@ void main() {
     expect(tooSmallForAgent(4), isFalse);
     expect(tooSmallForAgent(null), isFalse);
   });
+
+  test('checked: readable replies are not flagged', () {
+    expect(parseModelReplyChecked('تمام').unreadable, isFalse);
+    expect(
+      parseModelReplyChecked('<<file path="a.dart">>\nx\n<<end>>').unreadable,
+      isFalse,
+    );
+    // a truncated block rescued as a suggestion still counts as read
+    expect(
+      parseModelReplyChecked('<<file path="a.dart">>\nhalf').unreadable,
+      isFalse,
+    );
+    // fences alone never count as loose openers
+    expect(parseModelReplyChecked('```py\nprint(1)\n```').unreadable, isFalse);
+  });
+
+  test('checked: a broken opener makes the whole reply unreadable', () {
+    expect(
+      parseModelReplyChecked('sure! <<file path="a.dar').unreadable,
+      isTrue,
+    );
+    expect(
+      parseModelReplyChecked('text <<tool name="read_file"').unreadable,
+      isTrue,
+    );
+  });
+
+  test('checked: good block plus broken tail is unreadable, discard all', () {
+    final r = parseModelReplyChecked(
+      '<<file path="a.dart">>\nx\n<<end>>\nand <<file path="b.da',
+    );
+    expect(r.unreadable, isTrue);
+    // the good block was parsed, but the caller must drop it
+    expect(r.events.whereType<AiEditProposal>(), isNotEmpty);
+  });
 }

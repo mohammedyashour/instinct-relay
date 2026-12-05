@@ -17,8 +17,9 @@ String show(List<CodeAiEvent> es) => es
         AiToolRequest() => 'X(${e.tool},${e.args})',
         AiError() => 'E',
         AiDone() => 'done',
-      AiSaveSuggestion() => 'S',
-      AiProgress() => 'P',
+        AiSaveSuggestion() => 'S',
+        AiProgress() => 'P',
+        AiUnreadable() => 'U',
       },
     )
     .join();
@@ -103,6 +104,7 @@ void main() {
       isTrue,
     );
     expect(started!['maxTokens'], 1024);
+    expect(started!.containsKey('model'), isFalse);
   });
 
   test('no model ready gives error, no fallback', () async {
@@ -116,5 +118,54 @@ void main() {
     ], plan: false).toList();
     expect(ev.single, isA<AiError>());
     expect(be.isCloud, isFalse);
+  });
+
+  test('broken opener makes finish unreadable; raw is kept whole', () {
+    const raw = 'sure <<file path="a.dar';
+    final r = run([raw]);
+    final u = r.whereType<AiUnreadable>().single;
+    expect(u.raw, raw);
+    expect(r.whereType<AiEditProposal>(), isEmpty);
+  });
+
+  test('well-formed reply is never unreadable', () {
+    final r = run(['<<file path="a.dart">>\nx\n<<end>>']);
+    expect(r.whereType<AiUnreadable>(), isEmpty);
+    expect(r.whereType<AiEditProposal>().single.path, 'a.dart');
+  });
+
+  test('modelKey is sent to the native side when set', () async {
+    const ch = MethodChannel('test/codeai3');
+    final bridge = NativeCodeAiBridge(ch);
+    Map? started;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(ch, (c) async {
+          if (c.method == 'codeAiStart') {
+            started = Map.from(c.arguments as Map);
+            final id = started!['id'];
+            Future(() async {
+              await bridge.handle(
+                MethodCall('codeAiEvent', {
+                  'id': id,
+                  'kind': 'done',
+                  'full': '',
+                }),
+              );
+            });
+            return true;
+          }
+          return null;
+        });
+    final be = NativeCodeChatBackend(
+      label: 'm',
+      channel: ch,
+      bridge: bridge,
+      modelKey: 'qwen3_8b',
+    );
+    final ev = await be.send([
+      const CodeAiMessage('user', 'hi'),
+    ], plan: false).toList();
+    expect(ev.last, isA<AiDone>());
+    expect(started!['model'], 'qwen3_8b');
   });
 }
