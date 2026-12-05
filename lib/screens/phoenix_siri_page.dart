@@ -167,6 +167,96 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
         ),
       );
 
+  Widget _brainRow(
+    BuildContext ctx,
+    RelayPalette p, {
+    required bool offline,
+    required String label,
+    required bool hasModels,
+    required ValueChanged<bool> onMode,
+    required VoidCallback onPick,
+  }) {
+    return Container(
+      key: const Key('brainRow'),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('العقل (الذكاء)', style: TextStyle(color: p.ink, fontWeight: FontWeight.w800, fontSize: 14)),
+          const SizedBox(height: 8),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: false, label: Text('API مدمج')),
+              ButtonSegment(value: true, label: Text('نموذج أوفلاين')),
+            ],
+            selected: {offline},
+            onSelectionChanged: (v) => onMode(v.first),
+          ),
+          const SizedBox(height: 8),
+          if (!offline)
+            Text(
+              'يجاوب عبر الـ API المدمج (Gemini) وهذا يحتاج إنترنت.',
+              style: TextStyle(color: p.muted, fontSize: 12, height: 1.45),
+            )
+          else ...[
+            Text(
+              label.isEmpty
+                  ? (hasModels ? 'ما اخترت نموذج بعد.' : 'ما في نموذج محادثة منزّل. نزّل واحد من صفحة النماذج.')
+                  : 'النموذج: $label',
+              style: TextStyle(color: p.ink, fontSize: 12.5, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'في الوضع الأوفلاين ما يتصل بـ Gemini أبداً. الصوت الأوفلاين الكامل يحتاج كمان نموذج فهم الكلام (Moonshine، رخصته غير تجارية).',
+              style: TextStyle(color: p.muted, fontSize: 12, height: 1.45),
+            ),
+            if (hasModels)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const Key('pickOfflineModel'),
+                  onPressed: onPick,
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                  label: const Text('اختر النموذج'),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<String?> _pickModel(BuildContext ctx, List<Map<String, dynamic>> models, String current) {
+    return showDialog<String>(
+      context: ctx,
+      builder: (dctx) => SimpleDialog(
+        title: const Text('اختر نموذج المحادثة'),
+        children: [
+          for (final m in models)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dctx, m['key']?.toString()),
+              child: Row(
+                children: [
+                  Icon(
+                    m['key']?.toString() == current ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(m['label']?.toString() ?? '')),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _openSettingsSheet() async {
     await _load();
     if (!mounted) return;
@@ -188,6 +278,21 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
     var autoOffline = _state['autoOffline'] != false;
     var autoListen = _state['autoListen'] == true;
     var creditsOn = false;
+    var chosenKey = '';
+    var chosenLabel = '';
+    var llmModels = <Map<String, dynamic>>[];
+    try {
+      final ms = await RelayApi.modelsState();
+      chosenKey = ms['chosenLlm']?.toString() ?? '';
+      llmModels = ((ms['models'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .where((m) => m['category'] == 'chat' && m['installed'] == true)
+          .toList();
+      for (final m in llmModels) {
+        if (m['key']?.toString() == chosenKey) chosenLabel = m['label']?.toString() ?? '';
+      }
+    } catch (_) {}
     var creditsLeft = -1;
     var creditsLimit = 50;
     try {
@@ -252,6 +357,32 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
                   onChanged: (v) async {
                     setSheet(() => autoListen = v);
                     await RelayApi.phoenixToggleListen(v);
+                  },
+                ),
+                _brainRow(
+                  ctx,
+                  p,
+                  offline: offlineMode,
+                  label: chosenLabel,
+                  hasModels: llmModels.isNotEmpty,
+                  onMode: (v) async {
+                    setSheet(() => offlineMode = v);
+                    try {
+                      await RelayApi.phoenixSaveConfig({'offlineMode': v});
+                    } catch (_) {}
+                  },
+                  onPick: () async {
+                    final key = await _pickModel(ctx, llmModels, chosenKey);
+                    if (key == null) return;
+                    await RelayApi.modelAction('select', key);
+                    for (final m in llmModels) {
+                      if (m['key']?.toString() == key) {
+                        setSheet(() {
+                          chosenKey = key;
+                          chosenLabel = m['label']?.toString() ?? '';
+                        });
+                      }
+                    }
                   },
                 ),
                 SwitchListTile(

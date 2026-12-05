@@ -102,11 +102,101 @@ class _ModelsPageState extends State<ModelsPage> {
       return;
     }
     HapticFeedback.selectionClick();
-    final msg = await RelayApi.modelAction(action, key);
+    var accepted = false;
+    if (action == 'download') {
+      Map<String, dynamic>? model;
+      for (final m in (_state['models'] as List? ?? const [])) {
+        if (m is Map && m['key']?.toString() == key) model = Map<String, dynamic>.from(m);
+      }
+      if (model != null) {
+        if (model['needsAccept'] == true) {
+          if (!await _licenceDialog(model)) return;
+          accepted = true;
+        }
+        if (model['ramOk'] == false) {
+          if (!await _ramDialog(model)) return;
+        }
+      }
+    }
+    final msg = await RelayApi.modelAction(action, key, accepted: accepted);
     if (mounted && msg.isNotEmpty && msg != 'ok') {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            msg == 'licence_required' ? 'لازم توافق على رخصة النموذج أولاً.' : msg,
+          ),
+        ),
+      );
     }
     await _load();
+  }
+
+  String _gb(Object? mb) {
+    final v = (mb is num ? mb.toDouble() : 0.0) / 1024.0;
+    return v.toStringAsFixed(v >= 10 ? 0 : 1);
+  }
+
+  Future<bool> _licenceDialog(Map<String, dynamic> m) async {
+    final lic = m['license']?.toString() ?? '';
+    final url = m['licenseUrl']?.toString() ?? '';
+    final label = m['label']?.toString() ?? '';
+    final glm = '$lic $label ${m['key']}'.toLowerCase().contains('glmedge') ||
+        '$lic $label'.toLowerCase().contains('glm-edge');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('رخصة النموذج'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text('الرخصة: ${lic.isEmpty ? 'غير مذكورة' : lic}'),
+              if (url.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                SelectableText(url, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 12.5)),
+              ],
+              const SizedBox(height: 8),
+              Text(m['desc']?.toString() ?? '', style: const TextStyle(height: 1.45)),
+              if (glm) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'شرط الرخصة: لازم يظهر "Built with GLM-Edge" عند استخدامه أو مشاركة نتائجه.',
+                  style: TextStyle(fontWeight: FontWeight.w700, height: 1.45),
+                ),
+              ],
+              const SizedBox(height: 8),
+              const Text('بالمتابعة تقرّ أنك قرأت الرخصة وتوافق عليها.'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('أوافق ونزّل')),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<bool> _ramDialog(Map<String, dynamic> m) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('الذاكرة قد لا تكفي'),
+        content: Text(
+          'هذا النموذج يحتاج حوالي ${_gb(m['minRamMb'])} GB من الذاكرة، وجوالك فيه ${_gb(m['deviceRamMb'])} GB (المتاح الآن ${_gb(m['availRamMb'])} GB). ممكن يبطئ أو يسكّر التطبيق. تقدر تكمّل على مسؤوليتك.',
+          style: const TextStyle(height: 1.5),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('كمّل رغم ذلك')),
+        ],
+      ),
+    );
+    return ok == true;
   }
 
   void _note(String text) {
@@ -552,6 +642,7 @@ class _ModelCard extends StatelessWidget {
             children: [
               _TagChip(label: '$mb MB'),
               _TagChip(label: model['license']?.toString() ?? ''),
+              if (model['ramOk'] == false) const _TagChip(label: 'الذاكرة قد لا تكفي'),
             ],
           ),
           const SizedBox(height: 9),
