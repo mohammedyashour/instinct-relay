@@ -33,6 +33,8 @@ import 'services/steps_goal.dart';
 import 'dart:io' show Directory;
 import 'services/relay_api.dart';
 import 'screens/mobile_code_page.dart';
+import 'screens/mobile_code_ai_page.dart';
+import 'services/code_ai.dart';
 import 'screens/xiaomi_setup_page.dart';
 import 'screens/self_test_page.dart';
 import 'screens/receipt_view_page.dart';
@@ -249,6 +251,7 @@ class _RelayShellState extends State<RelayShell> {
     'steps' => 'الخطوات',
     'images' => 'إنشاء صور',
     'code' => 'كود الجوال',
+    'codeai' => 'مساعد الكود',
     'xiaomi' => 'إعداد شاومي',
     'selftest' => 'فحص التطبيق',
     'receipts' => 'إيصالات الأوامر',
@@ -262,6 +265,7 @@ class _RelayShellState extends State<RelayShell> {
       'models' || 'account' || 'profile_edit' => 'settings',
       'notifications' => 'home',
       'pet' || 'steps' || 'images' || 'code' => 'home',
+      'codeai' => 'code',
       'xiaomi' || 'selftest' => 'settings',
       'receipts' => 'log',
       'interests' => 'home',
@@ -340,7 +344,7 @@ class _RelayShellState extends State<RelayShell> {
       'auth_recover' ||
       'profile_edit' ||
       'pair' => 4,
-      'memory' || 'log' || 'pet' || 'levels' || 'steps' || 'images' || 'interests' || 'code' || 'xiaomi' || 'selftest' || 'receipts' => 0,
+      'memory' || 'log' || 'pet' || 'levels' || 'steps' || 'images' || 'interests' || 'code' || 'codeai' || 'xiaomi' || 'selftest' || 'receipts' => 0,
       'phoenix' => 2,
       _ => activeIndex < 0 ? 0 : activeIndex,
     };
@@ -367,7 +371,8 @@ class _RelayShellState extends State<RelayShell> {
       'models' => ModelsPage(onBack: () => _go('settings')),
       'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
       'images' => ImageStudioPage(onBack: () => _go('home')),
-      'code' => _CodeHost(onBack: () => _go('home')),
+      'code' => _CodeHost(onBack: () => _go('home'), onOpenAi: () => _go('codeai')),
+      'codeai' => _CodeAiHost(onBack: () => _go('code')),
       'xiaomi' => XiaomiSetupPage(onBack: () => _go('settings')),
       'selftest' => SelfTestPage(onBack: () => _go('settings')),
       'receipts' => ReceiptViewPage(onBack: () => _go('log')),
@@ -443,6 +448,7 @@ class _RelayShellState extends State<RelayShell> {
         _page != 'steps' &&
         _page != 'images' &&
         _page != 'code' &&
+        _page != 'codeai' &&
         _page != 'xiaomi' &&
         _page != 'selftest' &&
         _page != 'receipts' &&
@@ -726,8 +732,9 @@ class _RelayDrawer extends StatelessWidget {
 }
 
 class _CodeHost extends StatefulWidget {
-  const _CodeHost({required this.onBack});
+  const _CodeHost({required this.onBack, this.onOpenAi});
   final VoidCallback onBack;
+  final VoidCallback? onOpenAi;
   @override
   State<_CodeHost> createState() => _CodeHostState();
 }
@@ -744,7 +751,44 @@ class _CodeHostState extends State<_CodeHost> {
         }
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
         final dir = Directory('${snap.data}/code_projects/default');
-        return MobileCodePage(store: DirCodeStore(dir));
+        return MobileCodePage(store: DirCodeStore(dir), onBack: widget.onBack, onOpenAi: widget.onOpenAi);
+      },
+    );
+  }
+}
+
+/// Host for the Mobile Code AI assistant page (phase 2). Backend is the scripted Fake until the native streaming call lands; then it swaps to the offline model, no cloud.
+class _CodeAiHost extends StatefulWidget {
+  const _CodeAiHost({required this.onBack});
+  final VoidCallback onBack;
+  @override
+  State<_CodeAiHost> createState() => _CodeAiHostState();
+}
+
+class _CodeAiHostState extends State<_CodeAiHost> {
+  late final Future<String> _root = RelayApi.filesDir();
+  final CodeSessionStore _sessions = CodeSessionStore();
+  final CodeAgentPermissions _perms = CodeAgentPermissions();
+  late final CodeChatBackend _backend = FakeCodeChatBackend(const [
+    [AiText('هذا نموذج تجريبي مؤقت. مساعد الكود الحقيقي بيشتغل على النموذج المحلي قريباً، بدون أي سحابة.'), AiDone()],
+  ]);
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String>(
+      future: _root,
+      builder: (ctx, snap) {
+        if (snap.hasError || (snap.connectionState == ConnectionState.done && (snap.data ?? '').isEmpty)) {
+          return const Center(child: Text('تعذّر فتح مجلد المشاريع'));
+        }
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final dir = Directory('${snap.data}/code_projects/default');
+        return MobileCodeAiPage(
+          store: DirCodeStore(dir),
+          backend: _backend,
+          sessions: _sessions,
+          permissions: _perms,
+          onBack: widget.onBack,
+        );
       },
     );
   }

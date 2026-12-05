@@ -132,10 +132,12 @@ class MobileCodePage extends StatefulWidget {
     super.key,
     required this.store,
     this.onBack,
+    this.onOpenAi,
     this.projectName = 'مشروعي',
   });
   final CodeStore store;
   final VoidCallback? onBack;
+  final VoidCallback? onOpenAi;
   final String projectName;
 
   @override
@@ -415,6 +417,8 @@ class _MobileCodePageState extends State<MobileCodePage> {
             _showFiles || _active < 0,
             () => setState(() => _showFiles = true),
           ),
+          if (widget.onOpenAi != null)
+            item(Icons.auto_awesome_rounded, 'المساعد', false, widget.onOpenAi!),
         ],
       ),
     );
