@@ -23,6 +23,7 @@ class _ModelsPageState extends State<ModelsPage> {
   bool _loading = true;
   Map<String, dynamic> _state = {};
   AppPoller? _poller;
+  String? _busy;
 
   static const _tabs = [
     ('chat', 'المحادثة'),
@@ -105,6 +106,69 @@ class _ModelsPageState extends State<ModelsPage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
     await _load();
+  }
+
+  void _note(String text) {
+    if (!mounted || text.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _backup(Map<String, dynamic> model) async {
+    if (_busy != null) return;
+    setState(() => _busy = 'جاري حفظ النسخة الاحتياطية. قد ياخذ دقائق للملفات الكبيرة، لا تسكّر التطبيق.');
+    try {
+      final r = await RelayApi.modelExport(model['key'].toString());
+      if (r['cancelled'] == true) return;
+      if (r['ok'] == true) {
+        _note('انحفظت النسخة الاحتياطية');
+      } else {
+        _note(r['error']?.toString() ?? 'تعذر حفظ النسخة');
+      }
+    } on PlatformException {
+      _note('تعذر حفظ النسخة');
+    } on MissingPluginException {
+      _note('غير متاح');
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  Future<void> _share(Map<String, dynamic> model) async {
+    if (_busy != null) return;
+    try {
+      final r = await RelayApi.modelShare(model['key'].toString());
+      if (r['ok'] != true && r['cancelled'] != true) {
+        _note(r['error']?.toString() ?? 'تعذرت المشاركة');
+      }
+    } on PlatformException {
+      _note('تعذرت المشاركة');
+    } on MissingPluginException {
+      _note('غير متاح');
+    }
+  }
+
+  Future<void> _import() async {
+    if (_busy != null) return;
+    setState(() => _busy = 'جاري استيراد النموذج والتحقق منه. قد ياخذ دقائق، لا تسكّر التطبيق.');
+    try {
+      final r = await RelayApi.modelImport();
+      if (r['cancelled'] == true) return;
+      if (r['ok'] == true) {
+        final label = r['label']?.toString() ?? '';
+        _note(r['already'] == true
+            ? 'النموذج مثبّت من قبل${label.isEmpty ? '' : ': $label'}'
+            : 'تم استيراد النموذج${label.isEmpty ? '' : ': $label'}');
+        await _load();
+      } else {
+        _note(r['error']?.toString() ?? 'تعذر استيراد الملف');
+      }
+    } on PlatformException {
+      _note('تعذر استيراد الملف');
+    } on MissingPluginException {
+      _note('غير متاح');
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
   }
 
   Future<void> _confirmDelete(Map<String, dynamic> model) async {
@@ -252,6 +316,30 @@ class _ModelsPageState extends State<ModelsPage> {
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _busy == null ? _import : null,
+                icon: const Icon(Icons.upload_file_rounded, size: 18),
+                label: const Text('استيراد نموذج من ملف'),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'النسخ الاحتياطي والاستيراد والمشاركة للنماذج ذات الملف الواحد فقط (محادثة ورؤية). نماذج الصوت وفهم الكلام عبارة عن مجلدات وما انضافت بعد. الملف ما ينثبّت إلا إذا طابق نموذجاً معروفاً.',
+                style: TextStyle(fontSize: 11.5, color: context.palette.muted, height: 1.45),
+              ),
+              if (_busy != null) ...[
+                const SizedBox(height: 8),
+                LinearProgressIndicator(color: context.palette.emerald, backgroundColor: context.palette.mintSoft),
+                const SizedBox(height: 4),
+                Text(_busy!, style: TextStyle(fontSize: 11.5, color: context.palette.emerald, fontWeight: FontWeight.w700)),
+              ],
+            ],
+          ),
+        ),
         SizedBox(
           height: 40,
           child: ListView.separated(
@@ -332,6 +420,9 @@ class _ModelsPageState extends State<ModelsPage> {
                       onAction: (act) =>
                           _act(act, visible[index]['key'].toString()),
                       onDelete: () => _confirmDelete(visible[index]),
+                      onBackup: () => _backup(visible[index]),
+                      onShare: () => _share(visible[index]),
+                      busy: _busy != null,
                     );
                   },
                 ),
@@ -346,11 +437,17 @@ class _ModelCard extends StatelessWidget {
     required this.model,
     required this.onAction,
     required this.onDelete,
+    this.onBackup,
+    this.onShare,
+    this.busy = false,
   });
 
   final Map<String, dynamic> model;
   final ValueChanged<String> onAction;
   final VoidCallback onDelete;
+  final VoidCallback? onBackup;
+  final VoidCallback? onShare;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -365,6 +462,9 @@ class _ModelCard extends StatelessWidget {
     final gotMb = (model['gotMb'] as num?)?.toInt() ?? 0;
     final note = model['note']?.toString() ?? '';
     final isVoice = model['category'] == 'voice';
+    final isSingleFile = installed &&
+        model['key']?.toString().startsWith('ai:') == true &&
+        (model['category'] == 'chat' || model['category'] == 'vision');
 
     return SurfaceCard(
       padding: const EdgeInsets.all(16),
@@ -510,6 +610,19 @@ class _ModelCard extends StatelessWidget {
                     onPressed: () => onAction('test'),
                     icon: const Icon(Icons.volume_up_rounded, size: 17),
                     label: const Text('تجربة'),
+                  ),
+                ],
+                if (isSingleFile) ...[
+                  const SizedBox(width: 4),
+                  PopupMenuButton<String>(
+                    enabled: !busy,
+                    tooltip: 'المزيد',
+                    onSelected: (v) => v == 'backup' ? onBackup?.call() : onShare?.call(),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'backup', child: Text('حفظ نسخة احتياطية')),
+                      PopupMenuItem(value: 'share', child: Text('مشاركة')),
+                    ],
+                    icon: Icon(Icons.more_vert_rounded, color: p.muted),
                   ),
                 ],
                 const SizedBox(width: 6),
