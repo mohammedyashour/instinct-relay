@@ -24,6 +24,32 @@ abstract final class FanakProgression {
     'تاج ذهبي',
   ];
 
+  /// Growth stage names, one per level: cub up to full grown.
+  static const stageNames = [
+    'جرو صغير',
+    'جرو كبير',
+    'فتى',
+    'شاب',
+    'بالغ',
+    'بالغ كامل',
+  ];
+
+  static String stageForLevel(int level) =>
+      stageNames[(level - 1).clamp(0, stageNames.length - 1)];
+
+  static const _stageSize = [0.72, 0.78, 0.84, 0.90, 0.95, 1.0];
+
+  /// Size factor 0.72..1.0. Level sets the stage. Days of use add growth
+  /// inside the stage (60 days fill 60% of the way to the next stage), and
+  /// never reach the next stage by days alone.
+  static double growth(int level, int days) {
+    final i = (level - 1).clamp(0, _stageSize.length - 1);
+    final base = _stageSize[i];
+    if (i >= _stageSize.length - 1) return base;
+    final frac = (days / 60.0).clamp(0.0, 1.0);
+    return base + (_stageSize[i + 1] - base) * 0.6 * frac;
+  }
+
   static int levelOf(int points) {
     var level = 1;
     for (var i = 1; i < thresholds.length; i++) {
@@ -128,6 +154,33 @@ class FanakOutfit extends ChangeNotifier {
   }
 }
 
+/// Days the app has been opened, used for the slow growth of the fox.
+/// Stored locally only: a count and the last counted day.
+class FanakGrowth extends ChangeNotifier {
+  FanakGrowth._();
+  static final FanakGrowth instance = FanakGrowth._();
+  static const _countKey = 'fanak_days_count';
+  static const _lastKey = 'fanak_last_day';
+
+  int days = 0;
+
+  Future<void> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      days = prefs.getInt(_countKey) ?? 0;
+      final now = DateTime.now();
+      final today =
+          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      if (prefs.getString(_lastKey) != today) {
+        days += 1;
+        await prefs.setInt(_countKey, days);
+        await prefs.setString(_lastKey, today);
+      }
+      notifyListeners();
+    } catch (_) {}
+  }
+}
+
 /// Pure vector Fanak fennec fox rendered on a 200x200 coordinate space.
 class FanakMascot extends StatefulWidget {
   const FanakMascot({
@@ -182,9 +235,14 @@ class _FanakMascotState extends State<FanakMascot>
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.useOutfit) return _paint(context, null);
+    if (!widget.useOutfit) {
+      return ListenableBuilder(
+        listenable: FanakGrowth.instance,
+        builder: (context, _) => _paint(context, null),
+      );
+    }
     return ListenableBuilder(
-      listenable: FanakOutfit.instance,
+      listenable: Listenable.merge([FanakOutfit.instance, FanakGrowth.instance]),
       builder: (context, _) => _paint(
         context,
         FanakOutfit.instance.worn(FanakProgression.levelOf(widget.points)),
@@ -195,6 +253,7 @@ class _FanakMascotState extends State<FanakMascot>
   Widget _paint(BuildContext context, Set<int>? outfit) {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final level = FanakProgression.levelOf(widget.points);
+    final growth = FanakProgression.growth(level, FanakGrowth.instance.days);
     return RepaintBoundary(
       child: SizedBox(
         width: widget.size,
@@ -204,6 +263,7 @@ class _FanakMascotState extends State<FanakMascot>
                 painter: _FanakPainter(
                   mood: widget.mood,
                   level: level,
+                  growth: growth,
                   outfit: outfit,
                   breath: 0.5,
                 ),
@@ -218,6 +278,7 @@ class _FanakMascotState extends State<FanakMascot>
                       painter: _FanakPainter(
                         mood: widget.mood,
                         level: level,
+                        growth: growth,
                         outfit: outfit,
                         breath: eased,
                       ),
@@ -235,12 +296,14 @@ class _FanakPainter extends CustomPainter {
     required this.mood,
     required this.level,
     required this.breath,
+    this.growth = 1.0,
     this.outfit,
   });
 
   final FanakMood mood;
   final int level;
   final double breath;
+  final double growth;
   final Set<int>? outfit;
 
   bool shows(int item) =>
@@ -252,6 +315,13 @@ class _FanakPainter extends CustomPainter {
     canvas.save();
     canvas.translate((size.width - 200 * s) / 2, (size.height - 200 * s) / 2);
     canvas.scale(s, s);
+    // Growth: scale about the feet so the fox stays on the ground.
+    canvas.translate(100, 196);
+    canvas.scale(growth);
+    canvas.translate(-100, -196);
+    // A cub has a smaller body under a relatively bigger head.
+    final bodyK = 0.8 + 0.2 * ((growth - 0.72) / 0.28).clamp(0.0, 1.0);
+    final headDy = (1 - bodyK) * 60;
 
     const orange = Color(0xFFE88C3C);
     const orangeDark = Color(0xFFC46422);
@@ -280,6 +350,11 @@ class _FanakPainter extends CustomPainter {
       return p..close();
     }
 
+    canvas.save();
+    canvas.translate(100, 196);
+    canvas.scale(bodyK);
+    canvas.translate(-100, -196);
+
     // Level 5+ cape behind body
     if (shows(5)) {
       canvas.drawPath(
@@ -302,6 +377,10 @@ class _FanakPainter extends CustomPainter {
     canvas.drawOval(const Rect.fromLTRB(80, 128, 120, 186), fill(cream));
     canvas.drawOval(const Rect.fromLTRB(70, 180, 96, 196), fill(orangeDark));
     canvas.drawOval(const Rect.fromLTRB(104, 180, 130, 196), fill(orangeDark));
+
+    canvas.restore();
+    canvas.save();
+    canvas.translate(0, headDy);
 
     // Ears
     canvas.drawPath(poly([48, 74, 58, 6, 96, 52]), fill(orange));
@@ -460,12 +539,14 @@ class _FanakPainter extends CustomPainter {
     }
 
     canvas.restore();
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _FanakPainter oldDelegate) =>
       oldDelegate.mood != mood ||
       oldDelegate.level != level ||
+      oldDelegate.growth != growth ||
       !_sameSet(oldDelegate.outfit, outfit) ||
       oldDelegate.breath != breath;
 }

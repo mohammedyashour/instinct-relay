@@ -50,7 +50,9 @@ void main() {
     )));
     expect(find.text('4200'), findsOneWidget);
     expect(find.text('3100'), findsOneWidget);
-    expect(find.textContaining('باقي 6800'), findsOneWidget);
+    expect(find.text('الهدف 5000 خطوة'), findsOneWidget);
+    expect(find.text('تذكير بالهدف'), findsOneWidget);
+    expect(find.textContaining('باقي 800'), findsOneWidget);
   });
 
   testWidgets('steps page: no sensor and not permitted states', (t) async {
@@ -64,6 +66,7 @@ void main() {
       data: const {'steps': 0, 'stepsSensor': true, 'stepsPermitted': false},
       onBack: () {},
     )));
+    await t.scrollUntilVisible(find.text('تفعيل عدّاد الخطوات'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('تفعيل عدّاد الخطوات'), findsOneWidget);
   });
 

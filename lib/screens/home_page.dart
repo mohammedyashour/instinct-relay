@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../services/steps_goal.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
@@ -294,10 +295,13 @@ class _StepsCard extends StatelessWidget {
   final int kcal;
   final VoidCallback onTap;
 
-  static const goal = 11000;
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: StepsGoal.notifier,
+        builder: (context, goal, _) => _card(context, goal),
+      );
+
+  Widget _card(BuildContext context, int goal) {
     final p = context.palette;
     return SurfaceCard(
       onTap: onTap,
@@ -359,7 +363,7 @@ class _StepsCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'من 11,000 خطوة',
+                  'من $goal خطوة',
                   style: TextStyle(color: p.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 2),

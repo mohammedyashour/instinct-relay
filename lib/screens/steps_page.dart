@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/relay_api.dart';
+import '../services/steps_goal.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
 
@@ -17,10 +18,8 @@ class StepsPage extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback? onChanged;
 
-  static const goal = 11000;
-
   // Simple estimate shown beside the ring, 1 km is about 1,300 steps.
-  static String _remaining(int steps) {
+  static String _remaining(int steps, int goal) {
     final left = goal - steps;
     if (left <= 0) return 'ما شاء الله، حققت هدف اليوم';
     final km = (left / 1300).toStringAsFixed(1);
@@ -29,6 +28,85 @@ class StepsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: StepsGoal.notifier,
+      builder: (context, goal, _) => _body(context, goal),
+    );
+  }
+
+  Future<void> _editGoal(BuildContext context) async {
+    var temp = StepsGoal.value;
+    final result = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final p = ctx.palette;
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('هدفك اليومي',
+                      style: TextStyle(color: p.ink, fontWeight: FontWeight.w800, fontSize: 17)),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton.filledTonal(
+                        onPressed: () => setS(() => temp = (temp - 500).clamp(StepsGoal.minGoal, StepsGoal.maxGoal)),
+                        icon: const Icon(Icons.remove_rounded),
+                      ),
+                      SizedBox(
+                        width: 140,
+                        child: Text('$temp',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: p.ink, fontWeight: FontWeight.w900, fontSize: 32)),
+                      ),
+                      IconButton.filledTonal(
+                        onPressed: () => setS(() => temp = (temp + 500).clamp(StepsGoal.minGoal, StepsGoal.maxGoal)),
+                        icon: const Icon(Icons.add_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text('خطوة باليوم', style: TextStyle(color: p.muted)),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final v in const [3000, 5000, 8000, 10000])
+                        ChoiceChip(
+                          label: Text('$v'),
+                          selected: temp == v,
+                          onSelected: (_) => setS(() => temp = v),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(ctx, temp),
+                      child: const Text('حفظ الهدف'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (result != null) {
+      await StepsGoal.set(result);
+      onChanged?.call();
+    }
+  }
+
+  Widget _body(BuildContext context, int goal) {
     final p = context.palette;
     final steps = (data['steps'] as num?)?.toInt() ?? 0;
     final meters = (data['stepMeters'] as num?)?.toInt() ?? 0;
@@ -86,12 +164,12 @@ class StepsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'الهدف 11,000 خطوة',
+                      'الهدف $goal خطوة',
                       style: TextStyle(color: p.ink, fontWeight: FontWeight.w800, fontSize: 14),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      _remaining(steps),
+                      _remaining(steps, goal),
                       style: TextStyle(color: p.muted, fontSize: 13),
                     ),
                   ],
@@ -114,7 +192,29 @@ class StepsPage extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
+              TextButton.icon(
+                onPressed: () => _editGoal(context),
+                icon: const Icon(Icons.flag_rounded),
+                label: const Text('تعديل الهدف'),
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable: StepsGoal.notify,
+                builder: (context, on, _) => SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: on,
+                  onChanged: StepsGoal.setNotify,
+                  title: Text(
+                    'تذكير بالهدف',
+                    style: TextStyle(color: p.ink, fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                  subtitle: Text(
+                    'إشعار لما توصل هدفك أو ما توصله',
+                    style: TextStyle(color: p.muted, fontSize: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
               if (hasSensor == false)
                 _Note(
                   icon: Icons.sensors_off_rounded,

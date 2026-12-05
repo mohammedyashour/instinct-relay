@@ -25,6 +25,7 @@ import 'screens/profile_setup_page.dart';
 import 'screens/reminders_page.dart';
 import 'screens/settings_page.dart';
 import 'screens/steps_page.dart';
+import 'services/steps_goal.dart';
 import 'services/relay_api.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
@@ -33,6 +34,7 @@ import 'widgets/ui_kit.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   FanakOutfit.instance.load();
+  FanakGrowth.instance.load();
   runApp(const InstinctRelayApp());
 }
 
@@ -125,6 +127,7 @@ class _RelayShellState extends State<RelayShell> {
   void initState() {
     super.initState();
     _checkGate();
+    StepsGoal.load();
     _refresh();
     _poller = AppPoller(const Duration(seconds: 20), _refresh);
   }

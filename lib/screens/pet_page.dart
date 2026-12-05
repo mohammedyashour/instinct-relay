@@ -31,7 +31,8 @@ class PetPage extends StatelessWidget {
       children: [
         PageHeader(
           title: 'فنك',
-          subtitle: FanakProgression.titleForLevel(level),
+          subtitle:
+              '${FanakProgression.titleForLevel(level)} · ${FanakProgression.stageForLevel(level)}',
           leading: RoundBackButton(onTap: onBack),
         ),
         Expanded(

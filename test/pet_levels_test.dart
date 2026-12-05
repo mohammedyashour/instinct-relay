@@ -14,6 +14,7 @@ Widget host(Widget child) => MaterialApp(
     );
 
 void main() {
+  growthTests();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('levels page lists six levels and progress', (t) async {
@@ -50,5 +51,18 @@ void main() {
     await t.tap(find.text('المستويات والمكافآت'));
     expect(levels, 1);
     await FanakOutfit.instance.toggle(2);
+  });
+}
+
+void growthTests() {
+  test('fox growth rises with level and days, stays in its stage', () {
+    expect(FanakProgression.growth(1, 0), closeTo(0.72, 1e-9));
+    expect(FanakProgression.growth(6, 0), 1.0);
+    expect(FanakProgression.growth(6, 500), 1.0);
+    expect(FanakProgression.growth(1, 30), greaterThan(FanakProgression.growth(1, 0)));
+    expect(FanakProgression.growth(1, 500), lessThan(FanakProgression.growth(2, 0)));
+    for (var l = 1; l < 6; l++) {
+      expect(FanakProgression.growth(l + 1, 0), greaterThan(FanakProgression.growth(l, 500)));
+    }
   });
 }
