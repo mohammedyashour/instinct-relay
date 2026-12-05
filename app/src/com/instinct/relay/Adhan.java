@@ -69,7 +69,8 @@ final class Adhan {
         SharedPreferences st = s(c);
         boolean adhanOn = st.getBoolean("adhanOn", false) && muslim(c);
         boolean fajrOn = st.getBoolean("fajrAlarmOn", false);
-        if (!adhanOn && !fajrOn) return out;
+        boolean rhythmOn = st.getBoolean("adhanRhythmOn", false) && muslim(c);
+        if (!adhanOn && !fajrOn && !rhythmOn) return out;
         int city = Math.min(Math.max(st.getInt("city", 0), 0), Prayer.CITY.length - 1);
         long now = System.currentTimeMillis();
         for (int d = 0; d < 2; d++) {
@@ -90,6 +91,27 @@ final class Adhan {
                     if (at > now + 1000) { Ev e = new Ev(); e.kind = "adhan"; e.idx = i; e.at = at; e.label = "أذان " + Prayer.NAMES[i]; out.add(e); }
                 }
             }
+            if (rhythmOn) {
+                int pre = Math.min(Math.max(st.getInt("adhanRhythmPre", 10), 0), 60);
+                if (pre > 0) {
+                    int[] pidx = {0, 2, 3, 4, 5};
+                    for (int i : pidx) {
+                        if (!prayerSelected(c, i)) continue;
+                        long at = Prayer.toMillis(day, t[i]) - pre * 60000L;
+                        if (at > now + 1000) { Ev e = new Ev(); e.kind = "pre"; e.idx = i; e.at = at; e.label = "قبل " + Prayer.NAMES[i]; out.add(e); }
+                    }
+                }
+                for (String part : st.getString("adhanRhythmAfter", "4:20").split(",")) {
+                    String[] kv = part.trim().split(":");
+                    if (kv.length != 2) continue;
+                    try {
+                        int i = Integer.parseInt(kv[0].trim()), m = Math.min(Math.max(Integer.parseInt(kv[1].trim()), 1), 180);
+                        if (i < 0 || i > 5) continue;
+                        long at = Prayer.toMillis(day, t[i]) + m * 60000L;
+                        if (at > now + 1000) { Ev e = new Ev(); e.kind = "after"; e.idx = i; e.at = at; e.label = "بعد " + Prayer.NAMES[i]; out.add(e); }
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
         }
         java.util.Collections.sort(out, (a, b) -> Long.compare(a.at, b.at));
         return out;
@@ -106,7 +128,7 @@ final class Adhan {
         Context c = c0.getApplicationContext();
         try {
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-            for (int code = 6000; code < 6040; code++) {
+            for (int code = 6000; code < 6100; code++) {
                 PendingIntent old = pi(c, code, null, PendingIntent.FLAG_NO_CREATE);
                 if (old != null) { am.cancel(old); old.cancel(); }
             }
@@ -115,7 +137,7 @@ final class Adhan {
             int n = 0;
             for (Ev e : evs) {
                 int code = 6000 + n++;
-                if (n >= 40) break;
+                if (n >= 90) break;
                 PendingIntent p = pi(c, code, e, PendingIntent.FLAG_UPDATE_CURRENT);
                 try {
                     if ("fajr".equals(e.kind)) {
@@ -158,7 +180,43 @@ final class Adhan {
         mp = null;
     }
 
+    // ---- flip face-down to silence the adhan (accelerometer, no permission) ----
+    private static android.hardware.SensorManager flipSm;
+    private static android.hardware.SensorEventListener flipL;
+
+    static boolean flipEnabled(Context c) { return s(c).getBoolean("adhanFlipSilence", true); }
+
+    private static void startFlip(final Context c) {
+        stopFlip();
+        if (!flipEnabled(c)) return;
+        try {
+            flipSm = (android.hardware.SensorManager) c.getSystemService(Context.SENSOR_SERVICE);
+            android.hardware.Sensor acc = flipSm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+            if (acc == null) { flipSm = null; return; }
+            final long armedAt = System.currentTimeMillis() + 3000L; // ignore sensor noise for the first 3 s
+            flipL = new android.hardware.SensorEventListener() {
+                long downSince = 0;
+                @Override public void onSensorChanged(android.hardware.SensorEvent e) {
+                    if (System.currentTimeMillis() < armedAt) return;
+                    boolean down = e.values[2] < -8.0f; // screen facing the ground
+                    long now = System.currentTimeMillis();
+                    if (!down) { downSince = 0; return; }
+                    if (downSince == 0) downSince = now;
+                    if (now - downSince >= 600L && adhanActive) { downSince = 0; stop(c); }
+                }
+                @Override public void onAccuracyChanged(android.hardware.Sensor sensor, int accuracy) {}
+            };
+            flipSm.registerListener(flipL, acc, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+        } catch (Throwable ignored) { flipSm = null; flipL = null; }
+    }
+
+    private static void stopFlip() {
+        try { if (flipSm != null && flipL != null) flipSm.unregisterListener(flipL); } catch (Throwable ignored) {}
+        flipSm = null; flipL = null;
+    }
+
     static synchronized void stop(Context c) {
+        stopFlip();
         release();
         try { if (vib != null) vib.cancel(); } catch (Throwable ignored) {}
         if (autoStop != null) { H.removeCallbacks(autoStop); autoStop = null; }
@@ -206,6 +264,37 @@ final class Adhan {
         } catch (Throwable ignored) {}
     }
 
+    /** Pre-adhan nudge and after-prayer reminder: a quiet local notification, tied to the prayer streak. Silent when Do Not Disturb respect says so. */
+    static void rhythm(Context c0, String kind, int idx) {
+        final Context c = c0.getApplicationContext();
+        try {
+            if (!s(c).getBoolean("adhanRhythmOn", false) || !muslim(c) || PollService.muted(c)) return;
+            String title, text;
+            org.json.JSONObject all = Streaks.load(c);
+            if ("pre".equals(kind)) {
+                int pre = Math.min(Math.max(s(c).getInt("adhanRhythmPre", 10), 0), 60);
+                title = "اقترب أذان " + Prayer.NAMES[idx];
+                text = "بعد " + pre + " دقائق تقريباً. جهّز نفسك للصلاة بوقتها.";
+            } else {
+                boolean done = Streaks.state(all, "p", Streaks.day(0)) > 0;
+                int n = Streaks.streak(all, "p");
+                title = "بعد " + Prayer.NAMES[idx];
+                if (done) text = "سلسلة الصلاة بوقتها: " + n + " يوم. الله يتقبل.";
+                else if (n > 0) text = "سلّم على سلسلتك: " + n + " يوم. سجّل صلاة اليوم عشان ما تنقطع.";
+                else text = "سجّل صلاتك بوقتها وابدأ سلسلة جديدة.";
+            }
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = new NotificationChannel("rhythm", "إيقاع اليوم", NotificationManager.IMPORTANCE_DEFAULT);
+                ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(ch);
+            }
+            Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+            PendingIntent op = PendingIntent.getActivity(c, 6953, open != null ? open : new Intent(), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "rhythm") : new android.app.Notification.Builder(c);
+            b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(text).setContentIntent(op).setAutoCancel(true);
+            ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(78 + ("pre".equals(kind) ? 0 : 1), b.build());
+        } catch (Throwable ignored) {}
+    }
+
     /** Adhan at prayer time: notification with Stop, plus the chosen sound unless Do Not Disturb respect says to stay quiet. */
     static synchronized void playAdhan(Context c0, int idx) {
         final Context c = c0.getApplicationContext();
@@ -221,6 +310,7 @@ final class Adhan {
             mp = open(c, voice(c), false, AudioAttributes.USAGE_ALARM);
             mp.setOnCompletionListener(m -> stop(c));
             mp.start();
+            startFlip(c);
             autoStop = () -> stop(c);
             H.postDelayed(autoStop, 5 * 60000L);
         } catch (Throwable e) { release(); }

@@ -17,7 +17,7 @@ public class AdhanReceiver extends BroadcastReceiver {
         // a very late delivery (more than 10 minutes, e.g. phone was off) is dropped instead of ringing at a wrong time
         if (at > 0 && System.currentTimeMillis() - at > 10 * 60000L) { Adhan.scheduleAll(c); return; }
         try {
-            if ("fajr".equals(kind)) Adhan.fajrAlarm(c); else Adhan.playAdhan(c, idx);
+            if ("fajr".equals(kind)) Adhan.fajrAlarm(c); else if ("pre".equals(kind) || "after".equals(kind)) Adhan.rhythm(c, kind, idx); else Adhan.playAdhan(c, idx);
         } finally { Adhan.scheduleAll(c); }
     }
 }

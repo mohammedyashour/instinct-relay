@@ -16,7 +16,7 @@ import android.widget.Toast;
 
 /** "Make sure commands arrive": the phone vendor often kills a closed app. Opens the right settings pages; changes nothing by itself. */
 public class DeliveryCheckActivity extends Activity {
-    private TextView batt;
+    private TextView batt, checks;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -53,6 +53,25 @@ public class DeliveryCheckActivity extends Activity {
             root.addView(ob);
             root.addView(Ui.label(this, "دور بإعدادات البطارية على خيار مثل «بدون قيود» أو «السماح بالنشاط بالخلفية» للتطبيق، وما تسحب التطبيق من قائمة التطبيقات الأخيرة لأن أندرويد بيعتبرها إيقاف إجباري."));
         }
+        root.addView(Ui.title(this, "حالة الإعدادات", 16, Ui.TEXT));
+        checks = Ui.label(this, "");
+        root.addView(checks);
+        TextView nb = Ui.button(this, "إعدادات إشعارات التطبيق", false);
+        nb.setOnClickListener(v -> openNotifSettings());
+        root.addView(nb);
+        TextView ai = Ui.button(this, "صفحة معلومات التطبيق (قفل الشاشة، النوافذ المنبثقة)", false);
+        ai.setOnClickListener(v -> openAppInfo());
+        root.addView(ai);
+        if (mf.contains("xiaomi") || mf.contains("redmi") || mf.contains("poco")) {
+            root.addView(Ui.label(this, "هالإعدادات ما يقدر أي تطبيق يقرأها. إذا سويتها اضغط لتعليمها (للتذكير فقط):"));
+            addTick(root, "t_autostart", "البدء التلقائي مفعّل");
+            addTick(root, "t_lock", "الظهور على شاشة القفل مفعّل");
+            addTick(root, "t_popup", "النوافذ المنبثقة أثناء التشغيل بالخلفية مسموحة");
+            addTick(root, "t_battery", "توفير البطارية: بدون قيود");
+        } else if (mf.contains("samsung")) {
+            root.addView(Ui.label(this, "ما نقدر نقرأ هالإعداد، علّمه إذا سويته (للتذكير فقط):"));
+            addTick(root, "t_sleep", "التطبيق ضمن «التطبيقات اللي ما بتنام أبداً»");
+        }
         TextView done = Ui.button(this, "تم", false);
         done.setOnClickListener(v -> finish());
         root.addView(done);
@@ -65,6 +84,17 @@ public class DeliveryCheckActivity extends Activity {
         boolean ok = false;
         try { ok = Build.VERSION.SDK_INT < 23 || ((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName()); } catch (Throwable ignored) { }
         batt.setText(ok ? "استثناء البطارية: مفعّل ✓" : "استثناء البطارية: غير مفعّل");
+        StringBuilder sb = new StringBuilder();
+        boolean nOn = true;
+        try { nOn = ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled(); } catch (Throwable ignored) { }
+        sb.append("الإشعارات: ").append(nOn ? "مفعّلة ✓" : "مغلقة ✗").append("\n");
+        if (Build.VERSION.SDK_INT >= 34) {
+            boolean fs = false;
+            try { fs = ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).canUseFullScreenIntent(); } catch (Throwable ignored) { }
+            sb.append("الإشعارات بملء الشاشة (الأذان والمنبه): ").append(fs ? "مسموحة ✓" : "غير مسموحة ✗").append("\n");
+        }
+        sb.append("المنبهات الدقيقة: ").append(Adhan.canExact(this) ? "مسموحة ✓" : "غير مسموحة (الأذان قد يتأخر دقائق)").append("\n");
+        checks.setText(sb.toString().trim());
     }
 
     private void askBattery() {
@@ -88,5 +118,18 @@ public class DeliveryCheckActivity extends Activity {
     private void openAppInfo() {
         try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
         catch (Throwable e) { Toast.makeText(this, "افتح إعدادات الجهاز يدوياً", Toast.LENGTH_LONG).show(); }
+    }
+
+    private void openNotifSettings() {
+        try { startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); }
+        catch (Throwable e) { openAppInfo(); }
+    }
+
+    private void addTick(LinearLayout root, final String key, String label) {
+        final android.widget.CheckBox cb = new android.widget.CheckBox(this);
+        cb.setText(label);
+        cb.setChecked(getSharedPreferences("settings", MODE_PRIVATE).getBoolean(key, false));
+        cb.setOnCheckedChangeListener((v, on) -> getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean(key, on).apply());
+        root.addView(cb);
     }
 }

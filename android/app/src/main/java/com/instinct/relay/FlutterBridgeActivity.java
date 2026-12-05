@@ -455,6 +455,10 @@ public class FlutterBridgeActivity extends FlutterActivity {
             SharedPreferences ps = getSharedPreferences("settings", MODE_PRIVATE);
             data.put("adhanOn", ps.getBoolean("adhanOn", false));
             data.put("adhanPrayers", ps.getString("adhanPrayers", "0,2,3,4,5"));
+            data.put("adhanRhythmOn", ps.getBoolean("adhanRhythmOn", false));
+            data.put("adhanRhythmPre", ps.getInt("adhanRhythmPre", 10));
+            data.put("adhanRhythmAfter", ps.getString("adhanRhythmAfter", "4:20"));
+            data.put("adhanFlipSilence", ps.getBoolean("adhanFlipSilence", true));
             data.put("adhanVoice", ps.getString("adhanVoice", "cc0"));
             data.put("adhanCustomName", ps.getString("adhanCustomName", ""));
             data.put("fajrAlarmOn", ps.getBoolean("fajrAlarmOn", false));
