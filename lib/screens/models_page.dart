@@ -297,14 +297,7 @@ class _ModelsPageState extends State<ModelsPage> {
         Expanded(
           child: _loading
               ? Center(child: CircularProgressIndicator(color: p.emerald))
-              : currentCategory == 'vision'
-              ? const EmptyState(
-                  icon: Icons.image_search_outlined,
-                  title: 'نماذج الصور والرؤية: قريباً',
-                  detail:
-                      'عند إضافة نماذج الرؤية المحلية ستظهر هنا مع الحجم والترخيص وخيار التنزيل عند الطلب.',
-                )
-              : visible.isEmpty
+              : (visible.isEmpty && currentCategory != 'vision')
               ? const EmptyState(
                   icon: Icons.cloud_download_outlined,
                   title: 'لا توجد نماذج في هذا القسم',
