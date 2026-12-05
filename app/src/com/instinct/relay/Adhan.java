@@ -243,6 +243,7 @@ final class Adhan {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel("adhan", "الأذان", NotificationManager.IMPORTANCE_HIGH);
             ch.setSound(null, null);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC); // the adhan alert must be readable on the lock screen
             ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(ch);
         }
     }
@@ -256,7 +257,8 @@ final class Adhan {
             PendingIntent op = PendingIntent.getActivity(c, 6951, open != null ? open : new Intent(), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "adhan") : new android.app.Notification.Builder(c);
             b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(text).setContentIntent(op)
-             .addAction(new android.app.Notification.Action.Builder(null, "إيقاف", sp).build()).setAutoCancel(true);
+             .addAction(new android.app.Notification.Action.Builder(null, "إيقاف", sp).build()).setAutoCancel(true)
+             .setVisibility(Notification.VISIBILITY_PUBLIC);
             if (fullScreen) {
                 Intent fs = new Intent(c, AdhanActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 PendingIntent fp = PendingIntent.getActivity(c, 6952, fs, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

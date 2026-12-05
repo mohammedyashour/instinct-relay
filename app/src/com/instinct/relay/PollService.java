@@ -477,12 +477,14 @@ public class PollService extends Service {
             if (Build.VERSION.SDK_INT >= 26) {
                 NotificationChannel c = new NotificationChannel("alarm", "Alarm screen", NotificationManager.IMPORTANCE_HIGH);
                 c.setSound(null, null);
+                c.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC); // must be readable on the lock screen
                 nm.createNotificationChannel(c);
             }
             PendingIntent pi = PendingIntent.getActivity(ctx, 99, ai, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "alarm") : new Notification.Builder(ctx);
             b.setContentTitle(alarmReason).setContentText("اضغط لفتح شاشة الإيقاف").setSmallIcon(android.R.drawable.stat_notify_chat)
-             .setCategory(Notification.CATEGORY_ALARM).setOngoing(true).setContentIntent(pi).setFullScreenIntent(pi, true);
+             .setCategory(Notification.CATEGORY_ALARM).setOngoing(true).setContentIntent(pi).setFullScreenIntent(pi, true)
+             .setVisibility(Notification.VISIBILITY_PUBLIC);
             nm.notify(99, b.build());
         } catch (Exception ignored) {}
         try { ctx.startActivity(ai); } catch (Exception ignored) {}
