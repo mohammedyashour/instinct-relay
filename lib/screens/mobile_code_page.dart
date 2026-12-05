@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/code_workspace.dart';
 import '../theme/app_theme.dart';
@@ -117,6 +118,12 @@ class _Doc {
   final String path;
   String saved;
   final CodeEditingController ctrl;
+  final FocusNode focus = FocusNode();
+  void dispose() {
+    ctrl.dispose();
+    focus.dispose();
+  }
+
   final List<String> undo = [];
   late String last = text0;
   bool undoing = false;
@@ -161,7 +168,7 @@ class _MobileCodePageState extends State<MobileCodePage> {
   @override
   void dispose() {
     for (final d in _docs) {
-      d.ctrl.dispose();
+      d.dispose();
     }
     super.dispose();
   }
@@ -194,6 +201,7 @@ class _MobileCodePageState extends State<MobileCodePage> {
         _active = i;
         _showFiles = false;
       });
+      _focusSoon(_docs[i]);
       return;
     }
     try {
@@ -213,9 +221,23 @@ class _MobileCodePageState extends State<MobileCodePage> {
         _active = _docs.length - 1;
         _showFiles = false;
       });
+      _focusSoon(d);
     } catch (_) {
       _toast('ما قدرت أفتح الملف (كبير أو غير نصي)');
     }
+  }
+
+  void _focusSoon(_Doc d) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_showFiles && _docs.contains(d)) {
+        d.focus.requestFocus();
+      }
+    });
+  }
+
+  void _showKeyboard(_Doc d) {
+    d.focus.requestFocus();
+    SystemChannels.textInput.invokeMethod<void>('TextInput.show');
   }
 
   Future<void> _save() async {
@@ -266,7 +288,7 @@ class _MobileCodePageState extends State<MobileCodePage> {
       if (ok != true) return;
     }
     setState(() {
-      _docs.removeAt(i).ctrl.dispose();
+      _docs.removeAt(i).dispose();
       _active = _docs.isEmpty
           ? -1
           : (_active >= _docs.length ? _docs.length - 1 : _active);
@@ -308,7 +330,12 @@ class _MobileCodePageState extends State<MobileCodePage> {
     final p = cleanCodePath(raw);
     if (p == null) return _toast('اسم غير صالح');
     if (_files.contains(p)) return _toast('الملف موجود');
-    await widget.store.write(p, '');
+    try {
+      await widget.store.write(p, '');
+    } catch (e) {
+      _toast('تعذّر إنشاء الملف في مجلد المشروع');
+      return;
+    }
     await _refresh();
     await _open(p);
   }
@@ -322,7 +349,7 @@ class _MobileCodePageState extends State<MobileCodePage> {
     final i = _docs.indexWhere((d) => d.path == path);
     if (i >= 0 && _docs[i].dirty) return _toast('احفظ الملف أول');
     if (i >= 0) {
-      _docs.removeAt(i).ctrl.dispose();
+      _docs.removeAt(i).dispose();
       _active = _docs.isEmpty ? -1 : 0;
     }
     await widget.store.rename(path, p);
@@ -350,7 +377,7 @@ class _MobileCodePageState extends State<MobileCodePage> {
     if (ok != true) return;
     final i = _docs.indexWhere((d) => d.path == path);
     if (i >= 0) {
-      _docs.removeAt(i).ctrl.dispose();
+      _docs.removeAt(i).dispose();
       _active = _docs.isEmpty ? -1 : 0;
     }
     await widget.store.delete(path);
@@ -602,47 +629,82 @@ class _MobileCodePageState extends State<MobileCodePage> {
             ),
             child: Directionality(
               textDirection: TextDirection.ltr,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 38,
-                      child: Text(
-                        List.generate(lines, (i) => '${i + 1}').join('\n'),
-                        textAlign: TextAlign.right,
-                        style: mono.copyWith(color: p.muted, fontSize: 11),
+              child: LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: GestureDetector(
+                    // The whole box is a tap target, not just the text line.
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      if (!d.focus.hasFocus) {
+                        d.ctrl.selection = TextSelection.collapsed(
+                          offset: d.ctrl.text.length,
+                        );
+                      }
+                      _showKeyboard(d);
+                    },
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: (box.maxHeight - 20).clamp(0, 100000),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: IntrinsicWidth(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minWidth: 240),
-                            child: TextField(
-                              key: const Key('mc_editor'),
-                              controller: d.ctrl,
-                              maxLines: null,
-                              style: mono,
-                              keyboardType: TextInputType.multiline,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              textDirection: TextDirection.ltr,
-                              decoration: const InputDecoration(
-                                isDense: true,
-                                border: InputBorder.none,
-                                contentPadding: EdgeInsets.only(right: 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 38,
+                            child: Text(
+                              List.generate(
+                                lines,
+                                (i) => '${i + 1}',
+                              ).join('\n'),
+                              textAlign: TextAlign.right,
+                              style: mono.copyWith(
+                                color: p.muted,
+                                fontSize: 11,
                               ),
-                              onChanged: (_) {},
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: IntrinsicWidth(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minWidth: (box.maxWidth - 60).clamp(
+                                      240,
+                                      100000,
+                                    ),
+                                  ),
+                                  child: TextField(
+                                    key: const Key('mc_editor'),
+                                    controller: d.ctrl,
+                                    focusNode: d.focus,
+                                    maxLines: null,
+                                    style: mono,
+                                    keyboardType: TextInputType.multiline,
+                                    autocorrect: false,
+                                    enableSuggestions: false,
+                                    textDirection: TextDirection.ltr,
+                                    scrollPadding: const EdgeInsets.only(
+                                      bottom: 120,
+                                    ),
+                                    decoration: const InputDecoration(
+                                      isDense: true,
+                                      border: InputBorder.none,
+                                      contentPadding: EdgeInsets.only(
+                                        right: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -668,6 +730,12 @@ class _MobileCodePageState extends State<MobileCodePage> {
                 label: const Text('بحث'),
               ),
               const SizedBox(width: 8),
+              IconButton(
+                key: const Key('mc_keyboard'),
+                tooltip: 'إظهار الكيبورد',
+                onPressed: () => _showKeyboard(d),
+                icon: const Icon(Icons.keyboard_alt_outlined),
+              ),
               OutlinedButton.icon(
                 key: const Key('mc_undo'),
                 onPressed: _undoStack(d) ? _undo : null,

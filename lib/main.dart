@@ -741,7 +741,7 @@ class _CodeHost extends StatefulWidget {
 }
 
 class _CodeHostState extends State<_CodeHost> {
-  late final Future<String> _root = RelayApi.filesDir();
+  late final Future<String> _root = RelayApi.filesDir().then((p) async { if (p.isNotEmpty) await Directory(p + '/code_projects/default').create(recursive: true); return p; });
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<String>(
@@ -768,7 +768,7 @@ class _CodeAiHost extends StatefulWidget {
 }
 
 class _CodeAiHostState extends State<_CodeAiHost> {
-  late final Future<String> _root = RelayApi.filesDir();
+  late final Future<String> _root = RelayApi.filesDir().then((p) async { if (p.isNotEmpty) await Directory(p + '/code_projects/default').create(recursive: true); return p; });
   final CodeSessionStore _sessions = CodeSessionStore();
   final CodeAgentPermissions _perms = CodeAgentPermissions();
   // Offline-only backend on the downloaded chat model; swaps to Fake only in tests. The Java half (codeAiStart/codeAiCancel/codeAiEvent) lands in v143.
