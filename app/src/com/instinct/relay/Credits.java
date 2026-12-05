@@ -54,7 +54,7 @@ final class Credits {
             return j.optString("text", "").trim();
         }
         String e = j.optString("error", "http_" + j.optInt("_code"));
-        if (e.equals("no_credits")) throw new Exception("خلص رصيدك المجاني لليوم (20). جرب بكرة أو ادخل مفتاح Gemini خاص فيك");
+        if (e.equals("no_credits")) throw new Exception("خلص رصيدك المجاني لليوم (50). جرب بكرة أو ادخل مفتاح Gemini خاص فيك");
         if (e.equals("daily_cap")) throw new Exception("الرصيد المجاني للخدمة خلص لليوم. جرب بكرة");
         throw new Exception("تعذّر الرد من الرصيد المجاني (" + e + ")");
     }
@@ -64,6 +64,6 @@ final class Credits {
     /** Credits left today as the phone last knew it (20 when it has not used any today). */
     static int leftLocal(Context c) {
         android.content.SharedPreferences p = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
-        return day().equals(p.getString("creditsDay", "")) ? Math.max(0, p.getInt("creditsLeft", 20)) : 20;
+        return day().equals(p.getString("creditsDay", "")) ? Math.max(0, p.getInt("creditsLeft", 50)) : 50;
     }
 }

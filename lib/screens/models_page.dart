@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/offline_image_models_section.dart';
 import '../services/relay_api.dart';
 import '../widgets/app_poller.dart';
 import '../theme/app_theme.dart';
@@ -457,6 +458,8 @@ class _ModelsPageState extends State<ModelsPage> {
                           ),
                           const SizedBox(height: 11),
                           const _ImageGenCard(),
+                          const SizedBox(height: 11),
+                          const OfflineImageModelsSection(),
                         ],
                       );
                     }

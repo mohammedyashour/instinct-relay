@@ -6,8 +6,8 @@ const MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const VMODEL = "@cf/moondream/moondream3.1-9B-A2B";
 const V_PER_PHONE_DAY = 15;
 const V_GLOBAL_DAY = 60;
-const CREDITS_PER_DAY = 20; // Gemini fallback credits per phone per day (server-side Gemini key; users with their own key never touch this)
-const CHAT_GLOBAL_DAY = 300;
+const CREDITS_PER_DAY = 50; // Gemini fallback credits per phone per day (server-side Gemini key; users with their own key never touch this)
+const CHAT_GLOBAL_DAY = 600;
 const GEMINI_MODEL = "gemini-2.5-flash";
 const enc = new TextEncoder();
 const b64uToBytes = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); };

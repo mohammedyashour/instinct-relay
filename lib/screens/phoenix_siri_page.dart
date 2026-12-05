@@ -189,12 +189,12 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
     var autoListen = _state['autoListen'] == true;
     var creditsOn = false;
     var creditsLeft = -1;
-    var creditsLimit = 20;
+    var creditsLimit = 50;
     try {
       final dash = await RelayApi.dashboard();
       creditsOn = dash['creditsOptIn'] == true;
       creditsLeft = (dash['creditsLeft'] as num?)?.toInt() ?? -1;
-      creditsLimit = (dash['creditsLimit'] as num?)?.toInt() ?? 20;
+      creditsLimit = (dash['creditsLimit'] as num?)?.toInt() ?? 50;
     } catch (_) {}
     if (!mounted) return;
 
