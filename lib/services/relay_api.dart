@@ -51,6 +51,9 @@ class RelayApi {
 
   static Future<Object?> memory() => _channel.invokeMethod<Object?>('memory');
 
+  static Future<String> filesDir() async =>
+      (await _channel.invokeMethod<String>('filesDir')) ?? '';
+
   static Future<Map<String, dynamic>> systemInfo() async =>
       _map(await _channel.invokeMethod<Object?>('systemInfo'));
 

@@ -710,6 +710,24 @@ class _SettingsSectionPageState extends State<_SettingsSectionPage> {
                 onTap: RelayApi.batterySettings,
               ),
               _ActionRow(
+                icon: Icons.phone_android_rounded,
+                title: 'إعداد شاومي',
+                subtitle: 'التشغيل التلقائي والبطارية على شاومي',
+                onTap: () => onOpen('xiaomi'),
+              ),
+              _ActionRow(
+                icon: Icons.fact_check_outlined,
+                title: 'فحص التطبيق',
+                subtitle: 'اختبر المايك والصوت والنماذج',
+                onTap: () => onOpen('selftest'),
+              ),
+              _ActionRow(
+                icon: Icons.receipt_long_outlined,
+                title: 'إيصالات الأوامر',
+                subtitle: 'شو نُفّذ وشو انرفض ولماذا',
+                onTap: () => onOpen('receipts'),
+              ),
+              _ActionRow(
                 icon: Icons.alarm_rounded,
                 title: 'تجربة المنبه',
                 subtitle: 'شغّل صوت التنبيه للاختبار',

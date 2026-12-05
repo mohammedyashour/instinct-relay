@@ -210,6 +210,13 @@ class HomePage extends StatelessWidget {
                 onTap: () => onOpen('images'),
               ),
               _SectionMenuCard(
+                icon: Icons.code_rounded,
+                title: 'كود الجوال',
+                subtitle: 'محرر كود مع مساعد أوفلاين',
+                iconColor: const Color(0xFF0F766E),
+                onTap: () => onOpen('code'),
+              ),
+              _SectionMenuCard(
                 icon: Icons.link_rounded,
                 title: 'الاقتران',
                 subtitle: 'اربط أجهزتك',

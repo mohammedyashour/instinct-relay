@@ -30,7 +30,13 @@ import 'screens/image_studio_page.dart';
 import 'screens/interests_page.dart';
 import 'services/interests.dart';
 import 'services/steps_goal.dart';
+import 'dart:io' show Directory;
 import 'services/relay_api.dart';
+import 'screens/mobile_code_page.dart';
+import 'screens/xiaomi_setup_page.dart';
+import 'screens/self_test_page.dart';
+import 'screens/receipt_view_page.dart';
+import 'services/code_workspace.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 import 'widgets/ui_kit.dart';
@@ -242,6 +248,10 @@ class _RelayShellState extends State<RelayShell> {
     'pet' => 'فنك',
     'steps' => 'الخطوات',
     'images' => 'إنشاء صور',
+    'code' => 'كود الجوال',
+    'xiaomi' => 'إعداد شاومي',
+    'selftest' => 'فحص التطبيق',
+    'receipts' => 'إيصالات الأوامر',
     'interests' => 'اهتماماتك',
     'levels' => 'المستويات',
     _ => 'Instinct Relay',
@@ -251,7 +261,9 @@ class _RelayShellState extends State<RelayShell> {
     return switch (_page) {
       'models' || 'account' || 'profile_edit' => 'settings',
       'notifications' => 'home',
-      'pet' || 'steps' || 'images' => 'home',
+      'pet' || 'steps' || 'images' || 'code' => 'home',
+      'xiaomi' || 'selftest' => 'settings',
+      'receipts' => 'log',
       'interests' => 'home',
       'levels' => 'pet',
       'auth' || 'auth_recover' => 'settings',
@@ -328,7 +340,7 @@ class _RelayShellState extends State<RelayShell> {
       'auth_recover' ||
       'profile_edit' ||
       'pair' => 4,
-      'memory' || 'log' || 'pet' || 'levels' || 'steps' || 'images' || 'interests' => 0,
+      'memory' || 'log' || 'pet' || 'levels' || 'steps' || 'images' || 'interests' || 'code' || 'xiaomi' || 'selftest' || 'receipts' => 0,
       'phoenix' => 2,
       _ => activeIndex < 0 ? 0 : activeIndex,
     };
@@ -355,6 +367,10 @@ class _RelayShellState extends State<RelayShell> {
       'models' => ModelsPage(onBack: () => _go('settings')),
       'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
       'images' => ImageStudioPage(onBack: () => _go('home')),
+      'code' => _CodeHost(onBack: () => _go('home')),
+      'xiaomi' => XiaomiSetupPage(onBack: () => _go('settings')),
+      'selftest' => SelfTestPage(onBack: () => _go('settings')),
+      'receipts' => ReceiptViewPage(onBack: () => _go('log')),
       'interests' => InterestsPage(
         onBack: () => _go('home'),
         onDone: () => _go('home'),
@@ -426,6 +442,10 @@ class _RelayShellState extends State<RelayShell> {
         _page != 'levels' &&
         _page != 'steps' &&
         _page != 'images' &&
+        _page != 'code' &&
+        _page != 'xiaomi' &&
+        _page != 'selftest' &&
+        _page != 'receipts' &&
         _page != 'interests';
 
     return PopScope(
@@ -701,6 +721,31 @@ class _RelayDrawer extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CodeHost extends StatefulWidget {
+  const _CodeHost({required this.onBack});
+  final VoidCallback onBack;
+  @override
+  State<_CodeHost> createState() => _CodeHostState();
+}
+
+class _CodeHostState extends State<_CodeHost> {
+  late final Future<String> _root = RelayApi.filesDir();
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String>(
+      future: _root,
+      builder: (ctx, snap) {
+        if (snap.hasError || (snap.connectionState == ConnectionState.done && (snap.data ?? '').isEmpty)) {
+          return const Center(child: Text('تعذّر فتح مجلد المشاريع'));
+        }
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final dir = Directory('${snap.data}/code_projects/default');
+        return MobileCodePage(store: DirCodeStore(dir));
+      },
     );
   }
 }

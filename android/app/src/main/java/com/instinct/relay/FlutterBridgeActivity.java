@@ -180,6 +180,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "testChallengeAlarm": Adhan.fajrAlarm(this); result.success(true); break;
                 case "memory": result.success(memory()); break;
                 case "systemInfo": result.success(systemInfo()); break;
+                case "filesDir": result.success(getFilesDir().getAbsolutePath()); break;
                 case "exportBackup": chooseBackupExport(call, result); break;
                 case "importBackup": chooseBackupImport(call, result); break;
                 // Models & Offline AI
