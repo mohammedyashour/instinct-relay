@@ -223,8 +223,8 @@ public class PollService extends Service {
         if (!s.getBoolean("speak_all", false)) return;
         String key = id == 11 ? "speak_rem" : id == 13 ? "speak_msg" : id == 15 ? "speak_habit" : null;
         if (key == null || !s.getBoolean(key, true)) return;
-        if (muted(ctx)) { speechStatus(ctx, "ما نطق: وضع عدم الإزعاج"); return; }
-        if (!urgent && focusActive(ctx)) { speechStatus(ctx, "ما نطق: وضع التركيز"); return; }
+        if (muted(ctx)) { { why = "partial_speak_skipped_dnd"; speechStatus(ctx, "ما نطق: وضع عدم الإزعاج"); } return; }
+        if (!urgent && focusActive(ctx)) { { why = "partial_speak_skipped_focus"; speechStatus(ctx, "ما نطق: وضع التركيز"); } return; }
         String say = id == 13 ? text : title + ". " + text;
         if (say.length() > 300) say = say.substring(0, 300);
         executeSay(ctx, say);
@@ -366,21 +366,25 @@ public class PollService extends Service {
         }
     }
 
+    /** Why the last command did not (fully) run. "" = ran fine. "partial_*" = ran, but a part was skipped. Read right after execute() on the same thread. */
+    static volatile String why = "";
+
     static void execute(final Context ctx, JSONObject cmd) {
         final String type = cmd.optString("type");
+        why = "";
         final SharedPreferences p = ctx.getSharedPreferences("relay", MODE_PRIVATE);
         p.edit().putString("last_cmd", type).putLong("last_cmd_ts", System.currentTimeMillis()).apply();
         if ("alarm".equals(type)) {
             Store.log(ctx, type, "");
-            if (muted(ctx)) { notifyMsg(ctx, 12, "منبه مكتوم", "وضع عدم الإزعاج شغال", true); return; }
+            if (muted(ctx)) { why = "muted_dnd"; notifyMsg(ctx, 12, "منبه مكتوم", "وضع عدم الإزعاج شغال", true); return; }
             executeAlarm(ctx, "إنستينكت يدور على جوالك");
         } else if ("say".equals(type)) {
             String t = cmd.optString("text", "");
             if (t.length() > 500) t = t.substring(0, 500);
             Store.log(ctx, type, t);
             boolean urg = cmd.optBoolean("urgent");
-            if (muted(ctx)) { notifyMsg(ctx, 12, "رسالة صوتية مكتومة", t); return; }
-            if (!urg && focusActive(ctx)) { notifyMsg(ctx, 12, "رسالة صوتية (وضع التركيز)", t); return; }
+            if (muted(ctx)) { why = "muted_dnd"; notifyMsg(ctx, 12, "رسالة صوتية مكتومة", t); return; }
+            if (!urg && focusActive(ctx)) { why = "focus_mode"; notifyMsg(ctx, 12, "رسالة صوتية (وضع التركيز)", t); return; }
             executeSay(ctx, t);
         } else if ("stop".equals(type)) {
             Store.log(ctx, type, "");
@@ -391,15 +395,15 @@ public class PollService extends Service {
         } else if ("message".equals(type)) {
             String t = cmd.optString("text", "");
             if (t.length() > 1000) t = t.substring(0, 1000);
-            if (t.length() == 0) return;
+            if (t.length() == 0) { why = "empty_text"; return; }
             Store.chat(ctx, true, t);
             Store.log(ctx, type, t);
             boolean urg = cmd.optBoolean("urgent");
             noAutoSpeak = cmd.optBoolean("speak");
             try { notifyMsg(ctx, 13, "إنستينكت", t, urg); } finally { noAutoSpeak = false; }
             if (cmd.optBoolean("speak")) {
-                if (muted(ctx)) speechStatus(ctx, "ما نطق: وضع عدم الإزعاج");
-                else if (!urg && focusActive(ctx)) speechStatus(ctx, "ما نطق: وضع التركيز");
+                if (muted(ctx)) { why = "partial_speak_skipped_dnd"; speechStatus(ctx, "ما نطق: وضع عدم الإزعاج"); }
+                else if (!urg && focusActive(ctx)) { why = "partial_speak_skipped_focus"; speechStatus(ctx, "ما نطق: وضع التركيز"); }
                 else executeSay(ctx, t);
             } else speechStatus(ctx, "وصلت رسالة بدون أمر نطق");
         } else if ("audio".equals(type)) {
@@ -410,12 +414,13 @@ public class PollService extends Service {
             boolean urg = cmd.optBoolean("urgent");
             noAutoSpeak = true;
             try { notifyMsg(ctx, 13, "إنستينكت", t.length() > 0 ? t : "مقطع صوتي", urg); } finally { noAutoSpeak = false; }
-            if (muted(ctx)) speechStatus(ctx, "ما نطق: وضع عدم الإزعاج");
-            else if (!urg && focusActive(ctx)) speechStatus(ctx, "ما نطق: وضع التركيز");
+            if (muted(ctx)) { why = "partial_speak_skipped_dnd"; speechStatus(ctx, "ما نطق: وضع عدم الإزعاج"); }
+            else if (!urg && focusActive(ctx)) { why = "partial_speak_skipped_focus"; speechStatus(ctx, "ما نطق: وضع التركيز"); }
             else playAudio(ctx, cmd);
         } else if ("set_alarm".equals(type)) {
             setPhoneAlarm(ctx, cmd.optString("time", ""), cmd.optString("label", ""));
         } else if ("call".equals(type)) {
+            if (Build.VERSION.SDK_INT >= 23 && ctx.checkSelfPermission("android.permission.CALL_PHONE") != android.content.pm.PackageManager.PERMISSION_GRANTED) why = "partial_call_needs_tap";
             if (cmd.optString("name", "").length() > 0) callByName(ctx, cmd.optString("name", ""));
             else placeCall(ctx, cmd.optString("number", ""), cmd.optString("label", ""));
         } else if ("send_contacts".equals(type)) {
@@ -427,7 +432,7 @@ public class PollService extends Service {
             String t = cmd.optString("text", "");
             if (t.length() > 300) t = t.substring(0, 300);
             long due = cmd.optLong("due", 0);
-            if (t.length() == 0 || due <= 0) return;
+            if (t.length() == 0 || due <= 0) { why = "invalid_reminder"; return; }
             String mode = cmd.optString("mode", "notify");
             if (!"alarm".equals(mode) && !"say".equals(mode)) mode = "notify";
             try {
@@ -436,6 +441,8 @@ public class PollService extends Service {
                 Store.add(ctx, "rem", r, 50);
                 Store.log(ctx, type, t);
             } catch (Exception ignored) {}
+        } else if (!"rekey".equals(type) && !"get_settings".equals(type)) {
+            why = "unsupported_type";
         }
     }
 

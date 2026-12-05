@@ -536,6 +536,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
         data.put("chat", collection("chat"));
         data.put("reminders", collection("rem"));
         data.put("logs", collection("log"));
+        data.put("receipts", collection("receipts"));
         data.put("habits", habits());
         data.put("points", Points.total(this));
         try { data.put("appVersion", getPackageManager().getPackageInfo(getPackageName(), 0).versionName); } catch (Throwable ignored) {}

@@ -101,7 +101,18 @@ final class Mailbox {
                 if (snap != null) Memory.apply(c, snap.toString());
                 return;
             }
-            new Handler(Looper.getMainLooper()).post(new Runnable() { @Override public void run() { PollService.execute(c, cmd); } });
+            final String cid = cmd.has("id") ? String.valueOf(cmd.opt("id")) : "";
+            final String cty = ty.length() > 32 ? ty.substring(0, 32) : ty;
+            Receipt.record(c, cid, cty, "delivered", "");
+            new Handler(Looper.getMainLooper()).post(new Runnable() { @Override public void run() {
+                String st = "executed", rs = "";
+                try {
+                    PollService.execute(c, cmd);
+                    String w = PollService.why;
+                    if (w != null && !w.isEmpty()) { rs = w; if (!w.startsWith("partial_")) st = "failed"; }
+                } catch (Throwable e) { st = "failed"; rs = "error_" + e.getClass().getSimpleName(); }
+                Receipt.record(c, cid, cty, st, rs);
+            } });
         } catch (Throwable ignored) {}
     }
 
