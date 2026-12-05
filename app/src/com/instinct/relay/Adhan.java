@@ -139,7 +139,7 @@ final class Adhan {
             Uri u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
             m.setDataSource(c, u);
         } else {
-            String asset = "cairo".equals(voice) ? "adhan/adhan_cairo.ogg" : "marrakech".equals(voice) ? "adhan/adhan_marrakech.ogg" : "adhan/beautiful_adhan.ogg";
+            String asset = "cairo".equals(voice) ? "adhan/adhan_cairo.ogg" : "marrakech".equals(voice) ? "adhan/adhan_marrakech.ogg" : "mecca".equals(voice) ? "adhan/adhan_mecca.ogg" : "madinah".equals(voice) ? "adhan/adhan_madinah.ogg" : "adhan/beautiful_adhan.ogg";
             AssetFileDescriptor afd = c.getAssets().openFd(asset);
             m.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
             afd.close();

@@ -67,7 +67,7 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
           int.parse(s.trim()),
     };
     _voice = d['adhanVoice']?.toString() ?? 'cc0';
-    if (!const ['cc0', 'alert', 'custom'].contains(_voice)) _voice = 'cc0';
+    if (!const ['cc0', 'cairo', 'marrakech', 'mecca', 'madinah', 'alert', 'custom'].contains(_voice)) _voice = 'cc0';
     _customName = d['adhanCustomName']?.toString() ?? '';
     _fajrOn = d['fajrAlarmOn'] == true;
     _offset = ((d['fajrOffsetMin'] as num?)?.toInt() ?? 0).clamp(0, 60);
@@ -207,6 +207,10 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
                   ),
                   _label(p, 'صوت الأذان'),
                   _voiceCard(p, 'cc0', 'أذان مدمج', 'تسجيل مجاني مرخّص للاستخدام', Icons.mosque_rounded),
+                  _voiceCard(p, 'mecca', 'أذان المسجد الحرام', 'مكة المكرمة · CC BY 3.0 · Seyfula Islam (ويكيميديا كومنز)', Icons.mosque_rounded),
+                  _voiceCard(p, 'madinah', 'أذان المسجد النبوي', 'المدينة المنورة · CC BY 3.0 · ejaz215 (Freesound)', Icons.mosque_rounded),
+                  _voiceCard(p, 'cairo', 'أذان القاهرة', 'حديقة الأزهر · CC0 · AhmadAiuby (Freesound)', Icons.mosque_rounded),
+                  _voiceCard(p, 'marrakech', 'أذان مراكش', 'CC0 · Redalemage (Freesound)', Icons.mosque_rounded),
                   _voiceCard(p, 'alert', 'نغمة تنبيه الجهاز', 'صوت التنبيه الافتراضي للنظام', Icons.notifications_active_rounded),
                   _voiceCard(
                     p,

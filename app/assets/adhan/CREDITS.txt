@@ -1,0 +1,6 @@
+beautiful_adhan.ogg - CC0 1.0, Adam-synagda, Wikimedia Commons
+adhan_cairo.ogg - CC0 1.0, AhmadAiuby, https://freesound.org/people/AhmadAiuby/sounds/683120/
+adhan_marrakech.ogg - CC0 1.0, Redalemage, https://freesound.org/people/Redalemage/sounds/583206/
+adhan_mecca.ogg - CC BY 3.0, Seyfula Islam, "Adhan, Great Mosque of Mecca - Jan 21, 2013", Wikimedia Commons (YouTube AZAAN in makkah). Re-encoded mono Ogg.
+adhan_madinah.ogg - CC BY 3.0, ejaz215, "Call to prayer from the Prophet's Mosque", https://www.freesound.org/people/ejaz215/sounds/33937/ via Wikimedia Commons. Re-encoded mono Ogg.
+Cairo and Marrakech are re-encoded excerpts of the Freesound previews.
