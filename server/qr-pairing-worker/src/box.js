@@ -59,7 +59,7 @@ export class Box {
     const now = Date.now();
     // boot=true: a QR-link token. Strictly one-time: it dies at exp unless the phone confirms the rekey (confirmToken) first.
     await this.a.ctx.storage.put("atok", boot ? { hash: await sha256(tok), created: now, boot: true, exp: now + BOOT_TOKEN_MS } : { hash: await sha256(tok), created: now });
-    await this.a.ctx.storage.put("lasttok", await sha256(tok)); await this.audit(boot ? "issue_boot" : "issue");
+    { const hs = (await this.a.ctx.storage.get("tokhist")) || []; hs.push(await sha256(tok)); await this.a.ctx.storage.put("tokhist", hs.slice(-5)); } await this.audit(boot ? "issue_boot" : "issue");
     return json({ assistant_token: tok, note: "shown once; re-issuing kills the old one" });
   }
   async confirmToken() { // phone says: the one rekey happened, the link is real. Clears the expiry; the QR key is already dead phone-side.
@@ -121,10 +121,10 @@ export class Box {
       return E404();
     }
     if (p[0] === "box") { // assistant side, token-scoped
-      if (p[2] === "tokenaudit" && req.method === "GET") { // readable with the LAST token ever issued, even a dead one: shows why it died. Events only, no secrets.
+      if (p[2] === "tokenaudit" && req.method === "GET") { // readable with any of the last 5 tokens ever issued, even a dead one: shows why it died. Events only, no secrets.
         const h = req.headers.get("authorization") || ""; const tok = h.startsWith("Bearer ") ? h.slice(7) : "";
-        const last = await this.a.ctx.storage.get("lasttok");
-        if (!tok || !last || !ctEq(last, await sha256(tok))) return E401();
+        const hist = (await this.a.ctx.storage.get("tokhist")) || []; const th = await sha256(tok || "x");
+        if (!tok || !hist.some((x) => ctEq(x, th))) return E401(); // any of the last 5 tokens ever issued proves its holder
         const live = await this.a.ctx.storage.get("atok");
         return json({ events: (await this.a.ctx.storage.get("taudit")) || [], token_live: !!live, now: Date.now() });
       }
