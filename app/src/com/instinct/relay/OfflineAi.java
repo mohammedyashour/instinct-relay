@@ -63,6 +63,15 @@ public class OfflineAi {
         new M("hermes3_8b", "Nous Hermes 3 (8B، قوي)", "هيرميس 3 القوي على Llama 3.1. بياخذ حوالي 7 جيجا رام. مناسب لجوال 12 جيجا فقط.",
             "https://huggingface.co/NousResearch/Hermes-3-Llama-3.1-8B-GGUF/resolve/307a5dfb59aa38d88b6cfd32f44b8ad7c1da9fb8/Hermes-3-Llama-3.1-8B.Q4_K_M.gguf",
             "d4403ce5a6e930f4c2509456388c20d633a15ff08dd52ef3b142ff1810ec3553", "gguf", 4921),
+        new M("coder15", "Qwen2.5-Coder 1.5B (برمجة، صغير)", "مختص بالبرمجة من علي بابا. رخصة Apache-2.0. صغير وسريع، يفيد في المقاطع القصيرة، لكنه ضعيف في المشاريع الكاملة.",
+            "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/f86cb2c1fa58255f8052cc32aeede1b7482d4361/qwen2.5-coder-1.5b-instruct-q4_0.gguf",
+            "aa8353e0d0fca3a0041828701e90db7635197400f040676d11d7798665fa316e", "gguf", 1066),
+        new M("coder7", "Qwen2.5-Coder 7B (برمجة، قوي)", "أقوى نموذج برمجة يشتغل هنا. رخصة Apache-2.0. بياخذ حوالي 6 جيجا رام وبطيء. مناسب لجوال 12 جيجا.",
+            "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/13fb94bfda8c8cf22497dc57b78f391a9acb426a/qwen2.5-coder-7b-instruct-q4_0.gguf",
+            "8561411b4705cbf2d105cf8e2084c6d6f1bcaba415249ce65fc5f21230d4961b", "gguf", 4431),
+        new M("r1qwen7", "DeepSeek-R1 المقطّر 7B (تفكير)", "ديب سيك R1 مقطّر على Qwen 7B. رخصة MIT. بيفكر قبل ما يجاوب، فأبطأ، وبيحتاج حوالي 6 جيجا رام. قوي بالمنطق والحساب وأقل بالتنسيق.",
+            "https://huggingface.co/unsloth/DeepSeek-R1-Distill-Qwen-7B-GGUF/resolve/097680e4eed7a83b3df6b0bb5e5134099cadf1b0/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf",
+            "78272d8d32084548bd450394a560eb2d70de8232ab96a725769b1f9171235c1c", "gguf", 4683),
         new M("hermes4_14b", "Nous Hermes 4 (14B، ثقيل جداً)", "هيرميس 4 مبني على Qwen3 14B. يحتاج حوالي 11 جيجا رام: على جوال 12 جيجا ممكن يسكّر التطبيق. جرّبه على مسؤوليتك.",
             "https://huggingface.co/bartowski/NousResearch_Hermes-4-14B-GGUF/resolve/0693c8f45031215d6734406947e6b43d1b3ee0de/NousResearch_Hermes-4-14B-Q4_K_M.gguf",
             "7ad9be1e446e3da0c149fdf55284c90be666d3e13c6e2581587853f4f9538073", "gguf", 9002),
@@ -109,6 +118,9 @@ public class OfflineAi {
             case "glmedge_4b": return new Info("GLM-Edge License", "https://huggingface.co/zai-org/glm-edge-4b-chat-gguf/blob/main/LICENSE", 6000);
             case "gemma3n_e2b": return new Info("Gemma Terms of Use", "https://ai.google.dev/gemma/terms", 6000);
             case "gemma3n_e4b": return new Info("Gemma Terms of Use", "https://ai.google.dev/gemma/terms", 8000);
+            case "coder15": return new Info("Apache-2.0", "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF", 4000);
+            case "coder7": return new Info("Apache-2.0", "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", 10000);
+            case "r1qwen7": return new Info("MIT", "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B", 10000);
             case "moonlight16": return new Info("MIT", "https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct", 15000);
             default: return null;
         }
@@ -118,7 +130,7 @@ public class OfflineAi {
     static double paramsB(String id) {
         if (id == null) return 0;
         switch (id) {
-            case "gemma270": return 0.27; case "smol360": return 0.36; case "llm05": return 0.5; case "gemma1b": return 1.0; case "llm15": return 1.5;
+            case "coder15": return 1.5; case "coder7": case "r1qwen7": return 7.0; case "gemma270": return 0.27; case "smol360": return 0.36; case "llm05": return 0.5; case "gemma1b": return 1.0; case "llm15": return 1.5;
             case "gemma3n_e2b": return 2.0; case "hermes3_3b": return 3.0; case "qwen3_4b": case "glmedge_4b": case "gemma3n_e4b": return 4.0;
             case "qwen3_8b": case "hermes3_8b": return 8.0; case "glm4_9b": return 9.0; case "qwen3_14b": case "hermes4_14b": return 14.0; case "moonlight16": return 16.0;
             default: return 0;
@@ -404,7 +416,7 @@ public class OfflineAi {
 
     /** Reasoning models (Qwen3, Hermes 4, Moonlight does not) write <think>..</think> first. We ask for no thinking and still strip any block so it is never spoken or shown. */
     static boolean thinker(String id) { return id != null && (id.startsWith("qwen3") || id.startsWith("hermes4")); }
-    static int maxTokens(String id) { return thinker(id) ? 320 : 200; }
+    static int maxTokens(String id) { return "r1qwen7".equals(id) ? 900 : thinker(id) ? 320 : 200; } // R1 writes a long <think> block first
     static String visible(String raw) {
         StringBuilder o = new StringBuilder(); int i = 0;
         while (i < raw.length()) {
