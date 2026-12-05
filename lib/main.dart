@@ -778,7 +778,7 @@ class _CodeAiHostState extends State<_CodeAiHost> {
   final CodeSessionStore _sessions = CodeSessionStore();
   final CodeAgentPermissions _perms = CodeAgentPermissions();
   // Offline-only backend on the downloaded chat model; swaps to Fake only in tests. The Java half (codeAiStart/codeAiCancel/codeAiEvent) lands in v143.
-  CodeChatBackend _backend = NativeCodeChatBackend(label: widget.modelLabel.isEmpty ? 'الموديل المحلي' : widget.modelLabel);
+  late CodeChatBackend _backend = NativeCodeChatBackend(label: widget.modelLabel.isEmpty ? 'الموديل المحلي' : widget.modelLabel);
   List<InstalledLlm> _installed = const [];
   String? _currentKey;
   String? _userKey;
