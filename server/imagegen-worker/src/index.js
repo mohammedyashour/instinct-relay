@@ -51,9 +51,17 @@ export default {
     await env.KV.put(gk, String(g + 1), { expirationTtl: 172800 });
     await env.KV.put(pk, String(p + 1), { expirationTtl: 172800 });
     try {
-      const r = await env.AI.run(MODEL, { prompt, steps: 4 });
+      let enPrompt = prompt;
+      if (/[\u0600-\u06FF]/.test(prompt)) { // FLUX only understands English: translate Arabic first (Workers AI m2m100, not counted against the image limit)
+        try {
+          const t = await env.AI.run("@cf/meta/m2m100-1.2b", { text: prompt, source_lang: "arabic", target_lang: "english" });
+          const tt = t && (t.translated_text || (t.result && t.result.translated_text));
+          if (tt && String(tt).trim()) enPrompt = String(tt).trim().slice(0, 600);
+        } catch {}
+      }
+      const r = await env.AI.run(MODEL, { prompt: enPrompt, steps: 4 });
       if (!r || !r.image) return json({ error: "no_image" }, 502);
-      return json({ ok: true, image: r.image, mime: "image/jpeg", model: MODEL, left_today: PER_PHONE_DAY - p - 1 });
+      return json({ ok: true, image: r.image, mime: "image/jpeg", model: MODEL, left_today: PER_PHONE_DAY - p - 1, prompt_en: enPrompt !== prompt ? enPrompt : undefined });
     } catch (e) {
       return json({ error: "ai_failed", detail: String(e && e.message || e).slice(0, 200) }, 502);
     }
