@@ -968,7 +968,10 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 new Thread(() -> {
                     try {
                         PairApi.Result r = recover ? PairApi.recover(tok) : PairApi.bind(tok);
+                        // Reinstall: the old phone key is gone and the account may be full (5 devices). Move the account to this phone instead of failing.
+                        if (!recover && r.code == 409) r = PairApi.recover(tok);
                         if (r.code == 200 || r.code == 204) {
+                            restoreProfileIfMissing();
                             getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("acct_bound", true).apply();
                             authReply(result, true, recover ? "تم استرجاع حسابك على هذا الجهاز." : "تم تسجيل الدخول وربط الحساب بنجاح.", false);
                         } else if (r.code == 409) authReply(result, false, "وصلت الحد الأقصى من الأجهزة لهالحساب (5). افصل جهاز قبل ما تضيف هاد.", false);
@@ -1190,6 +1193,14 @@ public class FlutterBridgeActivity extends FlutterActivity {
         String b = stringArg(call, "birthDate").trim();
         String r = stringArg(call, "religion").trim();
         if (!"christian".equals(r)) r = "muslim";
+        applyProfile(n, c, b, r);
+        final String fn = n, fc = c, fb = b, fr = r;
+        new Thread(() -> ProfileSync.push(fn, fc, fb, fr), "profile-push").start();
+        result.success(true);
+    }
+
+    /** Writes the profile locally (encrypted) and marks it done for the current account. */
+    private void applyProfile(String n, String c, String b, String r) {
         try {
             JSONObject o = new JSONObject().put("n", n).put("c", c).put("b", b).put("r", r);
             Store.sp(this).edit().putString("profile", SecureStore.enc("profile", o.toString())).apply();
@@ -1211,7 +1222,19 @@ public class FlutterBridgeActivity extends FlutterActivity {
             .putString("religion", r);
         if ("christian".equals(r)) ed.putBoolean("prayer_on", false);
         ed.apply();
-        result.success(true);
+    }
+
+    /** After sign-in: if this device has no profile for this account, restore the one saved on the server. Blocking. */
+    private void restoreProfileIfMissing() {
+        try {
+            SharedPreferences sp = getSharedPreferences("settings", MODE_PRIVATE);
+            if (isProfileDoneForCurrentUser(sp)) return;
+            JSONObject p = ProfileSync.pull();
+            if (p == null) return;
+            String n = p.optString("name", "");
+            if (n.isEmpty() && p.optString("country", "").isEmpty() && p.optString("birthDate", "").isEmpty()) return;
+            applyProfile(n, p.optString("country", ""), p.optString("birthDate", ""), "christian".equals(p.optString("religion")) ? "christian" : "muslim");
+        } catch (Throwable ignored) {}
     }
 
     private byte[] buildQrPng(String text) {
