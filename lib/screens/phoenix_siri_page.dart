@@ -109,6 +109,21 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
     });
   }
 
+  Future<bool?> _confirmCredits(BuildContext ctx) => showDialog<bool>(
+        context: ctx,
+        builder: (dctx) => AlertDialog(
+          title: const Text('رصيد Gemini المجاني'),
+          content: const Text(
+            'نص سؤالك يُرسل إلى خادمنا وإلى Google Gemini عشان يجاوب. يشتغل أونلاين فقط، وما يُستخدم أبداً بالوضع المحلي. إذا أضفت مفتاح Gemini الخاص فيك بينستخدم هو بدل الرصيد ولا ينقص رصيدك.',
+            style: TextStyle(height: 1.5),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(dctx, true), child: const Text('موافق، فعّل')),
+          ],
+        ),
+      );
+
   Future<void> _openSettingsSheet() async {
     await _load();
     if (!mounted) return;
@@ -129,6 +144,16 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
     var offlineMode = _state['offlineMode'] == true;
     var autoOffline = _state['autoOffline'] != false;
     var autoListen = _state['autoListen'] == true;
+    var creditsOn = false;
+    var creditsLeft = -1;
+    var creditsLimit = 20;
+    try {
+      final dash = await RelayApi.dashboard();
+      creditsOn = dash['creditsOptIn'] == true;
+      creditsLeft = (dash['creditsLeft'] as num?)?.toInt() ?? -1;
+      creditsLimit = (dash['creditsLimit'] as num?)?.toInt() ?? 20;
+    } catch (_) {}
+    if (!mounted) return;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -222,6 +247,29 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
                   ),
                   value: showText,
                   onChanged: (v) => setSheet(() => showText = v),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'رصيد Gemini المجاني',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                  subtitle: Text(
+                    creditsLeft >= 0
+                        ? '$creditsLimit رد يومياً بدون مفتاح · المتبقي اليوم: $creditsLeft من $creditsLimit'
+                        : '$creditsLimit رد يومياً بدون مفتاح',
+                  ),
+                  value: creditsOn,
+                  onChanged: (v) async {
+                    if (v) {
+                      final ok = await _confirmCredits(ctx);
+                      if (ok != true) return;
+                    }
+                    setSheet(() => creditsOn = v);
+                    try {
+                      await RelayApi.preference('creditsOptIn', v);
+                    } catch (_) {}
+                  },
                 ),
                 const SizedBox(height: 10),
                 TextField(
