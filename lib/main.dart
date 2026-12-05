@@ -36,6 +36,8 @@ import 'screens/mobile_code_page.dart';
 import 'screens/mobile_code_ai_page.dart';
 import 'services/code_ai.dart';
 import 'services/native_code_chat.dart';
+import 'screens/mobile_code_agent_page.dart';
+import 'services/code_projects_io.dart';
 import 'screens/xiaomi_setup_page.dart';
 import 'screens/self_test_page.dart';
 import 'screens/receipt_view_page.dart';
@@ -372,7 +374,7 @@ class _RelayShellState extends State<RelayShell> {
       'models' => ModelsPage(onBack: () => _go('settings')),
       'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
       'images' => ImageStudioPage(onBack: () => _go('home')),
-      'code' => _CodeHost(onBack: () => _go('home'), onOpenAi: () => _go('codeai')),
+      'code' => _CodeAiHost(onBack: () => _go('home'), modelLabel: _data['chosenLlm']?.toString() ?? ''),
       'codeai' => _CodeAiHost(onBack: () => _go('code'), modelLabel: _data['chosenLlm']?.toString() ?? ''),
       'xiaomi' => XiaomiSetupPage(onBack: () => _go('settings')),
       'selftest' => SelfTestPage(onBack: () => _go('settings')),
@@ -782,11 +784,9 @@ class _CodeAiHostState extends State<_CodeAiHost> {
           return const Center(child: Text('تعذّر فتح مجلد المشاريع'));
         }
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        final dir = Directory('${snap.data}/code_projects/default');
-        return MobileCodeAiPage(
-          store: DirCodeStore(dir),
+        return MobileCodeAgentPage(
+          projects: DirCodeProjects(Directory('${snap.data}/code_projects')),
           backend: _backend,
-          sessions: _sessions,
           permissions: _perms,
           onBack: widget.onBack,
         );
