@@ -111,6 +111,19 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 // Models & Offline AI
                 case "modelsState": result.success(modelsState()); break;
                 case "pickAndDescribe": pickAndDescribe(call, result); break;
+                case "generateImage": {
+                    final String gp = stringArg(call, "prompt");
+                    new Thread(() -> {
+                        final Map<String, Object> m = new HashMap<>();
+                        try {
+                            org.json.JSONObject r = ImageGen.generate(this, gp);
+                            m.put("ok", r.optBoolean("ok")); m.put("path", r.optString("path")); m.put("error", r.optString("error")); m.put("left", r.optInt("left", -1));
+                        } catch (Throwable e) { m.put("ok", false); m.put("error", "فشل التوليد"); }
+                        runOnUiThread(() -> result.success(m));
+                    }).start();
+                    break;
+                }
+                case "saveGeneratedImage": result.success(ImageGen.saveToGallery(this, stringArg(call, "path"))); break;
                 case "visionCancel": VisionAi.cancelRun(); result.success(true); break;
                 case "modelAction": modelAction(call, result); break;
                 case "openModels": startActivity(new Intent(this, ModelsActivity.class)); result.success(true); break;

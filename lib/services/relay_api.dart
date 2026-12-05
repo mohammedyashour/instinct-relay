@@ -145,6 +145,15 @@ class RelayApi {
     return r is Map ? Map<String, dynamic>.from(r) : {'ok': false, 'error': 'لا يوجد رد'};
   }
 
+  /// ONLINE image generation (needs internet). Returns {ok, path|error, left}.
+  static Future<Map<String, dynamic>> generateImage(String prompt) async {
+    final r = await _channel.invokeMethod<Object?>('generateImage', {'prompt': prompt});
+    return r is Map ? Map<String, dynamic>.from(r) : {'ok': false, 'error': 'لا يوجد رد'};
+  }
+
+  static Future<bool> saveGeneratedImage(String path) async =>
+      (await _channel.invokeMethod<bool>('saveGeneratedImage', {'path': path})) ?? false;
+
   static Future<void> visionCancel() => _channel.invokeMethod<void>('visionCancel');
 
   static Future<bool> bootPending() async =>

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -311,14 +312,20 @@ class _ModelsPageState extends State<ModelsPage> {
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-                  itemCount: visible.length,
+                  itemCount: visible.length + (currentCategory == 'vision' ? 1 : 0),
                   separatorBuilder: (_, _) => const SizedBox(height: 11),
-                  itemBuilder: (context, index) => _ModelCard(
-                    model: visible[index],
-                    onAction: (act) =>
-                        _act(act, visible[index]['key'].toString()),
-                    onDelete: () => _confirmDelete(visible[index]),
-                  ),
+                  itemBuilder: (context, index) {
+                    if (currentCategory == 'vision') {
+                      if (index == 0) return const _ImageGenCard();
+                      index -= 1;
+                    }
+                    return _ModelCard(
+                      model: visible[index],
+                      onAction: (act) =>
+                          _act(act, visible[index]['key'].toString()),
+                      onDelete: () => _confirmDelete(visible[index]),
+                    );
+                  },
                 ),
         ),
       ],
@@ -532,6 +539,155 @@ class _TagChip extends StatelessWidget {
           fontWeight: FontWeight.w700,
           color: p.emerald,
         ),
+      ),
+    );
+  }
+}
+
+/// Online image generation (FLUX.1 schnell through our own Cloudflare Worker). Needs internet.
+class _ImageGenCard extends StatefulWidget {
+  const _ImageGenCard();
+
+  @override
+  State<_ImageGenCard> createState() => _ImageGenCardState();
+}
+
+class _ImageGenCardState extends State<_ImageGenCard> {
+  final _ctl = TextEditingController();
+  bool _busy = false;
+  String? _path;
+  String? _error;
+  int _left = -1;
+  bool _saved = false;
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go() async {
+    final prompt = _ctl.text.trim();
+    if (prompt.isEmpty || _busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+      _saved = false;
+    });
+    Map<String, dynamic> r;
+    try {
+      r = await RelayApi.generateImage(prompt);
+    } on PlatformException {
+      r = {'ok': false, 'error': 'فشل التوليد'};
+    } on MissingPluginException {
+      r = {'ok': false, 'error': 'غير متاح'};
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (r['ok'] == true) {
+        _path = r['path']?.toString();
+        _left = (r['left'] as num?)?.toInt() ?? -1;
+      } else {
+        _error = r['error']?.toString() ?? 'فشل التوليد';
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    final path = _path;
+    if (path == null) return;
+    final ok = await RelayApi.saveGeneratedImage(path);
+    if (!mounted) return;
+    setState(() => _saved = ok);
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر الحفظ في المعرض')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'توليد صور',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15.5,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+              StatusPill(label: 'يحتاج إنترنت', color: p.amber),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'يولّد الصورة على خادمنا بنموذج FLUX.1 schnell (مجاني ضمن حد يومي، 15 صورة لكل جهاز). ما يشتغل بدون إنترنت.',
+            style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.45),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _ctl,
+            minLines: 1,
+            maxLines: 3,
+            maxLength: 600,
+            decoration: const InputDecoration(hintText: 'اوصف الصورة (الأفضل بالإنجليزي)'),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _busy ? null : _go,
+              icon: _busy
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.auto_awesome_rounded, size: 18),
+              label: Text(_busy ? 'جاري التوليد…' : 'ولّد الصورة'),
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: TextStyle(fontSize: 12, color: p.danger)),
+          ],
+          if (_path != null) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.file(File(_path!), fit: BoxFit.cover),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _saved ? null : _save,
+                    icon: Icon(_saved ? Icons.check_rounded : Icons.download_rounded, size: 18),
+                    label: Text(_saved ? 'انحفظت في المعرض' : 'احفظ في المعرض'),
+                  ),
+                ),
+              ],
+            ),
+            if (_left >= 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('المتبقي اليوم: $_left', style: TextStyle(fontSize: 11.5, color: p.muted)),
+              ),
+          ],
+        ],
       ),
     );
   }
