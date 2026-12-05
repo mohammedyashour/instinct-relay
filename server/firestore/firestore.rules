@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each signed-in account can read and write only its own profile document.
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name','country','birthDate','religion','updated'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.country is string && request.resource.data.country.size() <= 60
+        && request.resource.data.birthDate is string && request.resource.data.birthDate.size() <= 12
+        && request.resource.data.religion in ['muslim','christian'];
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

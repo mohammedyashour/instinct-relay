@@ -14,22 +14,20 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
-/** Backs the profile (name, country, birth date, religion) up per Firebase account on our own worker, and restores it after a reinstall or on a new phone. Blocking calls: worker threads only. */
+/** Backs the profile (name, country, birth date, religion) up in Firebase Firestore, document users/{uid}, and restores it after a reinstall or on a new phone.
+ *  Uses the Firestore REST API with the signed-in user's own ID token, so the security rules (each uid reads and writes only its own document) apply. Blocking calls: worker threads only. */
 final class ProfileSync {
-    static final String ORIGIN = "https://relay-profile.mashour-relay.workers.dev";
+    static final String PROJECT = "instinct-relay-8161a";
     private ProfileSync() {}
 
-    private static String idToken() throws Exception {
+    private static String docUrl(String uid) { return "https://firestore.googleapis.com/v1/projects/" + PROJECT + "/databases/(default)/documents/users/" + uid; }
+
+    private static JSONObject call(String method, String query, String body) throws Exception {
         FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
         if (u == null) return null;
-        return Tasks.await(u.getIdToken(false), 15, TimeUnit.SECONDS).getToken();
-    }
-
-    private static JSONObject call(String method, String body) throws Exception {
-        String tok = idToken();
-        if (tok == null) return null;
-        HttpURLConnection h = (HttpURLConnection) new URL(ORIGIN + "/profile").openConnection();
-        h.setRequestMethod(method);
+        String tok = Tasks.await(u.getIdToken(false), 15, TimeUnit.SECONDS).getToken();
+        HttpURLConnection h = (HttpURLConnection) new URL(docUrl(u.getUid()) + query).openConnection();
+        h.setRequestMethod("POST".equals(method) ? "POST" : method);
         h.setConnectTimeout(8000); h.setReadTimeout(12000);
         h.setInstanceFollowRedirects(false);
         h.setRequestProperty("authorization", "Bearer " + tok);
@@ -39,26 +37,37 @@ final class ProfileSync {
             try (OutputStream o = h.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
         }
         int code = h.getResponseCode();
+        if (code == 404) return new JSONObject().put("_missing", true);
         if (code != 200) return null;
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         try (InputStream in = h.getInputStream()) { byte[] b = new byte[2048]; int n; while ((n = in.read(b)) > 0 && bo.size() < 16384) bo.write(b, 0, n); }
         return new JSONObject(bo.toString("UTF-8"));
     }
 
-    /** Best effort upload. Never throws. */
+    private static JSONObject sv(String s) throws Exception { return new JSONObject().put("stringValue", s == null ? "" : s); }
+
+    /** Best effort upload (create or update). Never throws. */
     static void push(String name, String country, String birth, String religion) {
         try {
-            call("PUT", new JSONObject().put("name", name).put("country", country).put("birthDate", birth).put("religion", religion).toString());
+            JSONObject f = new JSONObject().put("name", sv(name)).put("country", sv(country)).put("birthDate", sv(birth))
+                .put("religion", sv("christian".equals(religion) ? "christian" : "muslim")).put("updated", sv(String.valueOf(System.currentTimeMillis())));
+            call("PATCH", "?updateMask.fieldPaths=name&updateMask.fieldPaths=country&updateMask.fieldPaths=birthDate&updateMask.fieldPaths=religion&updateMask.fieldPaths=updated", new JSONObject().put("fields", f).toString());
         } catch (Throwable ignored) {}
     }
 
-    /** Returns the saved profile of the signed-in account, or null (none saved, offline, or error). */
+    /** Returns the saved profile of the signed-in account as {name,country,birthDate,religion}, or null (none saved, offline, or error). */
     static JSONObject pull() {
         try {
-            JSONObject r = call("GET", null);
-            if (r == null) return null;
-            JSONObject p = r.optJSONObject("profile");
-            return p;
+            JSONObject r = call("GET", "", null);
+            if (r == null || r.optBoolean("_missing")) return null;
+            JSONObject f = r.optJSONObject("fields");
+            if (f == null) return null;
+            JSONObject out = new JSONObject();
+            for (String k : new String[]{"name", "country", "birthDate", "religion"}) {
+                JSONObject v = f.optJSONObject(k);
+                out.put(k, v == null ? "" : v.optString("stringValue", ""));
+            }
+            return out;
         } catch (Throwable t) { return null; }
     }
 }
