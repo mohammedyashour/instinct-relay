@@ -1,11 +1,14 @@
 // Image generation proxy for Instinct Relay. No secrets: Workers AI is a binding on this account.
 // Phone-signed (ECDSA P-256, same scheme as the pairing worker). Caps keep it inside the free daily allowance.
-const PER_PHONE_DAY = 15;
-const GLOBAL_DAY = 80;
+const PER_PHONE_DAY = 3;
+const GLOBAL_DAY = 100;
 const MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const VMODEL = "@cf/moondream/moondream3.1-9B-A2B";
 const V_PER_PHONE_DAY = 15;
 const V_GLOBAL_DAY = 60;
+const CREDITS_PER_DAY = 20; // Gemini fallback credits per phone per day (server-side Gemini key; users with their own key never touch this)
+const CHAT_GLOBAL_DAY = 300;
+const GEMINI_MODEL = "gemini-2.5-flash";
 const enc = new TextEncoder();
 const b64uToBytes = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); };
 const bytesToB64u = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -30,6 +33,8 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/health") return json({ ok: true, model: MODEL, vision: VMODEL });
     if (url.pathname === "/vision" && req.method === "POST") return vision(req, env, url);
+    if (url.pathname === "/chat" && req.method === "POST") return chat(req, env, url);
+    if (url.pathname === "/credits" && req.method === "GET") return credits(req, env, url);
     if (url.pathname !== "/gen" || req.method !== "POST") return json({ error: "not_found" }, 404);
     const raw = new Uint8Array(await req.arrayBuffer());
     if (raw.length > 4096) return json({ error: "too_large" }, 400);
@@ -82,5 +87,57 @@ async function vision(req, env, url) {
     return json({ ok: true, text: String(text).slice(0, 4000), model: VMODEL, left_today: V_PER_PHONE_DAY - p - 1, usage: (r && r.usage) || null });
   } catch (e) {
     return json({ error: "ai_failed", detail: String(e && e.message || e).slice(0, 300) }, 502);
+  }
+}
+
+async function credits(req, env, url) {
+  const phone = await verify(req, new Uint8Array(0), url);
+  if (!phone) return json({ error: "unauthorized" }, 401);
+  const day = new Date().toISOString().slice(0, 10);
+  const p = Number(await env.KV.get(`cp:${day}:${phone}`) || 0);
+  return json({ ok: true, limit: CREDITS_PER_DAY, left_today: Math.max(0, CREDITS_PER_DAY - p) });
+}
+
+// Gemini fallback: 1 credit per answer. Phone-signed. The Gemini key lives only here.
+async function chat(req, env, url) {
+  const raw = new Uint8Array(await req.arrayBuffer());
+  if (raw.length > 40000) return json({ error: "too_large" }, 400);
+  const phone = await verify(req, raw, url);
+  if (!phone) return json({ error: "unauthorized" }, 401);
+  let body; try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { return json({ error: "bad_json" }, 400); }
+  const msgs = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
+  const contents = [];
+  for (const m of msgs) {
+    const text = String((m && m.content) || "").slice(0, 2000);
+    if (!text) continue;
+    contents.push({ role: m.role === "assistant" ? "model" : "user", parts: [{ text }] });
+  }
+  if (!contents.length || contents[contents.length - 1].role !== "user") return json({ error: "empty_prompt" }, 400);
+  const system = String(body.system || "").slice(0, 1500);
+  const day = new Date().toISOString().slice(0, 10);
+  const gk = `cg:${day}`, pk = `cp:${day}:${phone}`;
+  const g = Number(await env.KV.get(gk) || 0), p = Number(await env.KV.get(pk) || 0);
+  if (p >= CREDITS_PER_DAY) return json({ error: "no_credits", limit: CREDITS_PER_DAY, left_today: 0 }, 429);
+  if (g >= CHAT_GLOBAL_DAY) return json({ error: "daily_cap", limit: CHAT_GLOBAL_DAY }, 429);
+  await env.KV.put(gk, String(g + 1), { expirationTtl: 172800 });
+  await env.KV.put(pk, String(p + 1), { expirationTtl: 172800 });
+  try {
+    const payload = { contents, generationConfig: { maxOutputTokens: 700, temperature: 0.7 } };
+    if (system) payload.systemInstruction = { parts: [{ text: system }] };
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: JSON.stringify(payload),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j) {
+      await env.KV.put(pk, String(p), { expirationTtl: 172800 }); // failed call costs no credit
+      return json({ error: "ai_failed", status: r.status }, 502);
+    }
+    const text = (((j.candidates || [])[0] || {}).content || {}).parts;
+    const out = Array.isArray(text) ? text.map((x) => x.text || "").join("").trim() : "";
+    if (!out) { await env.KV.put(pk, String(p), { expirationTtl: 172800 }); return json({ error: "no_text" }, 502); }
+    return json({ ok: true, text: out.slice(0, 6000), model: GEMINI_MODEL, left_today: CREDITS_PER_DAY - p - 1 });
+  } catch (e) {
+    await env.KV.put(pk, String(p), { expirationTtl: 172800 });
+    return json({ error: "ai_failed", detail: String(e && e.message || e).slice(0, 200) }, 502);
   }
 }
