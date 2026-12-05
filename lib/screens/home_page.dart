@@ -217,6 +217,13 @@ class HomePage extends StatelessWidget {
                 onTap: () => onOpen('code'),
               ),
               _SectionMenuCard(
+                icon: Icons.sports_esports_rounded,
+                title: 'الألعاب',
+                subtitle: 'العب ضد موديلات جهازك',
+                iconColor: const Color(0xFF7C3AED),
+                onTap: () => onOpen('games'),
+              ),
+              _SectionMenuCard(
                 icon: Icons.link_rounded,
                 title: 'الاقتران',
                 subtitle: 'اربط أجهزتك',

@@ -31,7 +31,9 @@ import 'screens/interests_page.dart';
 import 'services/agent_model_pick.dart';
 import 'services/interests.dart';
 import 'services/steps_goal.dart';
+
 import 'dart:io' show Directory;
+
 import 'services/relay_api.dart';
 import 'screens/mobile_code_page.dart';
 import 'screens/mobile_code_ai_page.dart';
@@ -43,6 +45,9 @@ import 'screens/xiaomi_setup_page.dart';
 import 'screens/self_test_page.dart';
 import 'screens/receipt_view_page.dart';
 import 'services/code_workspace.dart';
+import 'screens/games/games_page.dart';
+import 'services/game_points.dart';
+import 'services/games/game_brain.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 import 'widgets/ui_kit.dart';
@@ -348,7 +353,19 @@ class _RelayShellState extends State<RelayShell> {
       'auth_recover' ||
       'profile_edit' ||
       'pair' => 4,
-      'memory' || 'log' || 'pet' || 'levels' || 'steps' || 'images' || 'interests' || 'code' || 'codeai' || 'xiaomi' || 'selftest' || 'receipts' => 0,
+      'memory' ||
+      'log' ||
+      'pet' ||
+      'levels' ||
+      'steps' ||
+      'images' ||
+      'interests' ||
+      'games' ||
+      'code' ||
+      'codeai' ||
+      'xiaomi' ||
+      'selftest' ||
+      'receipts' => 0,
       'phoenix' => 2,
       _ => activeIndex < 0 ? 0 : activeIndex,
     };
@@ -375,8 +392,27 @@ class _RelayShellState extends State<RelayShell> {
       'models' => ModelsPage(onBack: () => _go('settings')),
       'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
       'images' => ImageStudioPage(onBack: () => _go('home')),
-      'code' => _CodeAiHost(onBack: () => _go('home'), modelLabel: (_data['chosenLlmLabel'] ?? _data['chosenLlm'])?.toString() ?? '', modelKey: _data['chosenLlm']?.toString() ?? '', modelParamsB: (_data['chosenLlmParamsB'] as num?)?.toDouble(), onOpenModels: () => _go('models')),
-      'codeai' => _CodeAiHost(onBack: () => _go('code'), modelLabel: (_data['chosenLlmLabel'] ?? _data['chosenLlm'])?.toString() ?? '', modelKey: _data['chosenLlm']?.toString() ?? '', modelParamsB: (_data['chosenLlmParamsB'] as num?)?.toDouble(), onOpenModels: () => _go('models')),
+      'games' => _GamesHost(
+        onBack: () => _go('home'),
+        modelLabel:
+            (_data['chosenLlmLabel'] ?? _data['chosenLlm'])?.toString() ?? '',
+      ),
+      'code' => _CodeAiHost(
+        onBack: () => _go('home'),
+        modelLabel:
+            (_data['chosenLlmLabel'] ?? _data['chosenLlm'])?.toString() ?? '',
+        modelKey: _data['chosenLlm']?.toString() ?? '',
+        modelParamsB: (_data['chosenLlmParamsB'] as num?)?.toDouble(),
+        onOpenModels: () => _go('models'),
+      ),
+      'codeai' => _CodeAiHost(
+        onBack: () => _go('code'),
+        modelLabel:
+            (_data['chosenLlmLabel'] ?? _data['chosenLlm'])?.toString() ?? '',
+        modelKey: _data['chosenLlm']?.toString() ?? '',
+        modelParamsB: (_data['chosenLlmParamsB'] as num?)?.toDouble(),
+        onOpenModels: () => _go('models'),
+      ),
       'xiaomi' => XiaomiSetupPage(onBack: () => _go('settings')),
       'selftest' => SelfTestPage(onBack: () => _go('settings')),
       'receipts' => ReceiptViewPage(onBack: () => _go('log')),
@@ -744,18 +780,29 @@ class _CodeHost extends StatefulWidget {
 }
 
 class _CodeHostState extends State<_CodeHost> {
-  late final Future<String> _root = RelayApi.filesDir().then((p) async { if (p.isNotEmpty) await Directory(p + '/code_projects/default').create(recursive: true); return p; });
+  late final Future<String> _root = RelayApi.filesDir().then((p) async {
+    if (p.isNotEmpty)
+      await Directory(p + '/code_projects/default').create(recursive: true);
+    return p;
+  });
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<String>(
       future: _root,
       builder: (ctx, snap) {
-        if (snap.hasError || (snap.connectionState == ConnectionState.done && (snap.data ?? '').isEmpty)) {
+        if (snap.hasError ||
+            (snap.connectionState == ConnectionState.done &&
+                (snap.data ?? '').isEmpty)) {
           return const Center(child: Text('تعذّر فتح مجلد المشاريع'));
         }
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        if (!snap.hasData)
+          return const Center(child: CircularProgressIndicator());
         final dir = Directory('${snap.data}/code_projects/default');
-        return MobileCodePage(store: DirCodeStore(dir), onBack: widget.onBack, onOpenAi: widget.onOpenAi);
+        return MobileCodePage(
+          store: DirCodeStore(dir),
+          onBack: widget.onBack,
+          onOpenAi: widget.onOpenAi,
+        );
       },
     );
   }
@@ -763,7 +810,13 @@ class _CodeHostState extends State<_CodeHost> {
 
 /// Host for the Mobile Code AI assistant page (phase 2). Backend is the scripted Fake until the native streaming call lands; then it swaps to the offline model, no cloud.
 class _CodeAiHost extends StatefulWidget {
-  const _CodeAiHost({required this.onBack, this.modelLabel = '', this.modelKey = '', this.modelParamsB, this.onOpenModels});
+  const _CodeAiHost({
+    required this.onBack,
+    this.modelLabel = '',
+    this.modelKey = '',
+    this.modelParamsB,
+    this.onOpenModels,
+  });
   final VoidCallback onBack;
   final String modelLabel;
   final String modelKey;
@@ -774,26 +827,38 @@ class _CodeAiHost extends StatefulWidget {
 }
 
 class _CodeAiHostState extends State<_CodeAiHost> {
-  late final Future<String> _root = RelayApi.filesDir().then((p) async { if (p.isNotEmpty) await Directory(p + '/code_projects/default').create(recursive: true); return p; });
+  late final Future<String> _root = RelayApi.filesDir().then((p) async {
+    if (p.isNotEmpty)
+      await Directory(p + '/code_projects/default').create(recursive: true);
+    return p;
+  });
   final CodeSessionStore _sessions = CodeSessionStore();
   final CodeAgentPermissions _perms = CodeAgentPermissions();
   // Offline-only backend on the downloaded chat model; swaps to Fake only in tests. The Java half (codeAiStart/codeAiCancel/codeAiEvent) lands in v143.
-  late CodeChatBackend _backend = NativeCodeChatBackend(label: widget.modelLabel.isEmpty ? 'الموديل المحلي' : widget.modelLabel);
+  late CodeChatBackend _backend = NativeCodeChatBackend(
+    label: widget.modelLabel.isEmpty ? 'الموديل المحلي' : widget.modelLabel,
+  );
   List<InstalledLlm> _installed = const [];
   String? _currentKey;
   String? _userKey;
   @override
   void initState() {
     super.initState();
-    RelayApi.modelsState().then((st) {
-      if (!mounted) return;
-      final list = parseInstalledLlms(st);
-      final pick = pickAgentModel(list, userKey: _userKey, chatKey: widget.modelKey.isEmpty ? null : widget.modelKey);
-      setState(() {
-        _installed = list;
-        if (pick != null) _useModel(pick);
-      });
-    }).catchError((_) {});
+    RelayApi.modelsState()
+        .then((st) {
+          if (!mounted) return;
+          final list = parseInstalledLlms(st);
+          final pick = pickAgentModel(
+            list,
+            userKey: _userKey,
+            chatKey: widget.modelKey.isEmpty ? null : widget.modelKey,
+          );
+          setState(() {
+            _installed = list;
+            if (pick != null) _useModel(pick);
+          });
+        })
+        .catchError((_) {});
   }
 
   void _useModel(InstalledLlm m) {
@@ -806,26 +871,71 @@ class _CodeAiHostState extends State<_CodeAiHost> {
     return FutureBuilder<String>(
       future: _root,
       builder: (ctx, snap) {
-        if (snap.hasError || (snap.connectionState == ConnectionState.done && (snap.data ?? '').isEmpty)) {
+        if (snap.hasError ||
+            (snap.connectionState == ConnectionState.done &&
+                (snap.data ?? '').isEmpty)) {
           return const Center(child: Text('تعذّر فتح مجلد المشاريع'));
         }
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        if (!snap.hasData)
+          return const Center(child: CircularProgressIndicator());
         return MobileCodeAgentPage(
           projects: DirCodeProjects(Directory('${snap.data}/code_projects')),
           backend: _backend,
           permissions: _perms,
           modelParamsB: widget.modelParamsB,
           installedModels: _installed,
-          currentModelKey: _currentKey ?? (widget.modelKey.isEmpty ? null : widget.modelKey),
+          currentModelKey:
+              _currentKey ?? (widget.modelKey.isEmpty ? null : widget.modelKey),
           onSwitchModel: (k) {
             for (final m in _installed) {
-              if (m.key == k) setState(() { _userKey = k; _useModel(m); });
+              if (m.key == k)
+                setState(() {
+                  _userKey = k;
+                  _useModel(m);
+                });
             }
           },
           onOpenModels: widget.onOpenModels,
           onBack: widget.onBack,
         );
       },
+    );
+  }
+}
+
+/// Games lobby host: owns the points store and builds offline game brains.
+class _GamesHost extends StatefulWidget {
+  const _GamesHost({required this.onBack, required this.modelLabel});
+  final VoidCallback onBack;
+  final String modelLabel;
+  @override
+  State<_GamesHost> createState() => _GamesHostState();
+}
+
+class _GamesHostState extends State<_GamesHost> {
+  final GamePoints _points = GamePoints();
+  List<InstalledLlm> _installed = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _points.load();
+    RelayApi.modelsState()
+        .then((st) {
+          if (!mounted) return;
+          setState(() => _installed = parseInstalledLlms(st));
+        })
+        .catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GamesPage(
+      points: _points,
+      makeBrain: ({String? modelKey, double? temp}) =>
+          GameModelClient(modelKey: modelKey, temp: temp ?? 0.7),
+      installed: _installed,
+      modelLabel: widget.modelLabel.isEmpty ? null : widget.modelLabel,
     );
   }
 }

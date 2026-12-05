@@ -1,0 +1,69 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Local, persistent game points. Offline only, no server. Winning against
+/// the on-device models earns points; the balance shows in the games lobby.
+/// Later these can grow into levels, badges, or theme unlocks.
+class GamePoints extends ChangeNotifier {
+  static const _kTotal = 'games_points_total_v1';
+  static const _kWins = 'games_wins_v1';
+
+  int total = 0;
+
+  /// Win counts per key like 'xo:easy' or 'bingo:2'.
+  final Map<String, int> wins = {};
+
+  bool _loaded = false;
+
+  Future<void> load() async {
+    if (_loaded) return;
+    final p = await SharedPreferences.getInstance();
+    total = p.getInt(_kTotal) ?? 0;
+    for (final e in p.getStringList(_kWins) ?? const <String>[]) {
+      final i = e.lastIndexOf(':');
+      if (i <= 0) continue;
+      wins[e.substring(0, i)] = int.tryParse(e.substring(i + 1)) ?? 0;
+    }
+    _loaded = true;
+    notifyListeners();
+  }
+
+  Future<void> _save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setInt(_kTotal, total);
+    await p.setStringList(_kWins, [
+      for (final e in wins.entries) '${e.key}:${e.value}',
+    ]);
+  }
+
+  /// Award [points] for a win (or draw) and record it under [key].
+  Future<void> award(int points, String key) async {
+    await load();
+    total += points;
+    wins[key] = (wins[key] ?? 0) + 1;
+    notifyListeners();
+    await _save();
+  }
+
+  int winsOf(String key) => wins[key] ?? 0;
+}
+
+/// XO points by difficulty. Hard is local minimax: beating it is a real win.
+const kXoWinPoints = {'easy': 10, 'medium': 25, 'hard': 50};
+const kXoDrawPoints = 5;
+
+/// Bingo points scale with the number of AI players beaten.
+int kBingoWinPoints(int aiPlayers) => switch (aiPlayers) {
+  1 => 30,
+  2 => 50,
+  _ => 75,
+};
+
+/// Word/quiz games (chunk 38).
+const kHangmanWinPoints = 15;
+const kTriviaCorrectPoints = 5;
+const kRiddlePoints = 10;
+const kChainWordPoints = 2;
+const kChainRoundPoints = 15;
+const kTwentyQWinPoints = 20;
+const kRpsMatchPoints = 5;

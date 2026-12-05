@@ -1,0 +1,255 @@
+import 'package:flutter/material.dart';
+
+import '../../services/agent_model_pick.dart';
+import '../../services/game_points.dart';
+import '../../services/games/game_brain.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/ui_kit.dart';
+import 'bingo_page.dart';
+import 'hangman_page.dart';
+import 'riddles_page.dart';
+import 'rps_page.dart';
+import 'trivia_page.dart';
+import 'twenty_q_page.dart';
+import 'word_chain_page.dart';
+import 'xo_page.dart';
+
+/// The games lobby: play against the installed on-device models, offline.
+class GamesPage extends StatelessWidget {
+  const GamesPage({
+    super.key,
+    required this.points,
+    required this.makeBrain,
+    this.installed = const [],
+    this.modelLabel,
+  });
+
+  final GamePoints points;
+  final GameBrain Function({String? modelKey, double temp}) makeBrain;
+  final List<InstalledLlm> installed;
+
+  /// Name of the installed model shown as the XO opponent.
+  final String? modelLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+      children: [
+        PageHeader(
+          title: 'الألعاب',
+          subtitle: 'العب ضد موديلات جهازك · أوفلاين بالكامل',
+          padding: const EdgeInsets.fromLTRB(2, 4, 2, 14),
+          trailing: SurfaceCard(
+            key: const Key('games_points'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            margin: EdgeInsets.zero,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.stars_rounded, color: p.amber, size: 18),
+                const SizedBox(width: 6),
+                Text(
+                  '${points.total}',
+                  style: TextStyle(
+                    color: p.ink,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SurfaceCard(
+          key: const Key('games_xo'),
+          margin: const EdgeInsets.only(bottom: 10),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => XoPage(
+                points: points,
+                makeBrain: makeBrain,
+                modelLabel: modelLabel,
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.grid_3x3_rounded, color: p.emerald, size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'إكس أو',
+                      style: TextStyle(
+                        color: p.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '3 مستويات · الفوز حتى 50 نقطة',
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_left_rounded, color: p.muted),
+            ],
+          ),
+        ),
+        SurfaceCard(
+          key: const Key('games_bingo'),
+          margin: const EdgeInsets.only(bottom: 10),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => BingoPage(
+                points: points,
+                makeBrain: makeBrain,
+                installed: installed,
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.grid_on_rounded, color: p.indigo, size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'بينغو',
+                      style: TextStyle(
+                        color: p.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'ضد 1-3 لاعبين · الفوز حتى 75 نقطة',
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_left_rounded, color: p.muted),
+            ],
+          ),
+        ),
+        _gameTile(
+          context,
+          p,
+          key: const Key('games_hangman'),
+          icon: Icons.abc_rounded,
+          color: p.emerald,
+          title: 'خمّن الكلمة',
+          subtitle: 'الموديل يختار كلمة وأنت تخمّن',
+          child: HangmanPage(points: points, makeBrain: makeBrain),
+        ),
+        _gameTile(
+          context,
+          p,
+          key: const Key('games_trivia'),
+          icon: Icons.quiz_rounded,
+          color: p.amber,
+          title: 'أسئلة ثقافية',
+          subtitle: '5 أسئلة · كل صح +5 نقاط',
+          child: TriviaPage(points: points, makeBrain: makeBrain),
+        ),
+        _gameTile(
+          context,
+          p,
+          key: const Key('games_riddles'),
+          icon: Icons.psychology_alt_rounded,
+          color: p.indigo,
+          title: 'ألغاز',
+          subtitle: 'الموديل يلغّز وأنت تحل',
+          child: RiddlesPage(points: points, makeBrain: makeBrain),
+        ),
+        _gameTile(
+          context,
+          p,
+          key: const Key('games_chain'),
+          icon: Icons.link_rounded,
+          color: p.emerald,
+          title: 'آخر حرف',
+          subtitle: 'سلسلة كلمات عربية مع الموديل',
+          child: WordChainPage(points: points, makeBrain: makeBrain),
+        ),
+        _gameTile(
+          context,
+          p,
+          key: const Key('games_twentyq'),
+          icon: Icons.help_center_rounded,
+          color: p.amber,
+          title: '٢٠ سؤالاً',
+          subtitle: 'الموديل يخمّن ما تفكّر فيه',
+          child: TwentyQPage(points: points, makeBrain: makeBrain),
+        ),
+        _gameTile(
+          context,
+          p,
+          key: const Key('games_rps'),
+          icon: Icons.back_hand_rounded,
+          color: p.indigo,
+          title: 'حجرة ورقة مقص',
+          subtitle: 'أفضل من 3 · خفيفة وسريعة',
+          child: RpsPage(points: points, makeBrain: makeBrain),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'النقاط تنحفظ على جهازك فقط. كل لعبة تشتغل أوفلاين بدون إنترنت.',
+          key: const Key('games_privacy'),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: p.muted, fontSize: 11.5),
+        ),
+      ],
+    );
+  }
+}
+
+Widget _gameTile(
+  BuildContext context,
+  RelayPalette p, {
+  required Key key,
+  required IconData icon,
+  required Color color,
+  required String title,
+  required String subtitle,
+  required Widget child,
+}) {
+  return SurfaceCard(
+    key: key,
+    margin: const EdgeInsets.only(bottom: 10),
+    onTap: () =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => child)),
+    child: Row(
+      children: [
+        Icon(icon, color: color, size: 26),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: p.ink,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(subtitle, style: TextStyle(color: p.muted, fontSize: 12)),
+            ],
+          ),
+        ),
+        Icon(Icons.chevron_left_rounded, color: p.muted),
+      ],
+    ),
+  );
+}
