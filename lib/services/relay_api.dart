@@ -285,9 +285,9 @@ class RelayApi {
     return r is Map ? Map<String, dynamic>.from(r) : {};
   }
 
-  static Future<bool> exactAlarmAllowed() async {
+  static Future<Map<String, dynamic>> exactAlarmStatus() async {
     final r = await _channel.invokeMethod<Object?>('exactAlarmStatus');
-    return r is Map && r['allowed'] == true;
+    return r is Map ? Map<String, dynamic>.from(r) : {};
   }
 
   static Future<void> requestExactAlarm() =>
