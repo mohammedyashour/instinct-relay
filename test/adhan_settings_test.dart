@@ -50,7 +50,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(find.text('المنبهات الدقيقة غير مسموحة'), findsOneWidget);
     expect(find.text('المنبه القادم: الفجر 05:12'), findsOneWidget);
-    await t.tap(find.text('العصر'));
+    await t.tap(find.text('العصر').first);
     await t.pump();
     expect(prefs['adhanPrayers'], '0,2,3');
     await t.tap(find.text('مسألة حسابية'));

@@ -18,7 +18,7 @@ final class Receipt {
             o.put("id", id).put("cmd", type).put("status", status).put("reason", reason).put("t", System.currentTimeMillis());
             Store.add(c, "receipts", o, 100);
         } catch (Exception ignored) {}
-        if (!Account.linked(c)) return;
+        if (!Account.linked(c) || "delivered".equals(status)) return; // "delivered" stays local: one final receipt per command keeps the 200-reply queue from filling
         new Thread(new Runnable() { @Override public void run() {
             try {
                 JSONObject r = new JSONObject().put("type", "receipt").put("id", id).put("cmd", type).put("status", status).put("reason", reason)

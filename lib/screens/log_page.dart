@@ -16,6 +16,7 @@ class LogPage extends StatefulWidget {
 
 class _LogPageState extends State<LogPage> {
   List<Map<String, dynamic>> _items = [];
+  List<Map<String, dynamic>> _receipts = [];
   bool _loading = true;
 
   @override
@@ -26,12 +27,104 @@ class _LogPageState extends State<LogPage> {
 
   Future<void> _load() async {
     final values = await RelayApi.collection('log');
+    var receipts = <Map<String, dynamic>>[];
+    try {
+      final dash = await RelayApi.dashboard();
+      receipts = ((dash['receipts'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {}
     if (mounted) {
       setState(() {
         _items = values.reversed.toList();
+        _receipts = receipts;
         _loading = false;
       });
     }
+  }
+
+  /// Newest receipt with the same command text and the closest timestamp.
+  Map<String, dynamic>? _receiptFor(Map<String, dynamic> item) {
+    if (_receipts.isEmpty) return null;
+    final cmd = (item['type'] ?? item['cmd'])?.toString() ?? '';
+    if (cmd.isEmpty) return null;
+    final t = (item['t'] as num?)?.toInt() ?? 0;
+    Map<String, dynamic>? best;
+    var bestDiff = -1;
+    for (final r in _receipts) {
+      if (r['cmd']?.toString() != cmd) continue;
+      final rt = (r['t'] as num?)?.toInt() ?? 0;
+      final diff = (rt - t).abs();
+      final bestT = best == null ? 0 : ((best['t'] as num?)?.toInt() ?? 0);
+      if (best == null || diff < bestDiff || (diff == bestDiff && rt > bestT)) {
+        best = r;
+        bestDiff = diff;
+      }
+    }
+    return best;
+  }
+
+  static String _reasonText(String reason) {
+    switch (reason) {
+      case 'muted_dnd':
+        return 'الوضع الصامت / عدم الإزعاج';
+      case 'focus_mode':
+        return 'وضع التركيز';
+      case 'empty_text':
+        return 'نص فارغ';
+      case 'invalid_reminder':
+        return 'تذكير غير صالح';
+      case 'unsupported_type':
+        return 'نوع غير مدعوم';
+      case 'partial_speak_skipped_dnd':
+        return 'بدون كلام (عدم الإزعاج)';
+      case 'partial_speak_skipped_focus':
+        return 'بدون كلام (وضع التركيز)';
+      case 'partial_call_needs_tap':
+        return 'المكالمة تحتاج ضغطة';
+    }
+    if (reason.startsWith('error_')) {
+      final name = reason.substring(6);
+      return name.isEmpty ? 'خطأ' : 'خطأ · $name';
+    }
+    return reason;
+  }
+
+  Widget? _statusChip(RelayPalette p, Map<String, dynamic> item) {
+    final r = _receiptFor(item);
+    if (r == null) return null;
+    final status = r['status']?.toString() ?? '';
+    final reason = r['reason']?.toString() ?? '';
+    if (reason.startsWith('partial_')) {
+      return StatusPill(
+        label: 'نُفّذ جزئياً · ${_reasonText(reason)}',
+        color: p.amber,
+        icon: Icons.pie_chart_outline_rounded,
+      );
+    }
+    switch (status) {
+      case 'executed':
+        return StatusPill(
+          label: 'نُفّذ',
+          color: p.emerald,
+          icon: Icons.check_circle_rounded,
+        );
+      case 'delivered':
+        return StatusPill(
+          label: 'وصل',
+          color: p.muted,
+          icon: Icons.download_done_rounded,
+        );
+      case 'failed':
+        final why = _reasonText(reason);
+        return StatusPill(
+          label: why.isEmpty ? 'فشل' : 'فشل · $why',
+          color: p.danger,
+          icon: Icons.error_outline_rounded,
+        );
+    }
+    return null;
   }
 
   Future<void> _confirmClear() async {
@@ -144,6 +237,10 @@ class _LogPageState extends State<LogPage> {
                                       ),
                                     ],
                                   ),
+                                  if (_statusChip(p, item) case final chip?) ...[
+                                    const SizedBox(height: 6),
+                                    chip,
+                                  ],
                                   if ((item['info']?.toString() ?? '')
                                       .isNotEmpty) ...[
                                     const SizedBox(height: 5),

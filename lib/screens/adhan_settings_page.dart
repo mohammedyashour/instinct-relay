@@ -35,6 +35,8 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
     ('sequence', 'ترتيب الأرقام', 'اضغط الأرقام بالترتيب الصحيح.', Icons.pin_rounded),
   ];
   static const _levels = [('easy', 'سهل'), ('medium', 'متوسط'), ('hard', 'صعب')];
+  static const _preOptions = [0, 5, 10, 15, 30];
+  static const _afterOptions = [10, 15, 20, 30, 45, 60];
 
   late bool _adhanOn;
   late Set<int> _prayers;
@@ -44,6 +46,10 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
   late int _offset;
   late String _challenge;
   late String _level;
+  late bool _rhythmOn;
+  late int _rhythmPre;
+  late Map<int, int> _rhythmAfter;
+  late bool _flipSilence;
 
   bool? _exactAllowed;
   String? _nextAlarm;
@@ -75,6 +81,35 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
     if (!_challenges.any((c) => c.$1 == _challenge)) _challenge = 'none';
     _level = d['challengeLevel']?.toString() ?? 'easy';
     if (!_levels.any((l) => l.$1 == _level)) _level = 'easy';
+    _rhythmOn = d['adhanRhythmOn'] == true;
+    _rhythmPre = (d['adhanRhythmPre'] as num?)?.toInt() ?? 10;
+    if (!_preOptions.contains(_rhythmPre)) _rhythmPre = 10;
+    _rhythmAfter = _parseAfter(d['adhanRhythmAfter']?.toString());
+    _flipSilence = d['adhanFlipSilence'] != false;
+  }
+
+  static Map<int, int> _parseAfter(String? csv) {
+    final out = <int, int>{};
+    for (final part in (csv ?? '').split(',')) {
+      final bits = part.trim().split(':');
+      if (bits.length != 2) continue;
+      final idx = int.tryParse(bits[0].trim());
+      final mins = int.tryParse(bits[1].trim());
+      if (idx != null &&
+          mins != null &&
+          _prayerLabels.containsKey(idx) &&
+          mins >= 1 &&
+          mins <= 180) {
+        out[idx] = mins;
+      }
+    }
+    if (out.isEmpty) out[4] = 20;
+    return out;
+  }
+
+  String _afterCsv() {
+    final keys = _rhythmAfter.keys.toList()..sort();
+    return keys.map((k) => '$k:${_rhythmAfter[k]}').join(',');
   }
 
   Future<void> _loadExtra() async {
@@ -251,6 +286,94 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(_note!, style: TextStyle(color: p.muted, fontSize: 12)),
                     ),
+                  _label(p, 'الإيقاع اليومي'),
+                  SurfaceCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _switch(p, 'تذكيرات الإيقاع', 'تنبيه قبل الأذان وتذكير بعد الصلاة', _rhythmOn, (v) {
+                          setState(() => _rhythmOn = v);
+                          _set('adhanRhythmOn', v);
+                        }),
+                        const SizedBox(height: 6),
+                        Text('تذكير قبل الأذان بـ', style: _t(p, 13, FontWeight.w700)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final m in _preOptions)
+                              ChoiceChip(
+                                label: Text(m == 0 ? 'بدون' : '$m د'),
+                                selected: _rhythmPre == m,
+                                onSelected: _rhythmOn
+                                    ? (_) {
+                                        setState(() => _rhythmPre = m);
+                                        _set('adhanRhythmPre', m);
+                                      }
+                                    : null,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text('تذكير بعد الصلاة بـ', style: _t(p, 13, FontWeight.w700)),
+                        const SizedBox(height: 8),
+                        for (final e in _prayerLabels.entries)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: 50,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 9),
+                                    child: Text(e.value, style: _t(p, 13, FontWeight.w700)),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      ChoiceChip(
+                                        label: const Text('بدون'),
+                                        selected: !_rhythmAfter.containsKey(e.key),
+                                        onSelected: _rhythmOn
+                                            ? (_) {
+                                                setState(() => _rhythmAfter.remove(e.key));
+                                                _set('adhanRhythmAfter', _afterCsv());
+                                              }
+                                            : null,
+                                      ),
+                                      for (final m in _afterOptions)
+                                        ChoiceChip(
+                                          label: Text('$m د'),
+                                          selected: _rhythmAfter[e.key] == m,
+                                          onSelected: _rhythmOn
+                                              ? (_) {
+                                                  setState(() => _rhythmAfter[e.key] = m);
+                                                  _set('adhanRhythmAfter', _afterCsv());
+                                                }
+                                              : null,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  SurfaceCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    child: _switch(p, 'اقلب الجوال لإسكات الأذان', 'قلب الجوال على وجهه يوقف صوت الأذان', _flipSilence, (v) {
+                      setState(() => _flipSilence = v);
+                      _set('adhanFlipSilence', v);
+                    }),
+                  ),
                   _label(p, 'منبه الفجر'),
                   SurfaceCard(
                     padding: const EdgeInsets.all(14),
