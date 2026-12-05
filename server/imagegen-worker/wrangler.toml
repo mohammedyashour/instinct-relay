@@ -1,0 +1,11 @@
+name = "relay-imagegen"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[ai]
+binding = "AI"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "e924036068094ae98a67d7e0ed17d34a"
