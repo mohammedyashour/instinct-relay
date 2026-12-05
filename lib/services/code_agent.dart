@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'code_ai.dart';
+import 'code_reply_parser.dart';
 import 'code_workspace.dart';
 
 const kAgentMaxSteps = 6;
 
 enum ActKind {
+  suggest,
   user,
   say,
   read,
@@ -33,6 +35,7 @@ class Activity {
   List<DiffLine> diff = const [];
   String? content; // proposed new content (edit/create)
   String? before; // existing content, null if the file is new
+  bool incomplete = false; // suggestion: the reply may have been cut off
   int get adds => diff.where((d) => d.kind == DiffKind.add).length;
   int get dels => diff.where((d) => d.kind == DiffKind.del).length;
 }
@@ -75,6 +78,11 @@ class CodeAgentRunner extends ChangeNotifier {
   bool autoApply;
   bool plan = false;
 
+  /// null = decide from the request, true = always project mode.
+  bool? projectOverride;
+  List<PlanItem> filePlan = [];
+  int progressChars = 0;
+
   final List<CodeAiMessage> messages = [];
   final List<Activity> activities = [];
   final List<AgentRun> runs = [];
@@ -113,6 +121,22 @@ class CodeAgentRunner extends ChangeNotifier {
     _stop = false;
     step = 0;
     notifyListeners();
+    filePlan = [];
+    try {
+      final multi = !plan && (projectOverride ?? looksMultiFile(t));
+      if (multi) {
+        await _projectRun(run, t);
+      } else {
+        await _loop(run);
+      }
+    } finally {
+      busy = false;
+      progressChars = 0;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _loop(AgentRun run) async {
     try {
       while (!_stop && step < maxSteps) {
         step++;
@@ -131,13 +155,95 @@ class CodeAgentRunner extends ChangeNotifier {
         );
       }
     } finally {
-      busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Multi-file project: first a file list, then one file per turn.
+  Future<void> _projectRun(AgentRun run, String request) async {
+    step = 1;
+    notifyListeners();
+    messages.add(
+      const CodeAiMessage(
+        'user',
+        'First, reply ONLY with the list of files this project needs, one per '
+            'line like "- index.html: the page". Maximum 6 files. Do not write any code yet.',
+      ),
+    );
+    final planText = StringBuffer();
+    await _turn(run, collect: planText);
+    if (_stop) return;
+    final items = parsePlanList(planText.toString(), valid: _okPath);
+    if (items.isEmpty) {
+      // The model did not give a list. If it already wrote files, fine.
+      if (run.changes.isEmpty &&
+          !activities.any(
+            (a) => a.run == run.id && a.kind == ActKind.suggest,
+          )) {
+        _add(
+          Activity(
+            ++_n,
+            ActKind.blocked,
+            text:
+                'الموديل ما رجّع قائمة ملفات. جرّب طلباً أبسط أو موديلاً أكبر.',
+            run: run.id,
+          ),
+        );
+      }
+      return;
+    }
+    filePlan = items;
+    _add(
+      Activity(
+        ++_n,
+        ActKind.plan,
+        text: 'خطة الملفات: ${items.map((e) => e.path).join(' · ')}',
+        run: run.id,
+      ),
+    );
+    final listing = items
+        .map((e) => '${e.path}${e.purpose.isEmpty ? '' : ' (${e.purpose})'}')
+        .join('; ');
+    for (var i = 0; i < items.length && !_stop; i++) {
+      final it = items[i];
+      it.status = 'doing';
+      step = i + 2;
+      notifyListeners();
+      messages.add(
+        CodeAiMessage(
+          'user',
+          'Project files: $listing. Now write ONLY the file ${it.path} '
+              '(${i + 1}/${items.length}) for the request "$request". Output exactly one '
+              '<<file path="${it.path}">> block with the COMPLETE file, then <<end>>.',
+        ),
+      );
+      await _turn(run);
+      final wrote =
+          run.changes.containsKey(it.path) ||
+          activities.any(
+            (a) =>
+                a.run == run.id &&
+                a.path == it.path &&
+                a.state == ActState.pending,
+          );
+      it.status = wrote ? 'done' : 'failed';
+      if (!wrote) {
+        _add(
+          Activity(
+            ++_n,
+            ActKind.blocked,
+            path: it.path,
+            text: 'الموديل ما كتب ${it.path}',
+            run: run.id,
+          ),
+        );
+      }
       notifyListeners();
     }
   }
 
   /// One backend call. True when a tool result should go back to the model.
-  Future<bool> _turn(AgentRun run) async {
+  Future<bool> _turn(AgentRun run, {StringBuffer? collect}) async {
     final say = Activity(++_n, ActKind.say, run: run.id);
     var sayShown = false;
     var toolRan = false;
@@ -146,7 +252,21 @@ class CodeAgentRunner extends ChangeNotifier {
       await for (final e in backend.send(List.of(messages), plan: plan)) {
         if (_stop) break;
         switch (e) {
+          case AiProgress():
+            progressChars = e.chars;
+          case AiSaveSuggestion():
+            _add(
+              Activity(++_n, ActKind.suggest, path: e.name, run: run.id)
+                ..content = e.content
+                ..incomplete = e.maybeIncomplete
+                ..state = ActState.pending,
+            );
           case AiText():
+            if (collect != null) {
+              collect.writeln(e.delta);
+              break;
+            }
+            if (say.text.isNotEmpty) say.text += '\n';
             say.text += e.delta;
             if (!sayShown) {
               activities.add(say);
@@ -176,8 +296,11 @@ class CodeAgentRunner extends ChangeNotifier {
         ),
       );
     }
-    if (say.text.trim().isNotEmpty)
+    if (say.text.trim().isNotEmpty) {
       messages.add(CodeAiMessage('assistant', say.text));
+    } else if (collect != null && collect.isNotEmpty) {
+      messages.add(CodeAiMessage('assistant', collect.toString()));
+    }
     if (applied.isNotEmpty) {
       messages.add(CodeAiMessage('tool', 'Saved: ${applied.join(', ')}'));
     }
@@ -423,6 +546,35 @@ class CodeAgentRunner extends ChangeNotifier {
         ),
       );
     }
+    return true;
+  }
+
+  /// Saves a "save as file" suggestion under [name] (user chose the name).
+  Future<bool> saveSuggestion(Activity a, String name) async {
+    if (a.state != ActState.pending || a.kind != ActKind.suggest) return false;
+    final p = name.trim();
+    if (!_okPath(p)) return false;
+    final existed = (await store.list()).contains(p);
+    if (!(existed ? permissions.editFiles : permissions.createFiles)) {
+      return false;
+    }
+    String? before;
+    if (existed) {
+      try {
+        before = await store.read(p);
+      } catch (_) {
+        return false;
+      }
+    }
+    try {
+      await store.write(p, a.content ?? '');
+    } catch (_) {
+      return false;
+    }
+    final run = _runOf(a);
+    run?.changes.putIfAbsent(p, () => ChangeRec(p, before)).after = a.content;
+    a.state = ActState.applied;
+    notifyListeners();
     return true;
   }
 

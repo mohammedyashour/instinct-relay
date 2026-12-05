@@ -240,6 +240,116 @@ void main() {
     expect(await projects.list(), containsAll(['my_project', 'second']));
   });
 
+  test('project mode: plan first, then one file per turn', () async {
+    final s = MemoryCodeStore();
+    final be = FakeCodeChatBackend([
+      [const AiText('- index.html: page\n- style.css: styles')],
+      [const AiEditProposal('index.html', '<h1>x</h1>')],
+      [const AiEditProposal('style.css', 'h1{}')],
+    ]);
+    final r = CodeAgentRunner(
+      store: s,
+      backend: be,
+      permissions: CodeAgentPermissions(),
+    );
+    await r.send('اعمل موقع بسيط');
+    expect(be.calls, 3);
+    expect(await s.list(), ['index.html', 'style.css']);
+    expect(r.filePlan.map((e) => e.status), ['done', 'done']);
+  });
+
+  test(
+    'project mode: model skips a file -> marked failed, next continues',
+    () async {
+      final s = MemoryCodeStore();
+      final be = FakeCodeChatBackend([
+        [const AiText('- a.html\n- b.css')],
+        [const AiText('sorry')],
+        [const AiEditProposal('b.css', 'x{}')],
+      ]);
+      final r = CodeAgentRunner(
+        store: s,
+        backend: be,
+        permissions: CodeAgentPermissions(),
+      );
+      await r.send('make a website');
+      expect(r.filePlan.map((e) => e.status), ['failed', 'done']);
+      expect(await s.list(), ['b.css']);
+    },
+  );
+
+  test(
+    'project mode: no file list -> clear message, nothing written',
+    () async {
+      final s = MemoryCodeStore();
+      final r = mk(s, [
+        [const AiText('hello')],
+      ]);
+      await r.send('make a website');
+      expect(r.activities.any((a) => a.kind == ActKind.blocked), isTrue);
+      expect(await s.list(), isEmpty);
+    },
+  );
+
+  test(
+    'suggestion is never auto-saved; save uses chosen name + undo',
+    () async {
+      final s = MemoryCodeStore();
+      final r = mk(s, [
+        [const AiSaveSuggestion('index.html', '<p>', false)],
+      ]);
+      await r.send('add a button');
+      expect(await s.list(), isEmpty);
+      final a = r.activities.firstWhere((a) => a.kind == ActKind.suggest);
+      expect(await r.saveSuggestion(a, '../x'), isFalse);
+      expect(await r.saveSuggestion(a, 'page.html'), isTrue);
+      expect(await s.read('page.html'), '<p>');
+      expect(await r.undoAll(r.runs.single), isEmpty);
+      expect(await s.list(), isEmpty);
+    },
+  );
+
+  test('suggestion respects create permission', () async {
+    final s = MemoryCodeStore();
+    final r = mk(s, [
+      [const AiSaveSuggestion('a.html', 'x', false)],
+    ], perms: CodeAgentPermissions(createFiles: false));
+    await r.send('add a button');
+    final a = r.activities.firstWhere((a) => a.kind == ActKind.suggest);
+    expect(await r.saveSuggestion(a, 'a.html'), isFalse);
+    expect(await s.list(), isEmpty);
+  });
+
+  testWidgets('page: small model warning and suggestion card', (t) async {
+    final be = FakeCodeChatBackend([
+      [const AiSaveSuggestion('index.html', '<p>x</p>', true)],
+    ], label: 'Gemma 1B');
+    await t.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [RelayPalette.dark]),
+        home: Scaffold(
+          body: MobileCodeAgentPage(
+            projects: MemoryCodeProjects(),
+            backend: be,
+            permissions: CodeAgentPermissions(),
+            modelParamsB: 1.0,
+            onOpenModels: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('ag_small_warn')), findsOneWidget);
+    expect(find.byKey(const Key('ag_open_models')), findsOneWidget);
+    await t.enterText(find.byKey(const Key('ag_input')), 'add a button');
+    await t.tap(find.byKey(const Key('ag_send')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('ممكن يكون ناقصاً'), findsOneWidget);
+    await t.tap(find.textContaining('احفظ كملف').last);
+    await t.pumpAndSettle();
+    expect(find.text('انحفظ كملف'), findsOneWidget);
+  });
+
   test('project names are validated', () {
     expect(validProjectName('my-app_1'), isTrue);
     expect(validProjectName('../x'), isFalse);

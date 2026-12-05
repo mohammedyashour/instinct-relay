@@ -374,8 +374,8 @@ class _RelayShellState extends State<RelayShell> {
       'models' => ModelsPage(onBack: () => _go('settings')),
       'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
       'images' => ImageStudioPage(onBack: () => _go('home')),
-      'code' => _CodeAiHost(onBack: () => _go('home'), modelLabel: _data['chosenLlm']?.toString() ?? ''),
-      'codeai' => _CodeAiHost(onBack: () => _go('code'), modelLabel: _data['chosenLlm']?.toString() ?? ''),
+      'code' => _CodeAiHost(onBack: () => _go('home'), modelLabel: (_data['chosenLlmLabel'] ?? _data['chosenLlm'])?.toString() ?? '', modelParamsB: (_data['chosenLlmParamsB'] as num?)?.toDouble(), onOpenModels: () => _go('models')),
+      'codeai' => _CodeAiHost(onBack: () => _go('code'), modelLabel: (_data['chosenLlmLabel'] ?? _data['chosenLlm'])?.toString() ?? '', modelParamsB: (_data['chosenLlmParamsB'] as num?)?.toDouble(), onOpenModels: () => _go('models')),
       'xiaomi' => XiaomiSetupPage(onBack: () => _go('settings')),
       'selftest' => SelfTestPage(onBack: () => _go('settings')),
       'receipts' => ReceiptViewPage(onBack: () => _go('log')),
@@ -762,9 +762,11 @@ class _CodeHostState extends State<_CodeHost> {
 
 /// Host for the Mobile Code AI assistant page (phase 2). Backend is the scripted Fake until the native streaming call lands; then it swaps to the offline model, no cloud.
 class _CodeAiHost extends StatefulWidget {
-  const _CodeAiHost({required this.onBack, this.modelLabel = ''});
+  const _CodeAiHost({required this.onBack, this.modelLabel = '', this.modelParamsB, this.onOpenModels});
   final VoidCallback onBack;
   final String modelLabel;
+  final double? modelParamsB;
+  final VoidCallback? onOpenModels;
   @override
   State<_CodeAiHost> createState() => _CodeAiHostState();
 }
@@ -788,6 +790,8 @@ class _CodeAiHostState extends State<_CodeAiHost> {
           projects: DirCodeProjects(Directory('${snap.data}/code_projects')),
           backend: _backend,
           permissions: _perms,
+          modelParamsB: widget.modelParamsB,
+          onOpenModels: widget.onOpenModels,
           onBack: widget.onBack,
         );
       },

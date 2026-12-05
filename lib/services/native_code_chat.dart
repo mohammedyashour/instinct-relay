@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import 'code_ai.dart';
+import 'code_reply_parser.dart';
 
 const kCodeAiChannel = 'com.instinct.relay/app';
 const kCodeAiMaxTokens = 1024;
@@ -11,121 +12,22 @@ const kCodeAiIdle = Duration(seconds: 90);
 const kCodeAiMaxHistory = 12;
 const kCodeAiMaxToolChars = 6000;
 
-/// Parses the model's raw text stream into [CodeAiEvent]s.
-/// Block syntax:
-///   <<file path="a.dart">> ...content... <<end>>
-///   <<delete path="a.dart"/>>
-///   <<tool name="read_file" path="a.dart"/>>
-/// Tags may be split across chunks. A file block that never reaches <<end>>
-/// is dropped and reported (never applied half-written).
+/// Collects the model's raw text and parses the whole reply when it ends
+/// (see [parseModelReply]). While it streams, only progress is reported:
+/// raw code never lands in the chat.
 class CodeStreamParser {
   final StringBuffer _buf = StringBuffer();
-  String? _filePath;
-  final StringBuffer _file = StringBuffer();
-  int _toolN = 0;
-
-  static final _fileOpen = RegExp(r'<<file\s+path="([^"]*)"\s*>>');
-  static final _delTag = RegExp(r'<<delete\s+path="([^"]*)"\s*/>>');
-  static final _toolTag = RegExp(r'<<tool\s+([^>]*?)/>>');
-  static final _attr = RegExp(r'([A-Za-z_]+)="([^"]*)"');
 
   List<CodeAiEvent> feed(String chunk) {
     _buf.write(chunk);
-    return _drain(final_: false);
+    return chunk.isEmpty ? const [] : [AiProgress(_buf.length)];
   }
 
   /// Call when the stream is over.
   List<CodeAiEvent> finish() {
-    final out = _drain(final_: true);
-    if (_filePath != null) {
-      out.add(AiError('الملف $_filePath ما اكتمل (انقطع الرد). ما طبّقته.'));
-      _filePath = null;
-      _file.clear();
-    }
-    return out;
-  }
-
-  List<CodeAiEvent> _drain({required bool final_}) {
-    final out = <CodeAiEvent>[];
-    var s = _buf.toString();
+    final text = _buf.toString();
     _buf.clear();
-    while (true) {
-      if (_filePath != null) {
-        _file.write(s);
-        s = '';
-        final all = _file.toString();
-        final end = all.indexOf('<<end>>');
-        if (end < 0) {
-          // keep a possible partial "<<end>>" at the tail inside _file
-          break;
-        }
-        var content = all.substring(0, end);
-        if (content.startsWith('\r\n')) {
-          content = content.substring(2);
-        } else if (content.startsWith('\n')) {
-          content = content.substring(1);
-        }
-        if (content.endsWith('\n')) {
-          content = content.substring(0, content.length - 1);
-        }
-        out.add(AiEditProposal(_filePath!, content));
-        _filePath = null;
-        _file.clear();
-        s = all.substring(end + '<<end>>'.length);
-        continue;
-      }
-      final i = s.indexOf('<<');
-      if (i < 0) {
-        if (s.isNotEmpty) {
-          // hold back a trailing single '<' that may start a tag
-          if (!final_ && s.endsWith('<')) {
-            out.add(AiText(s.substring(0, s.length - 1)));
-            _buf.write('<');
-          } else {
-            out.add(AiText(s));
-          }
-        }
-        break;
-      }
-      if (i > 0) {
-        out.add(AiText(s.substring(0, i)));
-        s = s.substring(i);
-      }
-      // s starts with '<<'
-      final f = _fileOpen.matchAsPrefix(s);
-      if (f != null) {
-        _filePath = f.group(1)!;
-        s = s.substring(f.end);
-        continue;
-      }
-      final d = _delTag.matchAsPrefix(s);
-      if (d != null) {
-        out.add(AiDeleteProposal(d.group(1)!));
-        s = s.substring(d.end);
-        continue;
-      }
-      final t = _toolTag.matchAsPrefix(s);
-      if (t != null) {
-        final attrs = <String, String>{
-          for (final m in _attr.allMatches(t.group(1)!))
-            m.group(1)!: m.group(2)!,
-        };
-        final name = attrs.remove('name') ?? '';
-        out.add(AiToolRequest('t${++_toolN}', name, attrs));
-        s = s.substring(t.end);
-        continue;
-      }
-      // Could be a tag still arriving: wait unless it is clearly not one.
-      final close = s.indexOf('>>');
-      if (!final_ && close < 0 && s.length < 400) {
-        _buf.write(s);
-        break;
-      }
-      // Not one of ours: pass the '<<' through as text and move on.
-      out.add(const AiText('<<'));
-      s = s.substring(2);
-    }
-    return out;
+    return parseModelReply(text);
   }
 }
 
@@ -165,21 +67,56 @@ class NativeCodeAiBridge {
 String codeAiSystemPrompt({required bool plan}) {
   final b = StringBuffer()
     ..writeln(
-      'You are a coding assistant inside a phone IDE. Work only on files of the current project. Be brief.',
+      'You are a coding agent inside a phone IDE. You work ONLY by writing project files.',
+    )
+    ..writeln('RULES:')
+    ..writeln(
+      '1. NEVER print code in your chat reply. ALL code goes inside file blocks.',
     )
     ..writeln(
-      'To change or create a file, output the COMPLETE new file exactly like:',
+      '2. A file block looks EXACTLY like this (copy it, double angle brackets, path in quotes):',
     )
-    ..writeln('<<file path="relative/path.ext">>')
-    ..writeln('full content')
+    ..writeln('<<file path="index.html">>')
+    ..writeln('...complete file content...')
     ..writeln('<<end>>')
-    ..writeln('To delete a file: <<delete path="relative/path.ext"/>>')
     ..writeln(
-      'To read a file: <<tool name="read_file" path="relative/path.ext"/>> ; to list files: <<tool name="list_files"/>>',
+      '3. Always write the COMPLETE file, then <<end>> alone on its own line. Never write half a file.',
     )
     ..writeln(
-      'Use relative paths only. Never output partial files. You cannot run code or use Git.',
-    );
+      '4. At most one short sentence before the block. No markdown fences. No other tags.',
+    )
+    ..writeln('5. Use relative paths only (for example css/style.css).')
+    ..writeln(
+      '6. To read a file: <<tool name="read_file" path="x.txt"/>>  To list files: <<tool name="list_files"/>>',
+    )
+    ..writeln(
+      '7. To delete a file: <<delete path="x.txt"/>>  You cannot run code or use Git.',
+    )
+    ..writeln()
+    ..writeln('EXAMPLE 1')
+    ..writeln('User: create a page with a heading and a button')
+    ..writeln('Assistant: I created the page.')
+    ..writeln('<<file path="index.html">>')
+    ..writeln('<!DOCTYPE html>')
+    ..writeln('<html>')
+    ..writeln('<body>')
+    ..writeln('  <h1>Hello</h1>')
+    ..writeln("  <button onclick=\"alert('hi')\">Click</button>")
+    ..writeln('</body>')
+    ..writeln('</html>')
+    ..writeln('<<end>>')
+    ..writeln()
+    ..writeln('EXAMPLE 2')
+    ..writeln('User: add a stylesheet')
+    ..writeln('Assistant: Added the stylesheet and linked it.')
+    ..writeln('<<file path="style.css">>')
+    ..writeln('h1 { color: green; }')
+    ..writeln('<<end>>')
+    ..writeln('<<file path="index.html">>')
+    ..writeln('<!DOCTYPE html>')
+    ..writeln('<html><head><link rel="stylesheet" href="style.css"></head>')
+    ..writeln('<body><h1>Hello</h1></body></html>')
+    ..writeln('<<end>>');
   if (plan) {
     b.writeln(
       'PLAN MODE: read-only, propose only. Describe the plan in short steps; nothing will be applied.',

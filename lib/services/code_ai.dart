@@ -33,6 +33,22 @@ class AiDeleteProposal extends CodeAiEvent {
   final String path;
 }
 
+/// Code the model wrote without a valid file block. Shown as a "save as
+/// file" card; never applied on its own. [maybeIncomplete] = reply may have
+/// been cut off.
+class AiSaveSuggestion extends CodeAiEvent {
+  const AiSaveSuggestion(this.name, this.content, this.maybeIncomplete);
+  final String name;
+  final String content;
+  final bool maybeIncomplete;
+}
+
+/// How much the model has written so far (reply is parsed when it ends).
+class AiProgress extends CodeAiEvent {
+  const AiProgress(this.chars);
+  final int chars;
+}
+
 class AiDone extends CodeAiEvent {
   const AiDone();
 }

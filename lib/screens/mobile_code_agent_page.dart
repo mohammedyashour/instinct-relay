@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/code_agent.dart';
 import '../services/code_ai.dart';
+import '../services/code_reply_parser.dart';
 import '../services/code_workspace.dart';
 import '../theme/app_theme.dart';
 import '../widgets/code_agent_permissions_card.dart';
@@ -25,6 +26,8 @@ class MobileCodeAgentPage extends StatefulWidget {
     this.allowCloud = false,
     this.autoApply = true,
     this.initialProject = 'my_project',
+    this.modelParamsB,
+    this.onOpenModels,
   });
 
   final CodeProjects projects;
@@ -34,6 +37,12 @@ class MobileCodeAgentPage extends StatefulWidget {
   final bool allowCloud;
   final bool autoApply;
   final String initialProject;
+
+  /// Model size in billions (0/null = unknown). <= 1.5 shows a warning.
+  final double? modelParamsB;
+
+  /// Opens the models page from the small-model warning.
+  final VoidCallback? onOpenModels;
 
   @override
   State<MobileCodeAgentPage> createState() => _MobileCodeAgentPageState();
@@ -47,6 +56,7 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
   late String _project = widget.initialProject;
   CodeAgentRunner? _r;
   final Set<int> _open = {};
+  final Map<int, TextEditingController> _names = {};
   String? _err;
 
   @override
@@ -60,6 +70,9 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
     _r?.removeListener(_onChange);
     _input.dispose();
     _scroll.dispose();
+    for (final c in _names.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -241,6 +254,10 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
           ),
         ),
         _bar(p, r),
+        if (tooSmallForAgent(
+          widget.modelParamsB ?? paramsFromLabel(widget.backend.label),
+        ))
+          _smallWarning(p),
         Expanded(
           child: r == null
               ? Center(
@@ -252,6 +269,35 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
       ],
     );
   }
+
+  Widget _smallWarning(RelayPalette p) => Container(
+    key: const Key('ag_small_warn'),
+    margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+    padding: const EdgeInsets.all(8),
+    decoration: BoxDecoration(
+      color: p.amber.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: p.amber),
+    ),
+    child: Row(
+      children: [
+        Icon(Icons.warning_amber_rounded, color: p.amber, size: 18),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            'موديل صغير جداً للوكيل (1B أو أقل). غالباً بيكتب ملفات ناقصة أو غلط. الأفضل 4B أو أكبر.',
+            style: TextStyle(color: p.ink, fontSize: 12, height: 1.4),
+          ),
+        ),
+        if (widget.onOpenModels != null)
+          TextButton(
+            key: const Key('ag_open_models'),
+            onPressed: widget.onOpenModels,
+            child: const Text('النماذج'),
+          ),
+      ],
+    ),
+  );
 
   Widget _bar(RelayPalette p, CodeAgentRunner? r) {
     final cloud = widget.backend.isCloud;
@@ -283,6 +329,14 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
               label: Text(r.autoApply ? 'تلقائي' : 'اسألني'),
               selected: r.autoApply,
               onSelected: (v) => setState(() => r.autoApply = v),
+            ),
+            const SizedBox(width: 4),
+            FilterChip(
+              key: const Key('ag_project'),
+              label: const Text('مشروع'),
+              selected: r.projectOverride == true,
+              onSelected: (v) =>
+                  setState(() => r.projectOverride = v ? true : null),
             ),
             const SizedBox(width: 4),
             FilterChip(
@@ -400,6 +454,8 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
             child: Text(a.text, style: TextStyle(color: p.ink)),
           ),
         );
+      case ActKind.suggest:
+        return _suggestCard(p, r, a);
       case ActKind.read:
         return _line(p, Icons.visibility_outlined, 'قرأ', a.path);
       case ActKind.list:
@@ -732,6 +788,132 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
     }
   }
 
+  String _stepText(CodeAgentRunner r) {
+    final fp = r.filePlan;
+    final chars = r.progressChars > 0 ? ' · كتب ${r.progressChars} حرف' : '';
+    if (fp.isNotEmpty) {
+      final i = fp.indexWhere((e) => e.status == 'doing');
+      final cur = i >= 0 ? ' ${i + 1}/${fp.length} ${fp[i].path}' : '';
+      return 'الوكيل يشتغل · ملف$cur$chars';
+    }
+    return 'الوكيل يشتغل · خطوة ${r.step}/${r.maxSteps}$chars';
+  }
+
+  Widget _suggestCard(RelayPalette p, CodeAgentRunner r, Activity a) {
+    final c = _names.putIfAbsent(
+      a.id,
+      () => TextEditingController(text: a.path),
+    );
+    final lines = (a.content ?? '').split('\n').take(40).join('\n');
+    return SurfaceCard(
+      key: Key('ag_suggest_${a.id}'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      borderColor: p.amber,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.save_alt_rounded, color: p.amber, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  a.state == ActState.applied
+                      ? 'انحفظ كملف'
+                      : a.state == ActState.rejected
+                      ? 'تجاهلته'
+                      : 'الموديل كتب كوداً بدون صيغة ملف صحيحة. احفظه كملف؟',
+                  style: TextStyle(
+                    color: p.ink,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (a.incomplete && a.state == ActState.pending)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'ممكن يكون ناقصاً (انقطع الرد). راجعه قبل الحفظ.',
+                style: TextStyle(color: p.amber, fontSize: 12),
+              ),
+            ),
+          if (a.state == ActState.pending) ...[
+            const SizedBox(height: 6),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Container(
+                constraints: const BoxConstraints(maxHeight: 120),
+                width: double.infinity,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: p.isDark
+                      ? const Color(0xFF0B1512)
+                      : const Color(0xFFF4F8F6),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: SingleChildScrollView(
+                  child: Text(
+                    lines,
+                    style: TextStyle(
+                      color: p.ink,
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: TextField(
+                key: Key('ag_sname_${a.id}'),
+                controller: c,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  labelText: 'اسم الملف',
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    key: Key('ag_ssave_${a.id}'),
+                    onPressed: () async {
+                      final ok = await r.saveSuggestion(a, c.text);
+                      if (!ok && mounted) {
+                        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'تعذّر الحفظ: اسم غير صالح أو الصلاحية مغلقة',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    child: const Text('احفظ كملف'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  key: Key('ag_sno_${a.id}'),
+                  onPressed: () => r.reject(a),
+                  child: const Text('تجاهل'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _composer(RelayPalette p, CodeAgentRunner? r) {
     final busy = r?.busy ?? false;
     return Container(
@@ -747,7 +929,7 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
-                'الوكيل يشتغل · خطوة ${r!.step}/${r.maxSteps}',
+                _stepText(r!),
                 key: const Key('ag_step'),
                 style: TextStyle(color: p.muted, fontSize: 12),
               ),

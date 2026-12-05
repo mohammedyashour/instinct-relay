@@ -207,6 +207,15 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
                 }
               case AiError():
                 list.add(_Item('ai', text: 'خطأ: ${e.message}'));
+              case AiSaveSuggestion():
+                list.add(
+                  _Item(
+                    'ai',
+                    text: 'كود بدون صيغة ملف: استخدم صفحة الوكيل لحفظه',
+                  ),
+                );
+              case AiProgress():
+                break;
               case AiDone():
                 break;
             }

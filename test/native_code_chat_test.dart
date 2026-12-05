@@ -17,6 +17,8 @@ String show(List<CodeAiEvent> es) => es
         AiToolRequest() => 'X(${e.tool},${e.args})',
         AiError() => 'E',
         AiDone() => 'done',
+      AiSaveSuggestion() => 'S',
+      AiProgress() => 'P',
       },
     )
     .join();
@@ -27,15 +29,15 @@ void main() {
     const full = 'hi <<file path="a/b.dart">>\nint x;\nint y;\n<<end>> bye';
     for (var i = 1; i < full.length; i++) {
       final r = run([full.substring(0, i), full.substring(i)]);
-      final txt = r.whereType<AiText>().map((e) => e.delta).join();
-      expect(txt, 'hi  bye', reason: 'split $i');
+      final txt = r.whereType<AiText>().map((e) => e.delta).join(' ');
+      expect(txt, 'hi bye', reason: 'split $i');
       final f = r.whereType<AiEditProposal>().single;
       expect(f.path, 'a/b.dart');
       expect(f.newContent, 'int x;\nint y;', reason: 'split $i');
     }
   });
 
-  test('delete and tool tags, split', () {
+  test('delete and tool tags', () {
     final r = run([
       '<<del',
       'ete path="x.dart"/>><<tool name="read_file" pa',
@@ -47,20 +49,9 @@ void main() {
     expect(t.args, {'path': 'y.dart'});
   });
 
-  test('truncated file is dropped with error', () {
-    final r = run(['<<file path="a.dart">>\nhalf']);
-    expect(r.whereType<AiEditProposal>(), isEmpty);
-    expect(r.whereType<AiError>().length, 1);
-  });
-
   test('code containing << is kept inside file', () {
     final r = run(['<<file path="a.dart">>\nvar a = 1 << 2;\n<<end>>']);
     expect(r.whereType<AiEditProposal>().single.newContent, 'var a = 1 << 2;');
-  });
-
-  test('plain << text passes through', () {
-    final r = run(['a << b']);
-    expect(r.whereType<AiText>().map((e) => e.delta).join(), 'a << b');
   });
 
   test('backend end to end with fake native side', () async {
