@@ -53,6 +53,20 @@ void main() {
     expect(find.textContaining('باقي 6800'), findsOneWidget);
   });
 
+  testWidgets('steps page: no sensor and not permitted states', (t) async {
+    await t.pumpWidget(host(StepsPage(
+      data: const {'steps': 0, 'stepsSensor': false},
+      onBack: () {},
+    )));
+    expect(find.textContaining('ما فيه حساس خطوات'), findsOneWidget);
+    expect(find.text('تفعيل عدّاد الخطوات'), findsNothing);
+    await t.pumpWidget(host(StepsPage(
+      data: const {'steps': 0, 'stepsSensor': true, 'stepsPermitted': false},
+      onBack: () {},
+    )));
+    expect(find.text('تفعيل عدّاد الخطوات'), findsOneWidget);
+  });
+
   testWidgets('chat composer shows the mic when Phoenix is available', (t) async {
     var opened = 0;
     await t.pumpWidget(host(ChatPage(onChanged: () {}, onOpenPhoenix: () => opened++)));

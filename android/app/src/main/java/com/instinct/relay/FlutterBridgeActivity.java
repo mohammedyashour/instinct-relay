@@ -126,6 +126,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
                     break;
                 }
                 case "saveGeneratedImage": result.success(ImageGen.saveToGallery(this, stringArg(call, "path"))); break;
+                case "setVisionMode": getSharedPreferences("settings", MODE_PRIVATE).edit().putString("vision_mode", "online".equals(stringArg(call, "mode")) ? "online" : "offline").apply(); result.success(true); break;
                 case "visionCancel": VisionAi.cancelRun(); result.success(true); break;
                 case "modelAction": modelAction(call, result); break;
                 case "openModels": startActivity(new Intent(this, ModelsActivity.class)); result.success(true); break;
@@ -330,6 +331,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
         data.put("uiTheme", settings.getString("ui_theme", "system"));
         long steps = StepTracker.todaySteps(this);
         data.put("steps", steps);
+        data.put("visionMode", getSharedPreferences("settings", MODE_PRIVATE).getString("vision_mode", "offline"));
         data.put("stepsPermitted", StepTracker.permitted(this));
         data.put("stepsSensor", StepTracker.hasSensor(this));
         data.put("stepMeters", StepTracker.meters(steps));
@@ -668,6 +670,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
         }
         Map<String, Object> out = new HashMap<>();
         out.put("usedMb", used / 1e6);
+        out.put("visionMode", getSharedPreferences("settings", MODE_PRIVATE).getString("vision_mode", "offline"));
         out.put("freeGb", free / 1e9);
         out.put("online", OfflineVoice.online(this));
         out.put("chosenLlm", chosenLlm);
@@ -697,7 +700,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
     /** Opens the system image picker (no storage permission needed), then describes the chosen picture with the offline vision model. */
     private void pickAndDescribe(MethodCall call, MethodChannel.Result result) {
         if (pendingPickResult != null) { result.success(visionFail("في عملية ثانية شغالة")); return; }
-        if (VisionAi.chosen(this).isEmpty()) { result.success(visionFail("نزّل نموذج رؤية أولاً من الإعدادات > النماذج")); return; }
+        if (!visionOnline() && VisionAi.chosen(this).isEmpty()) { result.success(visionFail("نزّل نموذج رؤية محلي أولاً، أو بدّل لوضع أونلاين.")); return; }
         pendingPickResult = result;
         pendingPickPrompt = stringArg(call, "prompt");
         try {
@@ -705,6 +708,8 @@ public class FlutterBridgeActivity extends FlutterActivity {
             startActivityForResult(Intent.createChooser(i, "اختر صورة"), REQUEST_PICK_IMAGE);
         } catch (Throwable e) { pendingPickResult = null; result.success(visionFail("تعذر فتح المعرض")); }
     }
+
+    private boolean visionOnline() { return "online".equals(getSharedPreferences("settings", MODE_PRIVATE).getString("vision_mode", "offline")); }
 
     private Map<String, Object> visionFail(String msg) { Map<String, Object> m = new HashMap<>(); m.put("ok", false); m.put("error", msg); return m; }
 
@@ -727,8 +732,10 @@ public class FlutterBridgeActivity extends FlutterActivity {
                     b.compress(Bitmap.CompressFormat.JPEG, 90, bos);
                     jpeg = bos.toByteArray();
                 }
-                String text = VisionAi.describe(this, VisionAi.chosen(this), jpeg, prompt);
-                out = new HashMap<>(); out.put("ok", true); out.put("text", text); out.put("model", VisionAi.chosen(this));
+                String text; String used;
+                if (visionOnline()) { text = ImageGen.describeOnline(jpeg, prompt); used = "online"; }
+                else { text = VisionAi.describe(this, VisionAi.chosen(this), jpeg, prompt); used = VisionAi.chosen(this); }
+                out = new HashMap<>(); out.put("ok", true); out.put("text", text); out.put("model", used);
             } catch (Throwable e) { out = visionFail(e.getMessage() == null ? "فشل وصف الصورة" : e.getMessage()); }
             final Map<String, Object> fin = out;
             runOnUiThread(() -> cb.success(fin));

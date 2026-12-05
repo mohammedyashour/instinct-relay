@@ -316,7 +316,22 @@ class _ModelsPageState extends State<ModelsPage> {
                   separatorBuilder: (_, _) => const SizedBox(height: 11),
                   itemBuilder: (context, index) {
                     if (currentCategory == 'vision') {
-                      if (index == 0) return const _ImageGenCard();
+                      if (index == 0) {
+                        return Column(
+                          children: [
+                            _VisionModeCard(
+                              online: _state['visionMode'] == 'online',
+                              onChanged: (v) async {
+                                await RelayApi.setVisionMode(v ? 'online' : 'offline');
+                                await _load();
+                              },
+                              onTry: _describeImage,
+                            ),
+                            const SizedBox(height: 11),
+                            const _ImageGenCard(),
+                          ],
+                        );
+                      }
                       index -= 1;
                     }
                     return _ModelCard(
@@ -687,6 +702,60 @@ class _ImageGenCardState extends State<_ImageGenCard> {
                 child: Text('المتبقي اليوم: $_left', style: TextStyle(fontSize: 11.5, color: p.muted)),
               ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Choose where "describe a picture" runs. Offline never falls back to the cloud, and online never falls back to the local model.
+class _VisionModeCard extends StatelessWidget {
+  const _VisionModeCard({required this.online, required this.onChanged, required this.onTry});
+
+  final bool online;
+  final ValueChanged<bool> onChanged;
+  final VoidCallback onTry;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'وصف الصور',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: p.ink),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('محلي (بدون إنترنت)')),
+                ButtonSegment(value: true, label: Text('أونلاين')),
+              ],
+              selected: {online},
+              onSelectionChanged: (s) => onChanged(s.first),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            online
+                ? 'الصورة بتنرسل لخادمنا (Moondream على Cloudflare) وبتنحذف بعد الرد. مجاني ضمن حد يومي (15 لكل جهاز). ما يرجع للمحلي تلقائياً.'
+                : 'الوصف بيصير على جوالك بالنموذج المحلي المنزّل تحت، والصورة ما بتطلع من الجوال. ما يرجع للإنترنت أبداً.',
+            style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.45),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onTry,
+              icon: const Icon(Icons.image_search_rounded, size: 18),
+              label: const Text('جرّب صورة'),
+            ),
+          ),
         ],
       ),
     );

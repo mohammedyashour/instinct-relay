@@ -6,10 +6,16 @@ import '../widgets/ui_kit.dart';
 
 /// Today's steps, distance and calories from the data the app already collects.
 class StepsPage extends StatelessWidget {
-  const StepsPage({super.key, required this.data, required this.onBack});
+  const StepsPage({
+    super.key,
+    required this.data,
+    required this.onBack,
+    this.onChanged,
+  });
 
   final Map<String, dynamic> data;
   final VoidCallback onBack;
+  final VoidCallback? onChanged;
 
   static const goal = 11000;
 
@@ -28,6 +34,8 @@ class StepsPage extends StatelessWidget {
     final meters = (data['stepMeters'] as num?)?.toInt() ?? 0;
     final kcal = (data['stepKcal'] as num?)?.toInt() ?? 0;
     final ratio = (steps / goal).clamp(0.0, 1.0);
+    final hasSensor = data['stepsSensor'] as bool?;
+    final permitted = data['stepsPermitted'] as bool?;
     return Column(
       children: [
         PageHeader(
@@ -107,19 +115,29 @@ class StepsPage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              if (steps == 0)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Text(
-                    'ما فيه خطوات مسجلة بعد. افتح إعدادات الخطوات للتفعيل أو لمنح الإذن.',
-                    style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.5),
-                  ),
+              if (hasSensor == false)
+                _Note(
+                  icon: Icons.sensors_off_rounded,
+                  text: 'هذا الجوال ما فيه حساس خطوات، فما يقدر يعدّ الخطوات.',
+                )
+              else if (permitted == false) ...[
+                _Note(
+                  icon: Icons.directions_walk_rounded,
+                  text: 'عدّاد الخطوات مطفي. فعّله ومنح إذن النشاط البدني عشان يبدأ العدّ.',
                 ),
-              OutlinedButton.icon(
-                onPressed: RelayApi.openSteps,
-                icon: const Icon(Icons.tune_rounded),
-                label: const Text('إعدادات الخطوات'),
-              ),
+                FilledButton.icon(
+                  onPressed: () async {
+                    await RelayApi.requestStepsPermission();
+                    onChanged?.call();
+                  },
+                  icon: const Icon(Icons.check_circle_outline_rounded),
+                  label: const Text('تفعيل عدّاد الخطوات'),
+                ),
+              ] else if (steps == 0)
+                _Note(
+                  icon: Icons.info_outline_rounded,
+                  text: 'ما فيه خطوات مسجلة بعد. العدّاد يشتغل، امشِ شوي وارجع.',
+                ),
             ],
           ),
         ),
@@ -163,6 +181,33 @@ class _Stat extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(label, style: TextStyle(color: p.muted)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: p.muted),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.5),
+            ),
+          ),
         ],
       ),
     );

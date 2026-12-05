@@ -154,6 +154,9 @@ class RelayApi {
   static Future<bool> saveGeneratedImage(String path) async =>
       (await _channel.invokeMethod<bool>('saveGeneratedImage', {'path': path})) ?? false;
 
+  static Future<void> setVisionMode(String mode) =>
+      _channel.invokeMethod<void>('setVisionMode', {'mode': mode});
+
   static Future<void> visionCancel() => _channel.invokeMethod<void>('visionCancel');
 
   static Future<bool> bootPending() async =>

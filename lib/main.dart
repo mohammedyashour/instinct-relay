@@ -335,7 +335,11 @@ class _RelayShellState extends State<RelayShell> {
       ),
       'models' => ModelsPage(onBack: () => _go('settings')),
       'phoenix' => PhoenixSiriPage(onBack: () => _go('home')),
-      'steps' => StepsPage(data: _data, onBack: () => _go('home')),
+      'steps' => StepsPage(
+        data: _data,
+        onBack: () => _go('home'),
+        onChanged: _refresh,
+      ),
       'pet' => PetPage(
         data: _data,
         onBack: () => _go('home'),

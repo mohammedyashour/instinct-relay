@@ -68,6 +68,42 @@ final class ImageGen {
         }
     }
 
+    /** ONLINE image description (Moondream 3.1 on Workers AI). Blocking. Throws an Exception with an Arabic message on failure. */
+    static String describeOnline(byte[] jpeg, String prompt) throws Exception {
+        String body = new JSONObject().put("image", Base64.encodeToString(jpeg, Base64.NO_WRAP)).put("prompt", prompt == null || prompt.isEmpty() ? "Describe this image in detail." : prompt).toString();
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        String host = new URL(ORIGIN).getHost();
+        String ts = String.valueOf(System.currentTimeMillis());
+        String msg = "POST\n" + host + "\n/vision\n" + ts + "\n" + PairCrypto.b64u(PairCrypto.sha256(bytes));
+        HttpURLConnection h = (HttpURLConnection) new URL(ORIGIN + "/vision").openConnection();
+        h.setRequestMethod("POST");
+        h.setConnectTimeout(10000); h.setReadTimeout(60000);
+        h.setInstanceFollowRedirects(false);
+        h.setRequestProperty("x-phone-pub", PairCrypto.b64u(PairCrypto.phonePub()));
+        h.setRequestProperty("x-ts", ts);
+        h.setRequestProperty("x-sig", PairCrypto.sign(msg));
+        h.setRequestProperty("content-type", "application/json");
+        h.setDoOutput(true);
+        try {
+            try (OutputStream o = h.getOutputStream()) { o.write(bytes); }
+            int code = h.getResponseCode();
+            InputStream in = code >= 400 ? h.getErrorStream() : h.getInputStream();
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            if (in != null) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); if (bo.size() > 200000) break; } }
+            JSONObject j = new JSONObject(bo.toString("UTF-8"));
+            if (code != 200 || !j.optBoolean("ok")) {
+                String e = j.optString("error", "http_" + code);
+                if (e.equals("phone_limit")) throw new Exception("وصلت حدك اليومي للوصف أونلاين (15). جرب بكرة أو استخدم الوضع المحلي.");
+                if (e.equals("daily_cap")) throw new Exception("الحد اليومي المجاني للخدمة خلص. جرب بكرة أو استخدم الوضع المحلي.");
+                if (e.equals("unauthorized")) throw new Exception("رُفض الطلب (توقيع أو وقت الجهاز غير صحيح).");
+                throw new Exception("فشل الوصف أونلاين (" + e + ")");
+            }
+            return j.getString("text");
+        } catch (java.net.UnknownHostException | java.net.SocketTimeoutException | java.net.ConnectException e) {
+            throw new Exception("ما في اتصال بالإنترنت. الوضع أونلاين يحتاج إنترنت، وما رح يرجع للمحلي تلقائياً.");
+        }
+    }
+
     /** Copies a generated picture into Pictures/Instinct Relay (MediaStore, no permission on Android 10+). */
     static boolean saveToGallery(Context c, String path) {
         try {
