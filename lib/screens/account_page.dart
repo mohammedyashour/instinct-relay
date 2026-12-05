@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
+import 'delete_account_page.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
 
@@ -233,6 +234,20 @@ class _AccountPageState extends State<AccountPage> {
     );
     await _load();
     widget.onChanged();
+  }
+
+  void _openDeleteAccount() {
+    HapticFeedback.mediumImpact();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DeleteAccountPage(
+          onDeleted: () {
+            Navigator.of(context).pop();
+            widget.onChanged();
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -526,6 +541,23 @@ class _AccountPageState extends State<AccountPage> {
                   ),
                   icon: const Icon(Icons.delete_forever_outlined),
                   label: const Text('حذف كل بياناتي من الخادم'),
+                ),
+                const SizedBox(height: 14),
+                Divider(color: p.line),
+                const SizedBox(height: 8),
+                Text(
+                  'حذف الحساب يمحو ملفك وسجلاتك وربطك نهائياً من التطبيق والخادم، ولا رجوع عنه.',
+                  style: TextStyle(color: p.muted, fontSize: 12, height: 1.5),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _openDeleteAccount,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: p.danger,
+                    side: BorderSide(color: p.danger, width: 1.2),
+                  ),
+                  icon: const Icon(Icons.no_accounts_outlined),
+                  label: const Text('حذف حسابي نهائياً'),
                 ),
               ],
             ),
