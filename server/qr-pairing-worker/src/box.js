@@ -51,27 +51,31 @@ export class Box {
     return json({ ok: true, seq });
   }
   // ---- assistant token (stored as hash only; shown once)
+  async audit(kind, extra) { // last 5 token events, no secrets: time + kind (+ small note)
+    try { const a = (await this.a.ctx.storage.get("taudit")) || []; a.push({ t: Date.now(), k: kind, n: extra || "" }); await this.a.ctx.storage.put("taudit", a.slice(-5)); } catch {}
+  }
   async issueToken(boot) {
     const tok = rand(32);
     const now = Date.now();
     // boot=true: a QR-link token. Strictly one-time: it dies at exp unless the phone confirms the rekey (confirmToken) first.
     await this.a.ctx.storage.put("atok", boot ? { hash: await sha256(tok), created: now, boot: true, exp: now + BOOT_TOKEN_MS } : { hash: await sha256(tok), created: now });
+    await this.a.ctx.storage.put("lasttok", await sha256(tok)); await this.audit(boot ? "issue_boot" : "issue");
     return json({ assistant_token: tok, note: "shown once; re-issuing kills the old one" });
   }
   async confirmToken() { // phone says: the one rekey happened, the link is real. Clears the expiry; the QR key is already dead phone-side.
     const rec = await this.a.ctx.storage.get("atok");
     if (!rec) return json({ error: "no_token" }, 404);
-    if (rec.boot) { delete rec.boot; delete rec.exp; rec.confirmed = Date.now(); await this.a.ctx.storage.put("atok", rec); }
+    if (rec.boot) { delete rec.boot; delete rec.exp; rec.confirmed = Date.now(); await this.a.ctx.storage.put("atok", rec); await this.audit("confirm"); } else await this.audit("confirm_noop");
     return json({ ok: true });
   }
-  async revokeToken() { await this.a.ctx.storage.delete("atok"); return new Response(null, { status: 204 }); }
+  async revokeToken() { await this.audit("revoke"); await this.a.ctx.storage.delete("atok"); return new Response(null, { status: 204 }); }
   async assistantOk(req) {
     const h = req.headers.get("authorization") || ""; const tok = h.startsWith("Bearer ") ? h.slice(7) : "";
     const rec = await this.a.ctx.storage.get("atok");
     const th = await sha256(tok || "x");
     const ok = !!rec && !!tok && ctEq(rec.hash, th);
     if (!ok) return false;
-    if (rec.boot && Date.now() > rec.exp) { await this.a.ctx.storage.delete("atok"); return false; } // unconfirmed QR token past its single window: burned
+    if (rec.boot && Date.now() > rec.exp) { await this.audit("boot_expired"); await this.a.ctx.storage.delete("atok"); return false; } // unconfirmed QR token past its single window: burned
     const now = Date.now(); this.rl = this.rl.filter((t) => now - t < 60000);
     if (this.rl.length >= LIM.ASSIST_PER_MIN) return "rate"; this.rl.push(now);
     return true;
@@ -117,6 +121,13 @@ export class Box {
       return E404();
     }
     if (p[0] === "box") { // assistant side, token-scoped
+      if (p[2] === "tokenaudit" && req.method === "GET") { // readable with the LAST token ever issued, even a dead one: shows why it died. Events only, no secrets.
+        const h = req.headers.get("authorization") || ""; const tok = h.startsWith("Bearer ") ? h.slice(7) : "";
+        const last = await this.a.ctx.storage.get("lasttok");
+        if (!tok || !last || !ctEq(last, await sha256(tok))) return E401();
+        const live = await this.a.ctx.storage.get("atok");
+        return json({ events: (await this.a.ctx.storage.get("taudit")) || [], token_live: !!live, now: Date.now() });
+      }
       const ok = await this.assistantOk(req);
       if (ok === "rate") return E429();
       if (!ok) return E401();
