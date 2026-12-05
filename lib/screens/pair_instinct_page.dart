@@ -34,6 +34,37 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
   static const int _lifeSec = 300; // the code lives 5 minutes, then a new one replaces it and the old one is dead
   int _left = _lifeSec;
   bool _refreshing = false;
+  bool _checkingLink = true;
+  bool _linked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _guardAlreadyLinked();
+  }
+
+  /// The QR flow must never show on an already-linked device: check the live
+  /// link state first, show the linked state briefly, then leave the page.
+  Future<void> _guardAlreadyLinked() async {
+    final st = await RelayApi.linkState().catchError((_) => 'none');
+    if (!mounted) return;
+    if (st != 'linked') {
+      setState(() => _checkingLink = false);
+      return;
+    }
+    setState(() {
+      _checkingLink = false;
+      _linked = true;
+    });
+    Future<void>.delayed(const Duration(milliseconds: 900), () {
+      if (!mounted) return;
+      if (widget.isOnboarding) {
+        widget.onDone();
+      } else {
+        (widget.onBack ?? widget.onDone)();
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -135,6 +166,40 @@ class _PairInstinctPageState extends State<PairInstinctPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    if (_checkingLink) {
+      return Center(child: CircularProgressIndicator(color: p.emerald));
+    }
+    if (_linked) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: SurfaceCard(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.check_circle_rounded, color: p.emerald, size: 44),
+                const SizedBox(height: 10),
+                Text(
+                  'الجهاز مربوط',
+                  style: TextStyle(
+                    color: p.ink,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'المساعد مرتبط بهذا الجوال، لا حاجة لرمز QR جديد.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.5),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
       children: [

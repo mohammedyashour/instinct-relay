@@ -273,7 +273,14 @@ class _RelayShellState extends State<RelayShell> {
               initialMode: AuthViewMode.signIn,
             ),
             'profile' => ProfileSetupPage(
-              onDone: () => setState(() => _gate = 'pair'),
+              onDone: () async {
+                // Already linked (e.g. re-login): the QR pairing step never shows.
+                var linked = false;
+                try {
+                  linked = await RelayApi.linkState() == 'linked';
+                } catch (_) {}
+                if (mounted) setState(() => _gate = linked ? 'app' : 'pair');
+              },
             ),
             'pair' => PairInstinctPage(
               onDone: () => setState(() => _gate = 'app'),
