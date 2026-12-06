@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:instinct_relay/services/runner_music.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,7 +22,14 @@ void main() {
     await m.dispose();
   });
 
-  test('music asset is declared under the sounds folder and exists', () {
-    expect(RunnerMusic.asset, startsWith('sounds/'));
+  test('each stage has its own track, cycling every four stages', () {
+    expect(RunnerMusic.trackFor(0), 'sounds/runner_bgm_loop.ogg');
+    expect(RunnerMusic.trackFor(1), 'sounds/runner_bgm_snow.ogg');
+    expect(RunnerMusic.trackFor(2), 'sounds/runner_bgm_rain.ogg');
+    expect(RunnerMusic.trackFor(3), 'sounds/runner_bgm_desert.ogg');
+    expect(RunnerMusic.trackFor(4), RunnerMusic.trackFor(0));
+    for (final t in RunnerMusic.tracks) {
+      expect(File('assets/$t').existsSync(), isTrue, reason: t);
+    }
   });
 }
