@@ -240,6 +240,20 @@ final class Adhan {
         } catch (Throwable e) { release(); return false; }
     }
 
+    /** Plays the chosen adhan on the ALARM stream for a few seconds (same path the real adhan uses). Returns false if it could not start. */
+    static synchronized boolean previewAlarm(Context c, String voice) {
+        release();
+        liftAlarmVolume(c);
+        try {
+            mp = open(c, voice, false, AudioAttributes.USAGE_ALARM);
+            mp.start();
+            final MediaPlayer mine = mp;
+            final Context app = c.getApplicationContext();
+            H.postDelayed(() -> { if (mp == mine) { release(); try { PollService.restoreAlarmVol(app); } catch (Throwable ignored) {} } }, 8000L);
+            return true;
+        } catch (Throwable e) { release(); return false; }
+    }
+
     private static void channel(Context c) {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel("adhan", "الأذان", NotificationManager.IMPORTANCE_HIGH);

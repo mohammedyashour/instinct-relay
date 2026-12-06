@@ -341,6 +341,10 @@ class RelayApi {
     return r is Map ? Map<String, dynamic>.from(r) : {};
   }
 
+  /// Plays the adhan for ~8 s on the alarm stream (the real adhan path). Raises the alarm volume to 70% if lower, then restores it.
+  static Future<bool> adhanPreviewAlarm(String voice) async =>
+      (await _channel.invokeMethod<Object?>('adhanPreviewAlarm', {'voice': voice})) == true;
+
   /// {fullScreenIntent, overlays, xiaomi, ok}
   static Future<Map<String, dynamic>> alarmScreenState() async {
     final r = await _channel.invokeMethod<Object?>('alarmScreenState');
@@ -349,7 +353,7 @@ class RelayApi {
 
   /// Opens the settings screen that grants full-screen / overlay for the alarm screen.
   static Future<Map<String, dynamic>> alarmScreenFix() async {
-    final r = await _channel.invokeMethod<Object?>('alarmScreenFix');
+    final r = await _channel.invokeMethod<Object?>('openAlarmScreenFix');
     return r is Map ? Map<String, dynamic>.from(r) : {};
   }
 
