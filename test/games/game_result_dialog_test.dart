@@ -70,16 +70,17 @@ void main() {
   ) async {
     await _openResult(tester, outcome: GameOutcome.win);
     expect(find.byKey(const Key('game_result_dialog')), findsOneWidget);
-    expect(find.text('مبروك الفوز!'), findsOneWidget);
-    expect(find.text('⭐'), findsNWidgets(3));
-    expect(find.text('☆'), findsNothing);
-    expect(find.text('+50 نقطة 🪙'), findsOneWidget);
+    expect(find.text('ممتاز! 3 نجوم'), findsOneWidget);
+    expect(find.byType(ShaderMask), findsNWidgets(3));
+    expect(find.byKey(const Key('game_result_perfect_fx')), findsOneWidget);
+    expect(find.textContaining('+50'), findsOneWidget);
   });
 
   testWidgets('win with 2 stars fills exactly two', (tester) async {
     await _openResult(tester, outcome: GameOutcome.win, stars: 2);
-    expect(find.text('⭐'), findsNWidgets(2));
-    expect(find.text('☆'), findsOneWidget);
+    expect(find.byType(ShaderMask), findsNWidgets(2));
+    expect(find.text('مبروك الفوز!'), findsOneWidget);
+    expect(find.byKey(const Key('game_result_perfect_fx')), findsNothing);
   });
 
   testWidgets('loss: honest title, no points chip, encouragement', (
@@ -94,7 +95,19 @@ void main() {
   testWidgets('draw: draw title and its points', (tester) async {
     await _openResult(tester, outcome: GameOutcome.draw, stars: 1, points: 5);
     expect(find.text('تعادل!'), findsOneWidget);
-    expect(find.text('+5 نقطة 🪙'), findsOneWidget);
+    expect(find.textContaining('+5'), findsOneWidget);
+  });
+
+  testWidgets('buttons are stacked, not overlapping, and points pill is clear', (
+    tester,
+  ) async {
+    await _openResult(tester, outcome: GameOutcome.win, onRematch: () {});
+    final a = tester.getRect(find.byKey(const Key('game_result_rematch')));
+    final b = tester.getRect(find.byKey(const Key('game_result_close')));
+    final pill = tester.getRect(find.byKey(const Key('game_result_points')));
+    expect(a.overlaps(b), isFalse);
+    expect(pill.bottom, lessThanOrEqualTo(a.top));
+    expect(a.height, greaterThanOrEqualTo(52));
   });
 
   testWidgets('rematch button pops and fires the callback', (tester) async {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -141,8 +142,13 @@ class _GameResultCard extends StatefulWidget {
 }
 
 class _GameResultCardState extends State<_GameResultCard>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _confetti;
+  late final AnimationController _pulse;
+  late final AnimationController _sweep;
+  Timer? _sweepTimer;
+
+  bool get _perfect => widget.stars >= 3 && widget.outcome == GameOutcome.win;
 
   @override
   void initState() {
@@ -151,12 +157,215 @@ class _GameResultCardState extends State<_GameResultCard>
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     )..forward();
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    );
+    _sweep = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    );
+    if (_perfect) {
+      _pulse.repeat(reverse: true);
+      _sweepTimer = Timer(const Duration(milliseconds: 1100), () {
+        if (mounted) _sweep.forward();
+      });
+    }
   }
 
   @override
   void dispose() {
+    _sweepTimer?.cancel();
     _confetti.dispose();
+    _pulse.dispose();
+    _sweep.dispose();
     super.dispose();
+  }
+
+  Widget _star(int i, _ThemeData theme) {
+    final lit = i < widget.stars;
+    final size = _perfect ? (i == 1 ? 76.0 : 64.0) : 56.0;
+    Widget star;
+    if (!lit) {
+      star = SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(
+              Icons.star_rounded,
+              size: size,
+              color: const Color(0xE6C9CCE8),
+            ),
+            Icon(
+              Icons.star_rounded,
+              size: size - 7,
+              color: const Color(0xFF2A2F5A),
+            ),
+          ],
+        ),
+      );
+    } else if (theme.starImage != null) {
+      star = Image.asset(
+        theme.starImage!,
+        width: size,
+        height: size * 1.1,
+        fit: BoxFit.contain,
+      );
+    } else {
+      star = SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(
+              Icons.star_rounded,
+              size: size,
+              color: const Color(0xFFFFF3B0),
+            ),
+            ShaderMask(
+              shaderCallback: (r) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xFFFFE066),
+                  Color(0xFFFFB300),
+                  Color(0xFFFF8F00),
+                ],
+              ).createShader(r),
+              child: Icon(
+                Icons.star_rounded,
+                size: size - 5,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (lit) {
+      star = DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFFC107).withValues(alpha: 0.55),
+              blurRadius: 18,
+              spreadRadius: 2,
+            ),
+          ],
+        ),
+        child: star,
+      );
+    }
+    final ms = lit ? 450 + i * 150 : 300 + i * 150;
+    return TweenAnimationBuilder<double>(
+      key: Key('game_result_star_$i'),
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: ms),
+      curve: lit ? Curves.elasticOut : Curves.easeOut,
+      builder: (context, t, child) => Opacity(
+        opacity: lit ? 1 : t.clamp(0.0, 1.0),
+        child: Transform.scale(scale: lit ? t : 0.8 + 0.2 * t, child: child),
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: _perfect && i == 1 ? 16 : 0),
+        child: star,
+      ),
+    );
+  }
+
+  Widget _starRow(_ThemeData theme) {
+    final row = Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var i = 0; i < 3; i++) ...[
+            if (i > 0) const SizedBox(width: 14),
+            _star(i, theme),
+          ],
+        ],
+      ),
+    );
+    return Semantics(
+      label: 'حصلت على ${widget.stars} من 3 نجوم',
+      child: SizedBox(
+        height: 96,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            if (_perfect)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge([_pulse, _sweep]),
+                    builder: (context, _) => CustomPaint(
+                      key: const Key('game_result_perfect_fx'),
+                      painter: _PerfectFxPainter(_pulse.value, _sweep.value),
+                    ),
+                  ),
+                ),
+              ),
+            row,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pointsPill() {
+    return TweenAnimationBuilder<double>(
+      key: const Key('game_result_points'),
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) {
+        final n = (widget.points * t).round();
+        final bounce = 1 + 0.07 * math.sin(t * math.pi);
+        return Transform.scale(
+          scale: bounce,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1B1F45),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: const Color(0xFFFFC107), width: 2),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.monetization_on_rounded,
+                  size: 26,
+                  color: Color(0xFFFFC107),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '\u2066+$n\u2069 نقطة',
+                      style: const TextStyle(
+                        color: Color(0xFFFFE066),
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -164,18 +373,37 @@ class _GameResultCardState extends State<_GameResultCard>
     final won = widget.outcome == GameOutcome.win;
     final draw = widget.outcome == GameOutcome.draw;
     final theme = _themes[widget.theme]!;
-    final title = won
+    final hasArt = theme.heroImage != null;
+    final title = _perfect
+        ? 'ممتاز! 3 نجوم'
+        : won
         ? 'مبروك الفوز!'
         : draw
         ? 'تعادل!'
         : 'خسرت هالجولة';
-    final hasArt = theme.heroImage != null;
     final gradient = won
         ? theme.winGradient
         : [
             Color.lerp(theme.winGradient[0], const Color(0xFF8A97A5), 0.6)!,
             Color.lerp(theme.winGradient[1], const Color(0xFFC3CDD6), 0.6)!,
           ];
+    final titleText = Text(
+      title,
+      key: const Key('game_result_title'),
+      style: TextStyle(
+        color: _perfect ? const Color(0xFFFFE066) : Colors.white,
+        fontSize: hasArt ? 24 : 26,
+        fontWeight: FontWeight.w900,
+        shadows: [
+          Shadow(
+            color: _perfect ? const Color(0xFFFFA000) : Colors.black38,
+            blurRadius: _perfect ? 10 : 4,
+          ),
+        ],
+      ),
+    );
+    final top = hasArt ? 66.0 : 40.0;
+    final buttonStyleBase = const Size(double.infinity, 52);
     return Material(
       color: Colors.transparent,
       child: Container(
@@ -187,8 +415,7 @@ class _GameResultCardState extends State<_GameResultCard>
           alignment: Alignment.topCenter,
           children: [
             Container(
-              margin: EdgeInsets.only(top: hasArt ? 66 : 40),
-              padding: EdgeInsets.fromLTRB(20, hasArt ? 64 : 52, 20, 16),
+              margin: EdgeInsets.only(top: top),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
@@ -208,168 +435,118 @@ class _GameResultCardState extends State<_GameResultCard>
                   ),
                 ],
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (hasArt)
-                    const SizedBox.shrink()
-                  else
-                    Text(
-                      title,
-                      key: const Key('game_result_title'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                      shadows: [Shadow(color: Colors.black38, blurRadius: 4)],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < 3; i++)
-                        TweenAnimationBuilder<double>(
-                          key: Key('game_result_star_$i'),
-                          tween: Tween(begin: 0, end: 1),
-                          duration: Duration(milliseconds: 350 + i * 220),
-                          curve: Curves.easeOutBack,
-                          builder: (context, t, _) => Transform.scale(
-                            scale: t,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(25),
+                child: Stack(
+                  children: [
+                    // Confetti lives behind every label and button.
+                    if (won)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: AnimatedBuilder(
+                            animation: _confetti,
+                            builder: (context, _) => CustomPaint(
+                              painter: _ConfettiPainter(
+                                _confetti.value,
+                                _perfect ? 80 : 36,
                               ),
-                              child: i < widget.stars && theme.starImage != null
-                                  ? Image.asset(
-                                      theme.starImage!,
-                                      width: 52,
-                                      height: 62,
-                                      fit: BoxFit.contain,
-                                    )
-                                  : Text(
-                                      i < widget.stars ? '⭐' : '☆',
+                            ),
+                          ),
+                        ),
+                      ),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 440),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          24,
+                          hasArt ? 64 : 52,
+                          24,
+                          24,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (hasArt && won && theme.ribbonImage != null)
+                              const SizedBox(height: 0)
+                            else if (hasArt)
+                              const SizedBox(height: 0)
+                            else
+                              titleText,
+                            if (hasArt && _perfect) titleText,
+                            const SizedBox(height: 20),
+                            _starRow(theme),
+                            const SizedBox(height: 20),
+                            if (widget.points > 0 && theme.coinsImage != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Image.asset(
+                                  theme.coinsImage!,
+                                  key: const Key('game_result_coins'),
+                                  width: 96,
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            if (widget.points > 0)
+                              _pointsPill()
+                            else
+                              const Text(
+                                'جرّب مرة ثانية، بتقدر!',
                                 style: TextStyle(
-                                  fontSize: 44,
-                                  color: i < widget.stars
-                                      ? const Color(0xFFFFC93C)
-                                      : Colors.white70,
-                                  shadows: const [
-                                    Shadow(color: Colors.black26, blurRadius: 2),
-                                  ],
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            const SizedBox(height: 24),
+                            if (widget.onRematch != null) ...[
+                              FilledButton(
+                                key: const Key('game_result_rematch'),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: buttonStyleBase,
+                                  backgroundColor: theme.button,
+                                  foregroundColor: theme.buttonText,
+                                ),
+                                onPressed: () {
+                                  Navigator.of(context).pop();
+                                  widget.onRematch!();
+                                },
+                                child: const Text(
+                                  'العب مرة ثانية',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            OutlinedButton(
+                              key: const Key('game_result_close'),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: buttonStyleBase,
+                                side: const BorderSide(
+                                  color: Color(0xFFFFE066),
+                                  width: 2,
+                                ),
+                                foregroundColor: const Color(0xFFFFE066),
+                              ),
+                              onPressed: () => Navigator.of(context).pop(),
+                              child: const Text(
+                                'تم',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16,
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (widget.points > 0 && theme.coinsImage != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Image.asset(
-                        theme.coinsImage!,
-                        key: const Key('game_result_coins'),
-                        width: 110,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  if (widget.points > 0)
-                    Container(
-                      key: const Key('game_result_points'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const RadialGradient(
-                          center: Alignment(-0.35, -0.4),
-                          radius: 1.0,
-                          colors: [
-                            Color(0xFFFFE9B8),
-                            Color(0xFFFFC93C),
-                            Color(0xFFFF9F45),
                           ],
-                          stops: [0.0, 0.45, 1.0],
                         ),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                      child: Text(
-                        '+${widget.points} نقطة 🪙',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          shadows: [Shadow(color: Colors.black26, blurRadius: 2)],
-                        ),
-                      ),
-                    )
-                  else
-                    const Text(
-                      'جرّب مرة ثانية، بتقدر!',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  const SizedBox(height: 18),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (widget.onRematch != null)
-                        FilledButton(
-                          key: const Key('game_result_rematch'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: theme.button,
-                            foregroundColor: theme.buttonText,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 22,
-                              vertical: 12,
-                            ),
-                          ),
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            widget.onRematch!();
-                          },
-                          child: const Text(
-                            'العب مرة ثانية',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      const SizedBox(width: 10),
-                      TextButton(
-                        key: const Key('game_result_close'),
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text(
-                          'تم',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            if (won)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: _confetti,
-                    builder: (context, _) => CustomPaint(
-                      painter: _ConfettiPainter(_confetti.value),
-                    ),
-                  ),
+                  ],
                 ),
               ),
-            // Themed hero badge with a soft glow, bouncing in. Exact-art
-            // themes (champion) use the approved mockup artwork.
+            ),
             TweenAnimationBuilder<double>(
               key: const Key('game_result_hero'),
               tween: Tween(begin: 0, end: 1),
@@ -397,21 +574,7 @@ class _GameResultCardState extends State<_GameResultCard>
                                       width: 220,
                                       fit: BoxFit.contain,
                                     )
-                                  : Text(
-                                      title,
-                                      key: const Key('game_result_title'),
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 24,
-                                        fontWeight: FontWeight.w900,
-                                        shadows: [
-                                          Shadow(
-                                            color: Colors.black38,
-                                            blurRadius: 4,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
+                                  : titleText,
                             ),
                           ],
                         )
@@ -457,11 +620,71 @@ class _GameResultCardState extends State<_GameResultCard>
   }
 }
 
+/// Pulsing glow, twinkling sparkles and a one-shot light sweep behind and
+/// across the 3-star row.
+class _PerfectFxPainter extends CustomPainter {
+  _PerfectFxPainter(this.pulse, this.sweep);
+
+  final double pulse;
+  final double sweep;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = 90 * (0.9 + 0.2 * pulse);
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFFFD54F).withValues(alpha: 0.45),
+            const Color(0x00FFD54F),
+          ],
+        ).createShader(Rect.fromCircle(center: c, radius: r)),
+    );
+    final rnd = math.Random(11);
+    for (var i = 0; i < 7; i++) {
+      final dx = (rnd.nextDouble() - 0.5) * size.width * 0.95;
+      final dy = (rnd.nextDouble() - 0.5) * size.height * 0.9;
+      final phase = (pulse + i / 7) % 1.0;
+      final a = math.sin(phase * math.pi);
+      final len = 4 + rnd.nextDouble() * 3.5;
+      final p = Paint()
+        ..color = (i.isEven ? Colors.white : const Color(0xFFFFE066))
+            .withValues(alpha: a.clamp(0.0, 1.0))
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round;
+      final o = c + Offset(dx, dy);
+      canvas.drawLine(o - Offset(len, 0), o + Offset(len, 0), p);
+      canvas.drawLine(o - Offset(0, len), o + Offset(0, len), p);
+    }
+    if (sweep > 0 && sweep < 1) {
+      final x = -40 + (size.width + 80) * sweep;
+      final path = Path()
+        ..moveTo(x, 0)
+        ..lineTo(x + 26, 0)
+        ..lineTo(x + 6, size.height)
+        ..lineTo(x - 20, size.height)
+        ..close();
+      canvas.drawPath(
+        path,
+        Paint()..color = Colors.white.withValues(alpha: 0.3),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PerfectFxPainter old) =>
+      old.pulse != pulse || old.sweep != sweep;
+}
+
 /// One-shot falling confetti burst (bounded, no infinite animation).
 class _ConfettiPainter extends CustomPainter {
-  _ConfettiPainter(this.t);
+  _ConfettiPainter(this.t, this.count);
 
   final double t;
+  final int count;
 
   static const _colors = [
     Color(0xFFFF6B6B),
@@ -474,7 +697,7 @@ class _ConfettiPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rnd = math.Random(7);
-    for (var i = 0; i < 36; i++) {
+    for (var i = 0; i < count; i++) {
       final x = rnd.nextDouble() * size.width;
       final speed = 0.5 + rnd.nextDouble();
       final y = -20 + t * speed * (size.height + 60);
@@ -492,5 +715,5 @@ class _ConfettiPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ConfettiPainter old) => old.t != t;
+  bool shouldRepaint(_ConfettiPainter old) => old.t != t || old.count != count;
 }
