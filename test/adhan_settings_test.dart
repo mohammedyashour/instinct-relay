@@ -40,7 +40,7 @@ void main() {
   });
 
   testWidgets('adhan page shows warning, next alarm and writes preferences', (t) async {
-    t.view.physicalSize = const Size(800, 3000);
+    t.view.physicalSize = const Size(800, 4200);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(host(AdhanSettingsPage(

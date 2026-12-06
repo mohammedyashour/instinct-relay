@@ -32,6 +32,7 @@ class _SoundCheckPageState extends State<SoundCheckPage> {
   bool _alarmPath = false;
   String _adhanVoice = 'cc0';
   bool _adhanPlaying = false;
+  bool _adhanAlarmPlaying = false;
 
   static const _gameLabels = <String, String>{
     'win': 'فوز 🏆',
@@ -87,6 +88,16 @@ class _SoundCheckPageState extends State<SoundCheckPage> {
     }
     final ok = await RelayApi.adhanPreview(_adhanVoice);
     if (mounted) setState(() => _adhanPlaying = ok);
+  }
+
+  Future<void> _toggleAdhanAlarm() async {
+    if (_adhanAlarmPlaying) {
+      await RelayApi.adhanStopPreview();
+      if (mounted) setState(() => _adhanAlarmPlaying = false);
+      return;
+    }
+    final ok = await RelayApi.adhanPreviewAlarm(_adhanVoice);
+    if (mounted) setState(() => _adhanAlarmPlaying = ok);
   }
 
   @override
@@ -191,8 +202,37 @@ class _SoundCheckPageState extends State<SoundCheckPage> {
                 ],
               ),
             ),
+            SurfaceCard(
+              key: const Key('snd_adhan_alarm'),
+              margin: const EdgeInsets.only(bottom: 10),
+              onTap: _toggleAdhanAlarm,
+              child: Row(
+                children: [
+                  Icon(
+                    _adhanAlarmPlaying
+                        ? Icons.stop_circle_rounded
+                        : Icons.alarm_rounded,
+                    color: p.emerald,
+                    size: 26,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _adhanAlarmPlaying
+                          ? 'إيقاف معاينة المنبّه'
+                          : 'معاينة الأذان (مسار المنبّه ⏰، الصوت: $_adhanVoice)',
+                      style: TextStyle(
+                        color: p.ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             Text(
-              'فحص مسار المنبّه لصوت الأذان نفسه يحتاج النسخة الجاية (تحسينات الأذان في v167): رفع صوت المنبه وفحص الأخطاء.',
+              'معاينة المنبّه بتشتغل على نفس مسار الأذان الحقيقي: بترفع صوت المنبهات لـ 70% مؤقتاً إذا كان أنزل، وترجعه بعد المعاينة (~8 ثواني).',
               style: TextStyle(color: p.muted, fontSize: 12),
             ),
           ],

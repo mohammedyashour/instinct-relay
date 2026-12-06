@@ -42,6 +42,8 @@ void main() {
       expect(find.byKey(Key('snd_$k')), findsOneWidget, reason: k);
     }
     expect(find.byKey(const Key('snd_adhan_media')), findsOneWidget);
+    expect(find.byKey(const Key('snd_adhan_alarm')), findsOneWidget);
+    expect(find.textContaining('مسار المنبّه ⏰'), findsOneWidget);
 
     // Switching to the alarm path explains itself.
     await tester.tap(find.byKey(const Key('snd_stream_alarm')));
