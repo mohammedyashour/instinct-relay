@@ -118,11 +118,7 @@ class _ChessPageState extends State<ChessPage> {
     try {
       final isCapture = _g.get(to) != null;
       setState(() {
-        _g.move({
-          'from': from,
-          'to': to,
-          if (promote) 'promotion': 'q',
-        });
+        _g.move({'from': from, 'to': to, if (promote) 'promotion': 'q'});
         _lastFrom = from;
         _lastTo = to;
         _selected = null;
@@ -171,7 +167,7 @@ class _ChessPageState extends State<ChessPage> {
         outcome: outcome,
         stars: stars,
         points: pts,
-        theme: ResultTheme.trophy,
+        theme: ResultTheme.fox,
         onRematch: _newRound,
       );
     });

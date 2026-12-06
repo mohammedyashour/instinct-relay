@@ -16,8 +16,11 @@ import '../../widgets/ui_kit.dart';
 /// XO against a nearby friend over Bluetooth/Nearby Connections. Local P2P
 /// only: no internet, no server. Host is X and starts; guest is O.
 class XoNearbyPage extends StatefulWidget {
-  const XoNearbyPage({super.key, required this.points, NearbyTransport? transport})
-    : _injected = transport;
+  const XoNearbyPage({
+    super.key,
+    required this.points,
+    NearbyTransport? transport,
+  }) : _injected = transport;
 
   final GamePoints points;
 
@@ -159,7 +162,7 @@ class _XoNearbyPageState extends State<XoNearbyPage> {
         outcome: outcome,
         stars: stars,
         points: pts,
-        theme: ResultTheme.champion,
+        theme: ResultTheme.fox,
       );
     });
   }
@@ -318,15 +321,12 @@ class _XoNearbyPageState extends State<XoNearbyPage> {
                     style: TextStyle(color: p.ink, fontSize: 14),
                   ),
                 ),
-                Text(
-                  switch (peer.state) {
-                    NearbyPeerState.found => 'اضغط للاتصال',
-                    NearbyPeerState.connecting => 'جاري الاتصال...',
-                    NearbyPeerState.connected => 'متصل',
-                    NearbyPeerState.lost => 'انقطع',
-                  },
-                  style: TextStyle(color: p.muted, fontSize: 12),
-                ),
+                Text(switch (peer.state) {
+                  NearbyPeerState.found => 'اضغط للاتصال',
+                  NearbyPeerState.connecting => 'جاري الاتصال...',
+                  NearbyPeerState.connected => 'متصل',
+                  NearbyPeerState.lost => 'انقطع',
+                }, style: TextStyle(color: p.muted, fontSize: 12)),
               ],
             ),
           ),
