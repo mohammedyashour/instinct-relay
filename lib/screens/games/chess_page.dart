@@ -39,7 +39,7 @@ class _ChessPageState extends State<ChessPage> {
   String _note = '';
   bool _awarded = false;
   String? _selected;
-  List<ch.Move> _movesForSelected = const [];
+  List<Map<String, dynamic>> _movesForSelected = const [];
   String? _lastFrom;
   String? _lastTo;
 
@@ -64,8 +64,12 @@ class _ChessPageState extends State<ChessPage> {
     });
   }
 
-  List<ch.Move> _verboseMoves() => [
-    for (final m in _g.moves({'verbose': true})) m as ch.Move,
+  /// Verbose legal moves as the package actually returns them: pretty-move
+  /// Maps with san/from/to/captured/flags (NOT Move objects — the old cast
+  /// to ch.Move threw on every tap on device).
+  List<Map<String, dynamic>> _verboseMoves() => [
+    for (final m in _g.moves({'verbose': true}))
+      (m as Map).cast<String, dynamic>(),
   ];
 
   void _tap(String sq) {
@@ -73,14 +77,15 @@ class _ChessPageState extends State<ChessPage> {
     if (_thinking || _g.game_over || _g.turn != ch.Chess.WHITE) return;
     try {
       if (_selected != null) {
-        final cand = _movesForSelected.where((m) => m.toAlgebraic == sq);
+        final cand = _movesForSelected.where((m) => m['to'] == sq);
         if (cand.isNotEmpty) {
-          // promotion: auto-queen (pick the queen promotion if offered)
-          final m = cand.firstWhere(
-            (m) => m.promotion == ch.Chess.QUEEN,
-            orElse: () => cand.first,
+          final m = cand.first;
+          // promotion flag 'p': auto-queen
+          _playUser(
+            '${m['from']}',
+            '${m['to']}',
+            promote: '${m['flags']}'.contains('p'),
           );
-          _playUser(m);
           return;
         }
       }
@@ -91,7 +96,7 @@ class _ChessPageState extends State<ChessPage> {
           _selected = sq;
           _movesForSelected = [
             for (final m in all)
-              if (m.fromAlgebraic == sq) m,
+              if (m['from'] == sq) m,
           ];
         });
       } else {
@@ -107,16 +112,16 @@ class _ChessPageState extends State<ChessPage> {
     }
   }
 
-  Future<void> _playUser(ch.Move m) async {
+  Future<void> _playUser(String from, String to, {bool promote = false}) async {
     try {
       setState(() {
         _g.move({
-          'from': m.fromAlgebraic,
-          'to': m.toAlgebraic,
-          if (m.promotion != null) 'promotion': 'q',
+          'from': from,
+          'to': to,
+          if (promote) 'promotion': 'q',
         });
-        _lastFrom = m.fromAlgebraic;
-        _lastTo = m.toAlgebraic;
+        _lastFrom = from;
+        _lastTo = to;
         _selected = null;
         _movesForSelected = const [];
         _note = '';
@@ -278,7 +283,7 @@ class _ChessPageState extends State<ChessPage> {
                       final piece = _g.get(sq);
                       final light = (file + rank) % 2 == 1;
                       final isTarget = _movesForSelected.any(
-                        (m) => m.toAlgebraic == sq,
+                        (m) => m['to'] == sq,
                       );
                       final isSel = _selected == sq;
                       final isLast = _lastFrom == sq || _lastTo == sq;
