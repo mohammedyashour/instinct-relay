@@ -373,7 +373,14 @@ class _RunnerPageState extends State<RunnerPage> {
       clip = fox.createAnimationClip(a)..loop = true;
       _clips[name] = clip;
     }
-    if (_clipName != null) _clips[_clipName!]?.stop();
+    // The player blends EVERY created clip (playing or not) by weight, so a
+    // stopped clip must also get weight 0 or the pose is an average of all
+    // clips used so far.
+    for (final c in _clips.values) {
+      c.stop();
+      c.weight = 0;
+    }
+    clip.weight = 1;
     clip.playbackTime = 0;
     clip.play();
     _clipName = name;
