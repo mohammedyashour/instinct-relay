@@ -153,6 +153,12 @@ class _Spike3dPageState extends State<Spike3dPage> {
         clip = fox.createAnimationClip(anim)..loop = true;
         _clips[name] = clip;
       }
+      // Every created clip is blended by weight even when stopped.
+      for (final c in _clips.values) {
+        c.stop();
+        c.weight = 0;
+      }
+      clip.weight = 1;
       clip.playbackTime = 0;
       clip.play();
       _syncCape(name);
@@ -233,6 +239,11 @@ class _Spike3dPageState extends State<Spike3dPage> {
       c = cape.createAnimationClip(a)..loop = true;
       _capeClips[want] = c;
     }
+    for (final o in _capeClips.values) {
+      o.stop();
+      o.weight = 0;
+    }
+    c.weight = 1;
     c.playbackTime = 0;
     c.play();
     _capeCurrent = c;
