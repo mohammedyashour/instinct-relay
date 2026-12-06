@@ -20,17 +20,19 @@ abstract final class RunnerIntro {
   static double wallX(int c) => (c - (cols - 1) / 2) * tile;
   static double wallY(int r) => (r + 0.5) * tile;
 
-  /// Serpentine order, left to right, rows alternate direction.
-  static List<int> order() {
-    final out = <int>[];
-    for (var c = 0; c < cols; c++) {
-      for (var k = 0; k < rows; k++) {
-        final r = c.isEven ? k : rows - 1 - k;
-        out.add(c * rows + r);
-      }
-    }
-    return out;
-  }
+  /// Diagonal sweep: each tile has a key in 0..1 (left to right, with a
+  /// small row lag). A tile shrinks away when progress passes its key, so the
+  /// last tile is the far corner, never a lone tile mid-wall.
+  static const rowLag = 0.35;
+  static const sweepEnd = 0.9; // progress at which the last tile starts to go
+  static const shrink = 0.10; // progress span of the shrink
+
+  static double key(int c, int r) =>
+      (c + r * rowLag) / (cols - 1 + (rows - 1) * rowLag) * sweepEnd;
+
+  /// Tile scale 1 -> 0 at progress [p].
+  static double scale(int c, int r, double p) =>
+      1 - ((p - key(c, r)) / shrink).clamp(0.0, 1.0);
 
   /// 0..1 spray progress at clip time [t].
   static double progress(double t) =>
@@ -38,15 +40,21 @@ abstract final class RunnerIntro {
 
   static bool spraying(double t) => t >= sprayStart && t <= sprayEnd;
 
-  /// How many tiles (from the start of [order]) are wiped at time [t].
-  static int wiped(double t) =>
-      (progress(t) * cols * rows).floor().clamp(0, cols * rows);
-
-  /// Tile index (c * rows + r) the nozzle is aiming at, or null outside the
-  /// spray window.
-  static int? target(double t) {
+  /// Aim point (column, row as doubles) at time [t], null outside the spray
+  /// window: the sweep front, with the row zigzagging up and down.
+  static ({double c, double r})? target(double t) {
     if (!spraying(t)) return null;
-    final o = order();
-    return o[math.min(wiped(t), o.length - 1)];
+    final p = progress(t);
+    final maxKey = cols - 1 + (rows - 1) * rowLag;
+    final r = (rows - 1) * (0.5 + 0.5 * math.sin(p * 14));
+    final c = (p / sweepEnd * maxKey - r * rowLag).clamp(0.0, cols - 1.0);
+    return (c: c, r: r);
   }
+
+  /// Seconds before the clip end where the run clip is blended in.
+  static const blend = 0.25;
+
+  /// Fox yaw offset (radians, engine space) during the intro so the can side
+  /// faces the chase camera; eased to 0 over the blend window.
+  static const turn = 0.0;
 }

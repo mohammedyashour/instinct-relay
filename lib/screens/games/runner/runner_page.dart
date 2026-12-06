@@ -161,7 +161,6 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
   final List<Node> _sprayNodes = [];
   final List<_Drop> _drops = [];
   double _sprayCarry = 0;
-  int _wipedShown = 0;
   bool _paused = false;
   bool _over = false;
   bool _showHints = false;
@@ -443,8 +442,11 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
       // Spray can on the right paw. Rotated so the nozzle (+Y) points along
       // the fox's forward axis; measured from the intro_spray clip.
       final can = await Node.fromGlbAsset(_canAsset);
+      // 1.8x so the can reads from the chase camera (cartoon prop).
       can.localTransform =
-          vm.Matrix4.rotationZ(math.pi / 2) * can.localTransform;
+          vm.Matrix4.rotationZ(math.pi / 2) *
+          vm.Matrix4.diagonal3Values(1.8, 1.8, 1.8) *
+          can.localTransform;
       can.visible = false;
       paw.add(can);
       _can = can;
@@ -475,7 +477,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
       ];
       final mats = [for (final c in colors) _mat(c, rough: 0.6)];
       for (var i = 0; i < 40; i++) {
-        final n = _boxNode(0.07, 0.07, 0.07, 0, 0, 0, mats[i % mats.length])
+        final n = _boxNode(0.14, 0.14, 0.14, 0, 0, 0, mats[i % mats.length])
           ..visible = false;
         scene.add(n);
         _sprayNodes.add(n);
@@ -489,7 +491,6 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
 
   void _startIntro() {
     _intro = 1;
-    _wipedShown = 0;
     _can?.visible = true;
     for (final n in _wall) {
       n.visible = true;
@@ -510,9 +511,17 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
     for (final d in _drops) {
       d.life = 0;
     }
-    // The clip's last frame equals run frame 0, so a hard switch is seamless.
-    _clipName = null;
-    _play('run');
+    final run = _clips['run'];
+    if (run != null && run.playing) {
+      // Already blended in: keep its phase, drop the intro clip.
+      _clips[RunnerIntro.clip]?.stop();
+      _clips[RunnerIntro.clip]?.weight = 0;
+      run.weight = 1;
+      _clipName = 'run';
+    } else {
+      _clipName = null;
+      _play('run');
+    }
   }
 
   void _tickIntro(double dt, Scene scene) {
@@ -534,23 +543,57 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
       _endIntro();
       return;
     }
-    // Wall wipe.
-    final order = RunnerIntro.order();
-    final wiped = RunnerIntro.wiped(t);
-    if (wiped != _wipedShown) {
-      for (var i = _wipedShown; i < wiped && i < order.length; i++) {
-        _wall[order[i]].visible = false;
+    // Wall wipe: tiles shrink away along a diagonal sweep.
+    final prog = RunnerIntro.progress(t);
+    for (var c = 0; c < RunnerIntro.cols; c++) {
+      for (var r = 0; r < RunnerIntro.rows; r++) {
+        final n = _wall[c * RunnerIntro.rows + r];
+        final k = RunnerIntro.scale(c, r, prog);
+        if (k <= 0) {
+          n.visible = false;
+        } else if (k < 1) {
+          n.localTransform =
+              vm.Matrix4.translation(
+                vm.Vector3(
+                  RunnerIntro.wallX(c),
+                  RunnerIntro.wallY(r),
+                  RunnerIntro.wallZ,
+                ),
+              ) *
+              vm.Matrix4.diagonal3Values(k, k, k);
+        }
       }
-      _wipedShown = wiped;
+    }
+    // Run clip blends in over the last [RunnerIntro.blend] seconds.
+    if (t >= _introEnd - RunnerIntro.blend) {
+      final fox = _fox!;
+      var run = _clips['run'];
+      if (run == null) {
+        final a = fox.findAnimationByName('run');
+        if (a != null) {
+          run = fox.createAnimationClip(a)..loop = true;
+          _clips['run'] = run;
+          run.weight = 0;
+        }
+      }
+      if (run != null) {
+        if (!run.playing) {
+          run.playbackTime = 0;
+          run.play();
+        }
+        final w = ((t - (_introEnd - RunnerIntro.blend)) / RunnerIntro.blend)
+            .clamp(0.0, 1.0);
+        clip.weight = 1 - w;
+        run.weight = w;
+      }
     }
     // Spray particles from the nozzle toward the tile being wiped.
     final nozzle = _nozzle;
     final aim = RunnerIntro.target(t);
     if (nozzle != null && aim != null) {
-      final c = aim ~/ RunnerIntro.rows, r = aim % RunnerIntro.rows;
       final to = vm.Vector3(
-        RunnerIntro.wallX(c),
-        RunnerIntro.wallY(r),
+        (aim.c - (RunnerIntro.cols - 1) / 2) * RunnerIntro.tile,
+        (aim.r + 0.5) * RunnerIntro.tile,
         RunnerIntro.wallZ - RunnerIntro.tileDepth / 2,
       );
       final from = nozzle.globalTransform.getTranslation();
