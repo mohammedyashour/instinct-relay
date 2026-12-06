@@ -707,7 +707,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
     // at the chase camera (z<0) at yaw 0. yaw pi = back to camera, running away.
     const yaw = math.pi;
     fox.localTransform =
-        vm.Matrix4.translation(vm.Vector3(x, g.y, -g.crashBack)) *
+        vm.Matrix4.translation(vm.Vector3(x, g.y + 0.003, -g.crashBack)) *
         vm.Matrix4.rotationY(yaw + sideLean) *
         vm.Matrix4.diagonal3Values(1, g.sliding ? 0.9 : 1, 1);
     if (_intro == 1) {
