@@ -11,31 +11,31 @@ Future<void> _openResult(
   required GameOutcome outcome,
   int stars = 3,
   int points = 50,
-  ResultTheme theme = ResultTheme.fox,
+  ResultTheme theme = ResultTheme.party,
   VoidCallback? onRematch,
 }) async {
   await tester.pumpWidget(
     DefaultAssetBundle(
       bundle: _DiskAssets(),
       child: MaterialApp(
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: Center(
-            child: TextButton(
-              onPressed: () => showGameResult(
-                context,
-                outcome: outcome,
-                stars: stars,
-                points: points,
-                theme: theme,
-                onRematch: onRematch,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => showGameResult(
+                  context,
+                  outcome: outcome,
+                  stars: stars,
+                  points: points,
+                  theme: theme,
+                  onRematch: onRematch,
+                ),
+                child: const Text('open'),
               ),
-              child: const Text('open'),
             ),
           ),
         ),
       ),
-    ),
     ),
   );
   await tester.tap(find.text('open'));
@@ -43,7 +43,6 @@ Future<void> _openResult(
     await tester.pump(const Duration(milliseconds: 120));
   }
 }
-
 
 /// Serves the exact-art PNGs from disk so tests can run before the assets are
 /// declared in pubspec (pubspec is owned by the backend; the declarations ride
@@ -98,17 +97,18 @@ void main() {
     expect(find.textContaining('+5'), findsOneWidget);
   });
 
-  testWidgets('buttons are stacked, not overlapping, and points pill is clear', (
-    tester,
-  ) async {
-    await _openResult(tester, outcome: GameOutcome.win, onRematch: () {});
-    final a = tester.getRect(find.byKey(const Key('game_result_rematch')));
-    final b = tester.getRect(find.byKey(const Key('game_result_close')));
-    final pill = tester.getRect(find.byKey(const Key('game_result_points')));
-    expect(a.overlaps(b), isFalse);
-    expect(pill.bottom, lessThanOrEqualTo(a.top));
-    expect(a.height, greaterThanOrEqualTo(52));
-  });
+  testWidgets(
+    'buttons are stacked, not overlapping, and points pill is clear',
+    (tester) async {
+      await _openResult(tester, outcome: GameOutcome.win, onRematch: () {});
+      final a = tester.getRect(find.byKey(const Key('game_result_rematch')));
+      final b = tester.getRect(find.byKey(const Key('game_result_close')));
+      final pill = tester.getRect(find.byKey(const Key('game_result_points')));
+      expect(a.overlaps(b), isFalse);
+      expect(pill.bottom, lessThanOrEqualTo(a.top));
+      expect(a.height, greaterThanOrEqualTo(52));
+    },
+  );
 
   testWidgets('rematch button pops and fires the callback', (tester) async {
     var rematches = 0;
@@ -126,7 +126,6 @@ void main() {
   });
   testWidgets('every game theme shows its own hero badge', (tester) async {
     for (final entry in const {
-      ResultTheme.fox: '🦊',
       ResultTheme.trophy: '🏆',
       ResultTheme.party: '🎉',
     }.entries) {
@@ -140,26 +139,27 @@ void main() {
     }
   });
 
-  testWidgets('champion: exact art ribbon, star art and coins, no emoji title', (
-    tester,
-  ) async {
-    await _openResult(
-      tester,
-      outcome: GameOutcome.win,
-      theme: ResultTheme.champion,
-    );
-    expect(find.byKey(const Key('game_result_hero')), findsOneWidget);
-    expect(find.byKey(const Key('game_result_title_image')), findsOneWidget);
-    expect(find.byKey(const Key('game_result_coins')), findsOneWidget);
-    // Title text is carried by the ribbon artwork, not a Text widget.
-    expect(find.text('مبروك الفوز!'), findsNothing);
-    // Filled stars render as the gold-star artwork.
-    expect(find.text('⭐'), findsNothing);
-    await tester.tap(find.byKey(const Key('game_result_close')));
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 120));
-    }
-  });
+  testWidgets(
+    'champion: exact art ribbon, star art and coins, no emoji title',
+    (tester) async {
+      await _openResult(
+        tester,
+        outcome: GameOutcome.win,
+        theme: ResultTheme.champion,
+      );
+      expect(find.byKey(const Key('game_result_hero')), findsOneWidget);
+      expect(find.byKey(const Key('game_result_title_image')), findsOneWidget);
+      expect(find.byKey(const Key('game_result_coins')), findsOneWidget);
+      // Title text is carried by the ribbon artwork, not a Text widget.
+      expect(find.text('مبروك الفوز!'), findsNothing);
+      // Filled stars render as the gold-star artwork.
+      expect(find.text('⭐'), findsNothing);
+      await tester.tap(find.byKey(const Key('game_result_close')));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 120));
+      }
+    },
+  );
 
   testWidgets('champion loss: text title returns, hero dimmed', (tester) async {
     await _openResult(
@@ -171,5 +171,27 @@ void main() {
     );
     expect(find.text('خسرت هالجولة'), findsOneWidget);
     expect(find.byKey(const Key('game_result_title_image')), findsNothing);
+  });
+
+  testWidgets('fox: sky card with art fox, art stars, no emoji hero', (
+    tester,
+  ) async {
+    await _openResult(
+      tester,
+      outcome: GameOutcome.win,
+      stars: 3,
+      theme: ResultTheme.fox,
+      onRematch: () {},
+    );
+    expect(find.text('🦊'), findsNothing);
+    expect(find.text('مبروك الفوز!'), findsOneWidget);
+    expect(find.byKey(const Key('game_result_title')), findsOneWidget);
+    expect(find.byKey(const Key('game_result_hero')), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      expect(find.byKey(Key('game_result_star_$i')), findsOneWidget);
+    }
+    expect(find.byKey(const Key('game_result_points')), findsOneWidget);
+    expect(find.byKey(const Key('game_result_rematch')), findsOneWidget);
+    expect(find.byKey(const Key('game_result_close')), findsOneWidget);
   });
 }

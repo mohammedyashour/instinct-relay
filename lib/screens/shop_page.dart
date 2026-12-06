@@ -610,57 +610,209 @@ class _ChestRewardDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final (_, text) = switch (reward.kind) {
       ChestRewardKind.outfit => (
-        '🎉',
+        '',
         'طلعلك ${reward.item!.name}! لبسناه لفنك فوراً',
       ),
-      ChestRewardKind.points => ('🪙', 'رجعلك ${reward.points} نقطة!'),
+      ChestRewardKind.points => ('', 'رجعلك ${reward.points} نقطة!'),
       ChestRewardKind.discount => (
-        '🏷️',
+        '',
         'ربحت خصم ${reward.discountPct}% على مشتريتك الجاية!',
       ),
     };
-    return AlertDialog(
+    final iconId = switch (reward.kind) {
+      ChestRewardKind.outfit => reward.item!.id,
+      ChestRewardKind.points => 'coins',
+      ChestRewardKind.discount => 'discount',
+    };
+    return Dialog(
       key: const Key('chest_reward_dialog'),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text(
-        '${tier.emoji} ${tier.name}',
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.topCenter,
         children: [
-          ShopItemIcon(
-            key: const Key('chest_reward_icon'),
-            itemId: switch (reward.kind) {
-              ChestRewardKind.outfit => reward.item!.id,
-              ChestRewardKind.points => 'coins',
-              ChestRewardKind.discount => 'discount',
-            },
-            size: 96,
+          Container(
+            margin: const EdgeInsets.only(top: 78),
+            padding: const EdgeInsets.fromLTRB(20, 70, 20, 18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xFF4FB3F6),
+                  Color(0xFFBDE8FA),
+                  Color(0xFFEAF8FF),
+                ],
+              ),
+              border: Border.all(color: Colors.white, width: 3),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black38,
+                  blurRadius: 18,
+                  offset: Offset(0, 8),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  const Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(painter: _ChestConfettiPainter()),
+                    ),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'مبروك!',
+                        style: TextStyle(
+                          color: Color(0xFF0D3B8E),
+                          fontSize: 30,
+                          fontWeight: FontWeight.w900,
+                          shadows: [
+                            Shadow(color: Colors.white, blurRadius: 6),
+                            Shadow(color: Colors.white, blurRadius: 2),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        '${tier.emoji} ${tier.name}',
+                        style: const TextStyle(
+                          color: Color(0xFF1E5AA8),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0.2, end: 1),
+                        duration: const Duration(milliseconds: 700),
+                        curve: Curves.elasticOut,
+                        builder: (context, t, child) =>
+                            Transform.scale(scale: t, child: child),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                const Color(0xFFFFF3B0),
+                                const Color(0xFFFFE082).withValues(alpha: 0.0),
+                              ],
+                            ),
+                          ),
+                          child: ShopItemIcon(
+                            key: const Key('chest_reward_icon'),
+                            itemId: iconId,
+                            size: 120,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        text,
+                        key: const Key('chest_reward_text'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFF123B6B),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(26),
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xFF66BB6A), Color(0xFF2E7D32)],
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Colors.black26,
+                                blurRadius: 6,
+                                offset: Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: TextButton(
+                            key: const Key('chest_reward_ok'),
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text(
+                              'يا سلام!',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 10),
-          Text(
-            text,
-            key: const Key('chest_reward_text'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14.5),
+          const Positioned(
+            top: 0,
+            child: FanakMascot(
+              key: Key('chest_reward_fox'),
+              mood: FanakMood.cheer,
+              size: 130,
+              useOutfit: false,
+            ),
           ),
         ],
       ),
-      actionsAlignment: MainAxisAlignment.center,
-      actions: [
-        FilledButton(
-          key: const Key('chest_reward_ok'),
-          style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF4CAF50),
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('يا سلام!'),
-        ),
-      ],
     );
   }
+}
+
+class _ChestConfettiPainter extends CustomPainter {
+  const _ChestConfettiPainter();
+
+  static const _colors = [
+    Color(0xFFFF5252),
+    Color(0xFFFFC107),
+    Color(0xFF42A5F5),
+    Color(0xFF66BB6A),
+    Color(0xFFAB47BC),
+    Color(0xFFFF9800),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var i = 0; i < 34; i++) {
+      final fx = ((i * 0.6180339) % 1.0);
+      final fy = ((i * 0.3819660 + 0.13) % 1.0);
+      final c = Offset(fx * size.width, fy * size.height * 0.8);
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(i * 0.9);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(-5, -2.5, 10, 5),
+          const Radius.circular(1.5),
+        ),
+        Paint()..color = _colors[i % _colors.length].withValues(alpha: 0.85),
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ChestConfettiPainter old) => false;
 }
 
 /// Small glossy circle with an emoji in it, Blitz-ball style.
