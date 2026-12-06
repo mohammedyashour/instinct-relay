@@ -17,6 +17,7 @@ import 'rps_page.dart';
 import 'trivia_page.dart';
 import 'twenty_q_page.dart';
 import 'word_chain_page.dart';
+import 'xo_nearby_page.dart';
 import 'xo_page.dart';
 
 /// The games lobby: play against the installed on-device models, offline.
@@ -91,6 +92,41 @@ class GamesPage extends StatelessWidget {
                     ),
                     Text(
                       '3 مستويات · الفوز حتى 50 نقطة',
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_left_rounded, color: p.muted),
+            ],
+          ),
+        ),
+        SurfaceCard(
+          key: const Key('games_xo_nearby'),
+          margin: const EdgeInsets.only(bottom: 10),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => XoNearbyPage(points: points),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.bluetooth_rounded, color: p.indigo, size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'إكس أو مع صديق',
+                      style: TextStyle(
+                        color: p.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'بلوتوث · جهازين قريبين · بدون إنترنت',
                       style: TextStyle(color: p.muted, fontSize: 12),
                     ),
                   ],
