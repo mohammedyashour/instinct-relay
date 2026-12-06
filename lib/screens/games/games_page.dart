@@ -180,39 +180,6 @@ class GamesPage extends StatelessWidget {
           ),
         ),
         SurfaceCard(
-          key: const Key('games_runner'),
-          margin: const EdgeInsets.only(bottom: 10),
-          onTap: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const RunnerPage())),
-          child: Row(
-            children: [
-              Icon(Icons.directions_run_rounded, color: p.indigo, size: 26),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'جري فينكس 3D',
-                      style: TextStyle(
-                        color: p.ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      '٣ مسارات · اقفز وانزلق واجمع العملات',
-                      style: TextStyle(color: p.muted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_left_rounded, color: p.muted),
-            ],
-          ),
-        ),
-        SurfaceCard(
           key: const Key('games_char_viewer'),
           margin: const EdgeInsets.only(bottom: 10),
           onTap: () => Navigator.of(
@@ -327,6 +294,16 @@ class GamesPage extends StatelessWidget {
           title: '٢٠ سؤالاً',
           subtitle: 'الموديل يخمّن ما تفكّر فيه',
           child: TwentyQPage(points: points, makeBrain: makeBrain),
+        ),
+        _gameTile(
+          context,
+          p,
+          key: const Key('games_runner'),
+          icon: Icons.directions_run_rounded,
+          color: p.indigo,
+          title: 'جري فينكس 3D',
+          subtitle: '٣ مسارات · اقفز وانزلق واجمع العملات',
+          child: const RunnerPage(),
         ),
         _gameTile(
           context,

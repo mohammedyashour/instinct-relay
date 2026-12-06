@@ -10,7 +10,7 @@ class RunnerTuning {
     this.accel = 0.12,
     this.jumpDuration = 0.8,
     this.jumpHeight = 2.2,
-    this.slideDuration = 0.7,
+    this.slideDuration = 0.9,
     this.laneSwitchSeconds = 0.16,
     this.horizon = 90.0,
     this.coinPoints = 1.0,
@@ -22,6 +22,8 @@ class RunnerTuning {
     this.lowClearHeight = 0.6,
     this.lowHitBack = 0.3,
     this.lowHitFront = 0.4,
+    this.highHitBack = 0.3,
+    this.highHitFront = 0.4,
   });
 
   /// Distance between lane centers (world units). Designer: 2.1.
@@ -54,6 +56,10 @@ class RunnerTuning {
   /// Narrower hit window for jumpable logs (round, so the corners are soft).
   final double lowHitBack;
   final double lowHitFront;
+
+  /// Narrower hit window for slide-under bars (forgiving, like the logs).
+  final double highHitBack;
+  final double highHitFront;
 }
 
 enum ObstacleKind {
@@ -194,12 +200,11 @@ class RunnerGame {
   void _collide() {
     for (final o in obstacles) {
       final rel = o.at - distance;
-      final back = o.kind == ObstacleKind.low
-          ? tuning.lowHitBack
-          : tuning.hitBack;
-      final front = o.kind == ObstacleKind.low
-          ? tuning.lowHitFront
-          : tuning.hitFront;
+      final (back, front) = switch (o.kind) {
+        ObstacleKind.low => (tuning.lowHitBack, tuning.lowHitFront),
+        ObstacleKind.high => (tuning.highHitBack, tuning.highHitFront),
+        ObstacleKind.block => (tuning.hitBack, tuning.hitFront),
+      };
       if (rel < -back || rel > front) continue;
       if (!_inLane(o.lane)) continue;
       final cleared = switch (o.kind) {
