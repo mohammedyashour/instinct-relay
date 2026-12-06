@@ -19,6 +19,9 @@ class RunnerTuning {
     this.threeStarMeters = 2000,
     this.hitBack = 0.5,
     this.hitFront = 0.7,
+    this.lowClearHeight = 0.6,
+    this.lowHitBack = 0.3,
+    this.lowHitFront = 0.4,
   });
 
   /// Distance between lane centers (world units). Designer: 2.1.
@@ -43,6 +46,14 @@ class RunnerTuning {
   final int threeStarMeters;
   final double hitBack;
   final double hitFront;
+
+  /// Fox height that clears a low log (the log is 0.9 tall; this leaves a
+  /// small forgiveness so a slightly early or late jump still counts).
+  final double lowClearHeight;
+
+  /// Narrower hit window for jumpable logs (round, so the corners are soft).
+  final double lowHitBack;
+  final double lowHitFront;
 }
 
 enum ObstacleKind {
@@ -183,10 +194,16 @@ class RunnerGame {
   void _collide() {
     for (final o in obstacles) {
       final rel = o.at - distance;
-      if (rel < -tuning.hitBack || rel > tuning.hitFront) continue;
+      final back = o.kind == ObstacleKind.low
+          ? tuning.lowHitBack
+          : tuning.hitBack;
+      final front = o.kind == ObstacleKind.low
+          ? tuning.lowHitFront
+          : tuning.hitFront;
+      if (rel < -back || rel > front) continue;
       if (!_inLane(o.lane)) continue;
       final cleared = switch (o.kind) {
-        ObstacleKind.low => y > 1.0,
+        ObstacleKind.low => y > tuning.lowClearHeight,
         ObstacleKind.high => sliding,
         ObstacleKind.block => false,
       };
