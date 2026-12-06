@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
 import '../../../services/game_points.dart';
+import '../../../services/runner_music.dart';
 import '../widgets/game_result_dialog.dart';
 import 'runner_logic.dart';
 
@@ -128,7 +129,8 @@ class _Pool {
   }
 }
 
-class _RunnerPageState extends State<RunnerPage> {
+class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
+  final RunnerMusic _music = RunnerMusic();
   Scene? _scene;
   PerspectiveCamera? _camera;
   String? _error;
@@ -169,6 +171,7 @@ class _RunnerPageState extends State<RunnerPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _game = RunnerGame(seed: DateTime.now().millisecondsSinceEpoch & 0xffff);
     _init();
     SharedPreferences.getInstance().then((p) {
@@ -176,6 +179,22 @@ class _RunnerPageState extends State<RunnerPage> {
         setState(() => _showHints = true);
       }
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!_over && _scene != null) _music.start();
+    } else {
+      _music.pause();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _music.dispose();
+    super.dispose();
   }
 
   PhysicallyBasedMaterial _mat(Color c, {double rough = 0.9}) {
@@ -350,6 +369,9 @@ class _RunnerPageState extends State<RunnerPage> {
       );
       _scene = scene;
       _play('run');
+      _music.loadMuted().then((_) {
+        if (mounted) _music.start();
+      });
       if (mounted) setState(() => _status = '');
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -394,6 +416,7 @@ class _RunnerPageState extends State<RunnerPage> {
       _appliedStage = -1;
     });
     _play('run');
+    _music.start();
   }
 
   void _applyStage(int stage) {
@@ -541,6 +564,7 @@ class _RunnerPageState extends State<RunnerPage> {
 
     if (!g.alive && !_over) {
       _over = true;
+      _music.pause();
       Future<void>.delayed(const Duration(milliseconds: 900), _finish);
     }
     // HUD refresh a few times per second only.
@@ -785,6 +809,15 @@ class _RunnerPageState extends State<RunnerPage> {
           child: Text(
             _flipSwipe ? 'السحب معكوس (اضغط للتصحيح)' : 'اعكس اتجاه السحب',
           ),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton(
+          key: const Key('runner_music_toggle'),
+          onPressed: () async {
+            await _music.setMuted(!_music.muted);
+            if (mounted) setState(() {});
+          },
+          child: Text(_music.muted ? 'شغّل الموسيقى' : 'كتم الموسيقى'),
         ),
         const SizedBox(height: 10),
         OutlinedButton(
