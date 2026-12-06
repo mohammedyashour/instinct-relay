@@ -36,6 +36,10 @@ if (MODE === "strict") {
   ok((await fetch(B + "/site/devices", { headers: { authorization: "Bearer x" } })).status === 404, "removed: /site/devices 404");
   ok((await fetch(B + "/relay/site/" + P.id, { headers: { authorization: "Bearer x" } })).status === 404, "removed: /relay/site 404");
   ok((await fetch(B + "/devices")).status === 404, "removed: /devices 404");
+  ok((await P.req("POST", "/account/wallet", JSON.stringify({ total: 5, lifetime: 5, updatedAt: 1 }))).status === 403, "strict: wallet on unbound phone 403 account_required");
+  ok((await P.req("POST", "/account/wallet", JSON.stringify({ total: -1, lifetime: 5 }))).status === 400, "strict: wallet negative total 400");
+  ok((await P.req("POST", "/account/wallet", "not json")).status === 400, "strict: wallet garbage body 400");
+  ok((await fetch(B + "/account/wallet", { method: "POST", body: "{}" })).status === 401, "strict: unsigned wallet 401");
 } else if (MODE === "dev") {
   const P = await phone();
   const tr = await P.req("POST", "/account/assistant-token");

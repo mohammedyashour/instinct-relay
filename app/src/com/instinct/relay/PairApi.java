@@ -91,6 +91,8 @@ final class PairApi {
     static Result bind(String idToken) throws Exception { return call("POST", "/account/bind", new JSONObject().put("id_token", idToken).toString(), true); }
     /** Move the account to this phone (old phone is disconnected). Same answers as bind. */
     static Result recover(String idToken) throws Exception { return call("POST", "/account/recover", new JSONObject().put("id_token", idToken).toString(), true); }
+    /** Points wallet sync: server max-merges total and lifetime per account. 200 {ok,total,lifetime,updatedAt}; 403 account_required; 404 on an older server. */
+    static Result wallet(long total, long lifetime, long updatedAt) throws Exception { return call("POST", "/account/wallet", new JSONObject().put("total", total).put("lifetime", lifetime).put("updatedAt", updatedAt).toString(), true); }
     static Result boxAck(long upto) throws Exception { return call("POST", "/box/me/ack", new JSONObject().put("upto", upto).toString(), true); }
     static Result boxReply(String frame) throws Exception { return call("POST", "/box/me/reply", new JSONObject().put("frame", frame).toString(), true); }
     static Result issueAssistantToken() throws Exception { return call("POST", "/account/assistant-token", "", true); }

@@ -34,3 +34,9 @@ DELETE /account also unbinds the phone from its uid index.
   authenticated write. Phone-side routes 404 for accounts that do not exist.
 - M2: per-socket limit 30 messages/10 s, then close 1008.
 - wipe/tombstone call storage.deleteAlarm(); long-poll waiters drop their callback on timeout.
+
+## Points wallet (Dec 6)
+- POST /account/wallet {total, lifetime, updatedAt} (phone-signed; ints 0..1e9, updatedAt ms) ->
+  200 {ok, total, lifetime, updatedAt} = server state after max-merge of each counter. 403 {"error":"account_required"}
+  when the phone is not bound to a uid (no writes). 400 on bad body. One wallet per uid, stored in the UidIndex DO.
+  Max-merge: counters only go up; spending on one phone and earning on another can bring spent points back.

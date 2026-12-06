@@ -183,6 +183,26 @@ class RelayApi {
       _channel.invokeMethod<void>('openPhoenixSettings');
 
   // ---------- Auth & Account ----------
+  /// Points wallet sync. The server max-merges total and lifetime per account.
+  /// Returns {ok:true,total,lifetime,updatedAt} or {ok:false,reason:'account_required'|'offline'|'error'}.
+  static Future<Map<String, dynamic>> pointsWalletSync(
+    int total,
+    int lifetime,
+    int updatedAt,
+  ) async {
+    try {
+      return _map(
+        await _channel.invokeMethod<Object?>('pointsWalletSync', {
+          'total': total,
+          'lifetime': lifetime,
+          'updatedAt': updatedAt,
+        }),
+      );
+    } catch (_) {
+      return {'ok': false, 'reason': 'offline'};
+    }
+  }
+
   static Future<Map<String, dynamic>> authState() async =>
       _map(await _channel.invokeMethod<Object?>('authState'));
 

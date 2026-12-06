@@ -274,6 +274,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "openPhoenixSettings": startActivity(new Intent(this, PhoenixActivity.class)); result.success(true); break;
                 // Auth & Account Linking
                 case "authState": result.success(authState()); break;
+                case "pointsWalletSync": pointsWalletSync(call, result); break;
                 case "authSignInGoogle": authSignInGoogle(call, result); break;
                 case "authSignInEmail": authSignInEmail(call, result); break;
                 case "authSignUpEmail": authSignUpEmail(call, result); break;
@@ -1167,6 +1168,26 @@ public class FlutterBridgeActivity extends FlutterActivity {
         if (call.argument("bargeIn") != null) e.putBoolean("ph_bargein", Boolean.TRUE.equals(call.argument("bargeIn")));
         e.apply();
         result.success(true);
+    }
+
+    // ---------- Points wallet sync (max-merge on the relay server, per account) ----------
+    private void pointsWalletSync(MethodCall call, MethodChannel.Result result) {
+        final Number t = call.argument("total"), l = call.argument("lifetime"), u = call.argument("updatedAt");
+        new Thread(() -> {
+            Map<String, Object> o = new HashMap<>();
+            try {
+                if (t == null || l == null) { o.put("ok", false); o.put("reason", "error"); }
+                else {
+                    PairApi.Result r = PairApi.wallet(Math.max(0L, t.longValue()), Math.max(0L, l.longValue()), u == null ? System.currentTimeMillis() : u.longValue());
+                    if (r.code == 200 && r.json != null && r.json.optBoolean("ok")) {
+                        o.put("ok", true); o.put("total", r.json.optLong("total")); o.put("lifetime", r.json.optLong("lifetime")); o.put("updatedAt", r.json.optLong("updatedAt"));
+                    } else if (r.code == 403) { o.put("ok", false); o.put("reason", "account_required"); }
+                    else if (r.code == 404 || r.code == 410) { o.put("ok", false); o.put("reason", "offline"); }
+                    else { o.put("ok", false); o.put("reason", "error"); }
+                }
+            } catch (Throwable e) { o.put("ok", false); o.put("reason", "offline"); }
+            runOnUiThread(() -> result.success(o));
+        }, "wallet-sync").start();
     }
 
     // ---------- Auth & Account ----------

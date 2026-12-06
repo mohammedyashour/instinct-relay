@@ -38,6 +38,7 @@ export class PhoneAccount extends DurableObject {
     await this.sweep();
     if (p[0] === "account" && p[1] === "bind" && req.method === "POST" && p.length === 2) return this.bind(req);
     if (p[0] === "account" && p[1] === "recover" && req.method === "POST" && p.length === 2) return this.recover(req);
+    if (p[0] === "account" && p[1] === "wallet" && req.method === "POST" && p.length === 2) return this.wallet(req);
     if (p[0] === "account" && p.length === 1 && req.method === "GET") { const b = await this.bindRec(); return json({ bound: !!b, email: b ? b.email : null, created: (await this.created()) || null }); }
     if (p[0] === "account" || p[0] === "box") return this.box.handle(req, p, u, req.headers.has("x-phone-id"));
     if (p[0] === "relay") return this.relay(req, p, u);
@@ -65,6 +66,19 @@ export class PhoneAccount extends DurableObject {
     await this.ctx.storage.put("bind", { uid: v.uid, email: v.email, ts: Date.now() });
     await this.stampCreated();
     return json({ ok: true, uid: v.uid, email: v.email });
+  }
+
+  // Points wallet sync (Dec 6): one wallet per Firebase uid, kept in the uid's UidIndex DO so it follows
+  // the account across its phones. Body {total, lifetime, updatedAt}; both counters max-merge.
+  async wallet(req) {
+    let b; try { b = JSON.parse(await readText(req, 1024)); } catch { return E400(); }
+    const okInt = (n) => Number.isInteger(n) && n >= 0 && n <= 1e9;
+    if (!b || !okInt(b.total) || !okInt(b.lifetime)) return E400();
+    const at = Number.isFinite(b.updatedAt) && b.updatedAt >= 0 && b.updatedAt < 4e12 ? Math.floor(b.updatedAt) : Date.now();
+    const bind = await this.bindRec();
+    if (!bind) return json({ error: "account_required" }, 403); // no writes on the refuse path
+    const r = await this.uidStub(bind.uid).fetch("https://u/wallet", { method: "POST", headers: { "x-internal": "1" }, body: JSON.stringify({ total: b.total, lifetime: b.lifetime, updatedAt: at }) });
+    return r;
   }
 
   async recover(req) {

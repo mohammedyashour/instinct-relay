@@ -9,6 +9,15 @@ export class UidIndex extends DurableObject {
   async fetch(req) {
     if (req.headers.get("x-internal") !== "1") return E404();
     const u = new URL(req.url);
+    if (u.pathname === "/wallet" && req.method === "POST") { // points wallet: max-merge each counter
+      let b; try { b = await req.json(); } catch { return E400(); }
+      const okInt = (n) => Number.isInteger(n) && n >= 0 && n <= 1e9;
+      if (!okInt(b.total) || !okInt(b.lifetime)) return E400();
+      const cur = (await this.ctx.storage.get("w")) || { total: 0, lifetime: 0, updatedAt: 0 };
+      const next = { total: Math.max(cur.total, b.total), lifetime: Math.max(cur.lifetime, b.lifetime), updatedAt: Math.max(cur.updatedAt, Number(b.updatedAt) || 0) };
+      if (next.total !== cur.total || next.lifetime !== cur.lifetime || next.updatedAt !== cur.updatedAt) await this.ctx.storage.put("w", next);
+      return json({ ok: true, ...next });
+    }
     let rec = (await this.ctx.storage.get("r")) || { email: "", phones: [] };
     if (req.method === "GET") return json(rec);
     let b; try { b = await req.json(); } catch { return E400(); }
