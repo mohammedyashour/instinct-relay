@@ -27,6 +27,10 @@ class _Spike3dPageState extends State<Spike3dPage> {
     'jump',
     'slide',
     'celebrate',
+    'dab',
+    'safina',
+    'floss',
+    'dabke',
     'lane_left',
     'lane_right',
   ];
