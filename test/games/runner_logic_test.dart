@@ -159,4 +159,38 @@ void main() {
       expect(g.alive, isTrue, reason: 'slide at $d m');
     }
   });
+
+  test('ground crash: fox stays on the road and the world slows to a stop', () {
+    final g = RunnerGame();
+    g.obstacles.clear();
+    g.obstacles.add(RunnerObstacle(ObstacleKind.block, 0, g.distance + 3));
+    for (var i = 0; i < 120 && g.alive; i++) {
+      g.update(1 / 60);
+    }
+    expect(g.alive, isFalse);
+    expect(g.crashInAir, isFalse);
+    for (var i = 0; i < 60; i++) {
+      g.update(1 / 60);
+    }
+    expect(g.y, 0);
+    expect(g.speed, lessThan(0.5));
+  });
+
+  test('short jump into a block: bounces up and back, then lands', () {
+    final g = RunnerGame();
+    g.obstacles.clear();
+    // Block right after a jump starts: the fox is still low in the arc.
+    g.obstacles.add(RunnerObstacle(ObstacleKind.block, 0, g.distance + 1.2));
+    g.jump();
+    var peak = 0.0;
+    for (var i = 0; i < 240; i++) {
+      g.update(1 / 60);
+      if (g.y > peak) peak = g.y;
+    }
+    expect(g.alive, isFalse);
+    expect(g.crashInAir, isTrue);
+    expect(g.crashBack, greaterThan(0.3));
+    expect(peak, greaterThan(0.2));
+    expect(g.y, 0);
+  });
 }

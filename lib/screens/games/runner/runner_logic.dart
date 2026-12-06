@@ -122,8 +122,22 @@ class RunnerGame {
   bool get jumping => jumpT >= 0;
   bool get sliding => slideT >= 0;
 
+  /// Seconds since the crash (0 while alive) and what kind it was.
+  double crashT = 0;
+  bool crashInAir = false;
+
+  /// Metres the fox is knocked back toward the camera after a crash.
+  double crashBack = 0;
+  double _crashStartY = 0;
+
   /// Height of the fox above the road.
   double get y {
+    if (!alive) {
+      // Air crash: a small hop away from the obstacle, then gravity.
+      if (!crashInAir) return 0;
+      final h = _crashStartY + 2.6 * crashT - 0.5 * 14.0 * crashT * crashT;
+      return h < 0 ? 0 : h;
+    }
     if (!jumping) return 0;
     final p = (jumpT / tuning.jumpDuration).clamp(0.0, 1.0);
     return math.sin(p * math.pi) * tuning.jumpHeight;
@@ -168,7 +182,17 @@ class RunnerGame {
   }
 
   void update(double dt) {
-    if (!alive) return;
+    if (!alive) {
+      // Crash animation only: the world stops, the fox tumbles.
+      dt = dt.clamp(0.0, 0.05);
+      crashT += dt;
+      speed = speed * math.exp(-9 * dt);
+      distance += speed * dt;
+      if (crashInAir) {
+        crashBack = math.min(1.4, crashBack + 5.0 * dt * math.exp(-2 * crashT));
+      }
+      return;
+    }
     dt = dt.clamp(0.0, 0.05);
     elapsed += dt;
     speed = math.min(tuning.maxSpeed, speed + tuning.accel * dt);
@@ -213,6 +237,10 @@ class RunnerGame {
         ObstacleKind.block => false,
       };
       if (!cleared) {
+        // A jump that is still short (low in the arc) crashes in the air:
+        // the fox bounces off and falls instead of just stopping.
+        crashInAir = y > 0.15;
+        _crashStartY = y;
         alive = false;
         return;
       }
