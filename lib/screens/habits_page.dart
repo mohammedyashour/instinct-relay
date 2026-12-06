@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/game_points.dart';
 import '../services/relay_api.dart';
 import '../services/safe_call.dart';
 import '../theme/app_theme.dart';
@@ -36,7 +37,10 @@ class HabitsPage extends StatelessWidget {
     final habits = data['habits'] is Map
         ? Map<String, dynamic>.from(data['habits'] as Map)
         : <String, dynamic>{};
-    final points = (data['points'] as num?)?.toInt() ?? 0;
+    // Unified wallet: level math uses lifetime earnings; the visible
+    // counter shows the same spendable balance as the shop and Phoenix.
+    final lifetime = GamePoints.shared.lifetime;
+    final points = GamePoints.shared.total;
     var completed = 0;
     for (final idx in visibleIndices) {
       if ((habits[keys[idx]] as Map?)?['state'] == 1) completed++;
@@ -46,9 +50,9 @@ class HabitsPage extends StatelessWidget {
       completedToday: completed,
       totalHabits: visibleIndices.length,
     );
-    final level = FanakProgression.levelOf(points);
-    final progress = FanakProgression.progressToNext(points);
-    final remaining = FanakProgression.pointsToNext(points);
+    final level = FanakProgression.levelOf(lifetime);
+    final progress = FanakProgression.progressToNext(lifetime);
+    final remaining = FanakProgression.pointsToNext(lifetime);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
@@ -114,7 +118,7 @@ class HabitsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      FanakProgression.quote(mood, points + completed),
+                      FanakProgression.quote(mood, lifetime + completed),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13.5,

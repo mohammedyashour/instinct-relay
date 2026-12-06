@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:instinct_relay/screens/home_page.dart';
+import 'package:instinct_relay/services/game_points.dart';
 import 'package:instinct_relay/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,6 +13,13 @@ void main() {
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     final opened = <String>[];
+    // Unified wallet: home shows level/balance from the wallet, not data.
+    SharedPreferences.setMockInitialValues({
+      'games_points_total_v1': 300,
+      'games_points_lifetime_v1': 300,
+    });
+    GamePoints.shared.debugReset();
+    await GamePoints.shared.load();
     await t.pumpWidget(MaterialApp(
       theme: buildRelayTheme(Brightness.light),
       locale: const Locale('ar'),

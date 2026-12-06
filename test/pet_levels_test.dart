@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:instinct_relay/screens/levels_page.dart';
+import 'package:instinct_relay/services/game_points.dart';
 import 'package:instinct_relay/screens/pet_page.dart';
 import 'package:instinct_relay/theme/app_theme.dart';
 import 'package:instinct_relay/widgets/fanak_mascot.dart';
@@ -35,6 +36,13 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     var levels = 0;
+    // Unified wallet: the pet level comes from lifetime wallet earnings.
+    SharedPreferences.setMockInitialValues({
+      'games_points_total_v1': 600,
+      'games_points_lifetime_v1': 600,
+    });
+    GamePoints.shared.debugReset();
+    await GamePoints.shared.load();
     await t.pumpWidget(host(PetPage(
       data: const {'points': 600},
       onBack: () {},

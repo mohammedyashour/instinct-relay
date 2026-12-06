@@ -240,7 +240,9 @@ class _PetPageState extends State<PetPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final points = fanakPoints(widget.data);
+    // Unified wallet: the Phoenix level advances from every point
+    // ever earned (games + habits + prayer), not just dashboard points.
+    final points = GamePoints.shared.lifetime;
     final level = FanakProgression.levelOf(points);
     final baseMood = fanakMoodFor(widget.data);
     final mood = _previewMood ?? baseMood;
@@ -698,6 +700,7 @@ class _PetPageState extends State<PetPage> {
                       mood: mood,
                       size: 186,
                       animate: _animateStage,
+                      soundEffects: true,
                       dance: activeDance,
                       costume: activeCostume,
                       extraAccessories: activeExtras,
@@ -769,7 +772,7 @@ class _PetPageState extends State<PetPage> {
                   ),
                   const SizedBox(height: 7),
                   Text(
-                    'المستوى $level · $points نقطة'
+                    'المستوى $level · ${GamePoints.shared.total} نقطة'
                     '${toNext == null ? '' : ' · باقي $toNext للمستوى التالي'}',
                     style: const TextStyle(
                       color: Color(0xFFE4F6EE),

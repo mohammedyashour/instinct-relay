@@ -37,14 +37,28 @@ class _XoNearbyPageState extends State<XoNearbyPage> {
   XoNearbySession? _session;
   bool _awarded = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // Ask for the whole batch up front on page entry (one system flow),
+    // instead of surprising the player on the first host/join tap.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensurePermissions());
+  }
+
   Future<bool> _ensurePermissions() async {
-    final statuses = await [
-      Permission.bluetoothScan,
-      Permission.bluetoothAdvertise,
-      Permission.bluetoothConnect,
-      Permission.nearbyWifiDevices,
-      Permission.locationWhenInUse, // Android 11 and older
-    ].request();
+    final Map<Permission, PermissionStatus> statuses;
+    try {
+      statuses = await [
+        Permission.bluetoothScan,
+        Permission.bluetoothAdvertise,
+        Permission.bluetoothConnect,
+        Permission.nearbyWifiDevices,
+        Permission.locationWhenInUse, // Android 11 and older
+      ].request();
+    } catch (_) {
+      // Plugin-less environments (widget tests, previews): let it through.
+      return true;
+    }
     final denied = statuses.entries.where((e) => e.value.isDenied).toList();
     if (denied.isEmpty) return true;
     setState(() {

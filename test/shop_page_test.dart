@@ -14,6 +14,9 @@ void main() {
     shop.owned.clear();
     shop.worn.clear();
     shop.discountPct = 0;
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final points = GamePoints();
     await tester.pumpWidget(
       MaterialApp(home: ShopPage(points: points)),
@@ -45,5 +48,70 @@ void main() {
     }
     expect(find.byKey(const Key('shop_note')), findsOneWidget);
     expect(find.byKey(const Key('chest_reward_dialog')), findsNothing);
+  });
+
+
+  testWidgets('tapping an item opens a preview before buying', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final shop = ShopStore.instance;
+    shop.owned.clear();
+    shop.worn.clear();
+    shop.discountPct = 0;
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final points = GamePoints();
+    await tester.pumpWidget(
+      MaterialApp(home: ShopPage(points: points)),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+
+    await tester.tap(find.byKey(const Key('shop_item_acc_cap')));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(find.byKey(const Key('shop_preview_dialog')), findsOneWidget);
+    // Zero balance: the preview says what is still needed.
+    expect(find.byKey(const Key('shop_preview_state')), findsOneWidget);
+    expect(find.textContaining('باقي'), findsWidgets);
+    await tester.tap(find.text('إغلاق'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(find.byKey(const Key('shop_preview_dialog')), findsNothing);
+  });
+
+  testWidgets('buy button state is obvious: enabled when affordable', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final shop = ShopStore.instance;
+    shop.owned.clear();
+    shop.worn.clear();
+    shop.discountPct = 0;
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final points = GamePoints();
+    await points.load();
+    points.grant(500);
+    await tester.pumpWidget(
+      MaterialApp(home: ShopPage(points: points)),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+
+    // The button carries the price so the enabled state is unmissable.
+    expect(find.text('اشتري · 400 🪙'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('shop_buy_acc_cap')));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(points.total, 100);
+    expect(points.lifetime, 500, reason: 'spending never lowers lifetime');
+    expect(find.byKey(const Key('shop_wear_acc_cap')), findsOneWidget);
   });
 }

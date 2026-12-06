@@ -9,14 +9,16 @@ export class UidIndex extends DurableObject {
   async fetch(req) {
     if (req.headers.get("x-internal") !== "1") return E404();
     const u = new URL(req.url);
-    if (u.pathname === "/wallet" && req.method === "POST") { // points wallet: max-merge each counter
+    if (u.pathname === "/wallet" && req.method === "POST") { // points wallet: lifetime (earned) and spent both only grow; each max-merges
       let b; try { b = await req.json(); } catch { return E400(); }
       const okInt = (n) => Number.isInteger(n) && n >= 0 && n <= 1e9;
       if (!okInt(b.total) || !okInt(b.lifetime)) return E400();
-      const cur = (await this.ctx.storage.get("w")) || { total: 0, lifetime: 0, updatedAt: 0 };
-      const next = { total: Math.max(cur.total, b.total), lifetime: Math.max(cur.lifetime, b.lifetime), updatedAt: Math.max(cur.updatedAt, Number(b.updatedAt) || 0) };
-      if (next.total !== cur.total || next.lifetime !== cur.lifetime || next.updatedAt !== cur.updatedAt) await this.ctx.storage.put("w", next);
-      return json({ ok: true, ...next });
+      const cur = (await this.ctx.storage.get("w2")) || { lifetime: 0, spent: 0, updatedAt: 0 };
+      const spent = Math.max(0, b.lifetime - b.total); // what this phone has spent so far
+      const next = { lifetime: Math.max(cur.lifetime, b.lifetime), spent: Math.max(cur.spent, spent), updatedAt: Math.max(cur.updatedAt, Number(b.updatedAt) || 0) };
+      next.spent = Math.min(next.spent, next.lifetime);
+      if (next.lifetime !== cur.lifetime || next.spent !== cur.spent || next.updatedAt !== cur.updatedAt) await this.ctx.storage.put("w2", next);
+      return json({ ok: true, total: next.lifetime - next.spent, lifetime: next.lifetime, updatedAt: next.updatedAt });
     }
     let rec = (await this.ctx.storage.get("r")) || { email: "", phones: [] };
     if (req.method === "GET") return json(rec);

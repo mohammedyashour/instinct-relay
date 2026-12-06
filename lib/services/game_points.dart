@@ -10,8 +10,21 @@ class GamePoints extends ChangeNotifier {
 
   static const _kTotal = 'games_points_total_v1';
   static const _kWins = 'games_wins_v1';
+  static const _kLifetime = 'games_points_lifetime_v1';
+  static const _kAbsorbedRemote = 'games_points_absorbed_remote_v1';
 
   int total = 0;
+
+  /// Total points ever earned; spending never lowers it. Basis of the
+  /// Phoenix level, so game points advance it like habit/prayer points.
+  int lifetime = 0;
+
+  /// High-water mark of dashboard (habit/prayer) points already absorbed.
+  int _absorbedRemote = 0;
+
+  /// Optional cloud-sync hook (wired by WalletSyncBridge once Backend ships
+  /// the channel endpoints); null means local-only.
+  void Function()? onWalletChanged;
 
   /// Win counts per key like 'xo:easy' or 'bingo:2'.
   final Map<String, int> wins = {};
@@ -22,6 +35,10 @@ class GamePoints extends ChangeNotifier {
     if (_loaded) return;
     final p = await SharedPreferences.getInstance();
     total = p.getInt(_kTotal) ?? 0;
+    lifetime = p.getInt(_kLifetime) ?? 0;
+    _absorbedRemote = p.getInt(_kAbsorbedRemote) ?? 0;
+    // Migration: installs from before the unified wallet have no lifetime.
+    if (lifetime < total) lifetime = total;
     for (final e in p.getStringList(_kWins) ?? const <String>[]) {
       final i = e.lastIndexOf(':');
       if (i <= 0) continue;
@@ -34,6 +51,8 @@ class GamePoints extends ChangeNotifier {
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
     await p.setInt(_kTotal, total);
+    await p.setInt(_kLifetime, lifetime);
+    await p.setInt(_kAbsorbedRemote, _absorbedRemote);
     await p.setStringList(_kWins, [
       for (final e in wins.entries) '${e.key}:${e.value}',
     ]);
@@ -46,6 +65,7 @@ class GamePoints extends ChangeNotifier {
     total -= points;
     notifyListeners();
     await _save();
+    onWalletChanged?.call();
     return true;
   }
 
@@ -53,20 +73,64 @@ class GamePoints extends ChangeNotifier {
   Future<void> grant(int points) async {
     await load();
     total += points;
+    lifetime += points;
     notifyListeners();
     await _save();
+    onWalletChanged?.call();
   }
 
   /// Award [points] for a win (or draw) and record it under [key].
   Future<void> award(int points, String key) async {
     await load();
     total += points;
+    lifetime += points;
     wins[key] = (wins[key] ?? 0) + 1;
+    notifyListeners();
+    await _save();
+    onWalletChanged?.call();
+  }
+
+  /// Absorbs habit/prayer points reported by the native dashboard into the
+  /// shared wallet. The high-water mark guarantees every remote point is
+  /// granted exactly once, across refreshes and app restarts.
+  Future<void> adoptRemotePoints(int remotePoints) async {
+    await load();
+    if (remotePoints <= _absorbedRemote) return;
+    final delta = remotePoints - _absorbedRemote;
+    _absorbedRemote = remotePoints;
+    total += delta;
+    lifetime += delta;
+    notifyListeners();
+    await _save();
+    onWalletChanged?.call();
+  }
+
+  /// Applies a server-merged wallet snapshot (each field max-merged by the
+  /// relay server). Local values never decrease.
+  Future<void> adoptMerged(Map<String, int> merged) async {
+    await load();
+    // The server returns the authoritative wallet (lifetime and spent only grow
+    // there), so the total may also go DOWN when another phone spent points.
+    final t = merged['total'] ?? total;
+    final l = merged['lifetime'] ?? lifetime;
+    if (t == total && l == lifetime) return;
+    total = t;
+    lifetime = l;
     notifyListeners();
     await _save();
   }
 
   int winsOf(String key) => wins[key] ?? 0;
+
+  /// Test hook: forgets everything so the next [load] re-reads prefs.
+  @visibleForTesting
+  void debugReset() {
+    total = 0;
+    lifetime = 0;
+    _absorbedRemote = 0;
+    wins.clear();
+    _loaded = false;
+  }
 }
 
 /// XO points by difficulty. Hard is local minimax: beating it is a real win.

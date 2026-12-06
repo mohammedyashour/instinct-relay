@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/dance_sounds.dart';
 import '../services/fanak_wardrobe.dart';
 import '../services/shop.dart';
 
@@ -206,6 +207,7 @@ class FanakMascot extends StatefulWidget {
     this.overrideOutfit,
     this.overrideShopWorn,
     this.forceGrowth,
+    this.soundEffects = false,
   });
 
   /// When true the wardrobe choices decide which unlocked items are drawn.
@@ -223,6 +225,10 @@ class FanakMascot extends StatefulWidget {
   final Set<int>? overrideOutfit;
   final Set<int>? overrideShopWorn;
   final double? forceGrowth;
+
+  /// When true, picking an animated dance plays its short sound effect once
+  /// (studio stage use; silent everywhere else).
+  final bool soundEffects;
 
   @override
   State<FanakMascot> createState() => _FanakMascotState();
@@ -247,8 +253,18 @@ class _FanakMascotState extends State<FanakMascot>
     FanakDance.backflip => const Duration(milliseconds: 1500),
   };
 
+  FanakDance? _lastSoundDance;
+
+  void _maybePlayDanceSound(FanakDance dance) {
+    if (!widget.soundEffects || !widget.animate) return;
+    if (dance == FanakDance.idle || dance == _lastSoundDance) return;
+    _lastSoundDance = dance;
+    DanceSounds.instance.playFor(dance.name);
+  }
+
   void _syncController() {
     final dance = _effectiveDance;
+    _maybePlayDanceSound(dance);
     final dur = _durationFor(dance);
     if (_controller.duration != dur) {
       _controller.duration = dur;

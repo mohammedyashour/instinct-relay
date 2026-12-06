@@ -37,6 +37,10 @@ DELETE /account also unbinds the phone from its uid index.
 
 ## Points wallet (Dec 6)
 - POST /account/wallet {total, lifetime, updatedAt} (phone-signed; ints 0..1e9, updatedAt ms) ->
-  200 {ok, total, lifetime, updatedAt} = server state after max-merge of each counter. 403 {"error":"account_required"}
-  when the phone is not bound to a uid (no writes). 400 on bad body. One wallet per uid, stored in the UidIndex DO.
-  Max-merge: counters only go up; spending on one phone and earning on another can bring spent points back.
+  200 {ok, total, lifetime, updatedAt} = authoritative state after merge. 403 {"error":"account_required"}
+  when the phone is not bound to a uid (no writes). 400 on bad body. One wallet per uid, in the UidIndex DO.
+  Merge: lifetime (earned) and spent (= lifetime - total, sent implicitly) both only grow and each max-merges;
+  returned total = lifetime - spent. So spending sticks (a spend is never resurrected by a later sync), and the
+  returned total can be LOWER than the phone's local total when another phone spent more. The client must adopt
+  the returned total as is. Limit: earnings made on two phones at the same time overlap (max, not sum), so the
+  smaller concurrent earning can be lost.

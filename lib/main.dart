@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'widgets/app_poller.dart';
 import 'widgets/fanak_mascot.dart';
 import 'services/fanak_wardrobe.dart';
+import 'services/wallet_sync.dart';
 import 'screens/account_page.dart';
 import 'screens/auth_page.dart';
 import 'screens/chat_page.dart';
@@ -58,6 +59,27 @@ void main() {
   FanakOutfit.instance.load();
   FanakGrowth.instance.load();
   FanakWardrobe.instance.load();
+  GamePoints.shared.load().then((_) {
+    // Points wallet sync (account required; offline or signed-out just keeps the local wallet).
+    WalletSyncBridge.instance.configure(
+      push: (snap) async {
+        final r = await RelayApi.pointsWalletSync(
+          snap['total'] ?? 0,
+          snap['lifetime'] ?? 0,
+          DateTime.now().millisecondsSinceEpoch,
+        );
+        if (r['ok'] != true) return null;
+        final t = r['total'], l = r['lifetime'];
+        if (t is! num || l is! num) return null;
+        return <String, int>{'total': t.toInt(), 'lifetime': l.toInt()};
+      },
+    );
+    WalletSyncBridge.instance.syncNow();
+    Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => WalletSyncBridge.instance.syncNow(),
+    );
+  });
   Interests.load();
   runApp(const InstinctRelayApp());
 }
@@ -152,6 +174,7 @@ class _RelayShellState extends State<RelayShell> {
     super.initState();
     _checkGate();
     StepsGoal.load();
+    GamePoints.shared.load();
     _refresh();
     _poller = AppPoller(const Duration(seconds: 20), _refresh);
   }
@@ -227,6 +250,10 @@ class _RelayShellState extends State<RelayShell> {
     try {
       final result = await RelayApi.dashboard();
       if (!mounted) return;
+      // Fold habit/prayer points into the shared wallet (granted once each).
+      GamePoints.shared.adoptRemotePoints(
+        (result['points'] as num?)?.toInt() ?? 0,
+      );
       setState(() {
         _data = result;
         Interests.adoptRemote(result['interests']);
@@ -377,12 +404,15 @@ class _RelayShellState extends State<RelayShell> {
         onChanged: _refresh,
         onBack: () => _go('home'),
         onOpenPhoenix: () => _go('phoenix'),
-        points: (_data['points'] as num?)?.toInt() ?? 0,
+        points: GamePoints.shared.lifetime,
         serviceEnabled: _data['serviceEnabled'] == true,
       ),
       'memory' => const MemoryPage(),
       'notifications' => NotificationsPage(onBack: () => _go('home')),
-      'habits' => HabitsPage(data: _data, onChanged: _refresh),
+      'habits' => ListenableBuilder(
+        listenable: GamePoints.shared,
+        builder: (context, _) => HabitsPage(data: _data, onChanged: _refresh),
+      ),
       'reminders' => RemindersPage(onChanged: _refresh),
       'settings' => SettingsPage(
         data: _data,
@@ -432,9 +462,12 @@ class _RelayShellState extends State<RelayShell> {
         onBack: () => _go('home'),
         onOpenLevels: () => _go('levels'),
       ),
-      'levels' => LevelsPage(
-        points: (_data['points'] as num?)?.toInt() ?? 0,
-        onBack: () => _go('pet'),
+      'levels' => ListenableBuilder(
+        listenable: GamePoints.shared,
+        builder: (context, _) => LevelsPage(
+          points: GamePoints.shared.lifetime,
+          onBack: () => _go('pet'),
+        ),
       ),
       'auth' => AuthPage(
         onBack: () => _go('settings'),
@@ -470,13 +503,16 @@ class _RelayShellState extends State<RelayShell> {
         },
       ),
       'log' => LogPage(onChanged: _refresh, onBack: () => _go('home')),
-      _ => HomePage(
-        data: _data,
-        loading: _loading,
-        onOpen: _go,
-        onChanged: _refresh,
-        themeMode: widget.themeMode,
-        onToggleTheme: widget.onToggleTheme,
+      _ => ListenableBuilder(
+        listenable: GamePoints.shared,
+        builder: (context, _) => HomePage(
+          data: _data,
+          loading: _loading,
+          onOpen: _go,
+          onChanged: _refresh,
+          themeMode: widget.themeMode,
+          onToggleTheme: widget.onToggleTheme,
+        ),
       ),
     };
 

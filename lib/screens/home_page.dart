@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../services/game_points.dart';
 import '../services/interests.dart';
 import '../services/relay_api.dart';
 import '../services/steps_goal.dart';
@@ -32,7 +33,10 @@ class HomePage extends StatelessWidget {
     final p = context.palette;
     final connected = data['serviceEnabled'] == true;
     final screenMode = data['screenMode'] == true;
-    final points = (data['points'] as num?)?.toInt() ?? 0;
+    // Unified wallet: level displays advance from lifetime earnings;
+    // counters show the same spendable balance everywhere.
+    final lifetime = GamePoints.shared.lifetime;
+    final points = GamePoints.shared.total;
     final isMuslim = (data['religion']?.toString() ?? 'muslim') != 'christian';
     final habitKeys = isMuslim
         ? const ['p', 's', 'g', 'm']
@@ -67,7 +71,7 @@ class HomePage extends StatelessWidget {
           _HeaderRow(onToggleTheme: onToggleTheme),
           const SizedBox(height: 16),
           _HeroBannerCard(
-            points: points,
+            points: lifetime,
             onOpen: onOpen,
           ),
           const SizedBox(height: 12),
@@ -82,7 +86,7 @@ class HomePage extends StatelessWidget {
               HapticFeedback.selectionClick();
               onOpen('log');
             },
-            points: points,
+            points: lifetime,
             onOpenLevels: () {
               HapticFeedback.selectionClick();
               onOpen('pet');
@@ -1681,34 +1685,14 @@ class _ImportantSectionsCarouselState
     super.dispose();
   }
 
-  void _step(double delta) {
-    if (!_scroll.hasClients) return;
-    HapticFeedback.selectionClick();
-    final next = (_scroll.offset + delta).clamp(
-      0.0,
-      _scroll.position.maxScrollExtent,
-    );
-    _scroll.animateTo(
-      next,
-      duration: RelayMotion.fast,
-      curve: RelayMotion.easeOut,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Row(
-      children: [
-        _CircleChevronBtn(
-          icon: Icons.chevron_right_rounded,
-          onTap: () => _step(-170),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: SizedBox(
-            height: 108,
-            child: ListView.separated(
+    // Arrows removed per feedback: they clipped at the screen edges;
+    // swipe scrolling still works.
+    return SizedBox(
+      height: 108,
+      child: ListView.separated(
               controller: _scroll,
               scrollDirection: Axis.horizontal,
               itemCount: _tiles.length,
@@ -1763,15 +1747,7 @@ class _ImportantSectionsCarouselState
                 );
               },
             ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        _CircleChevronBtn(
-          icon: Icons.chevron_left_rounded,
-          onTap: () => _step(170),
-        ),
-      ],
-    );
+          );
   }
 }
 

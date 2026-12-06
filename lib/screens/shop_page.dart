@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/game_points.dart';
 import '../services/shop.dart';
 import '../widgets/fanak_mascot.dart';
 import 'games/memory_page.dart';
 
-/// Points shop: spend game points on mascot accessories, mystery chests and
-/// game unlocks. Playful sky-and-clouds look like the games. No real money.
+/// Points shop: spend points from the ONE shared wallet (games + habits +
+/// prayer) on mascot accessories, mystery chests and game unlocks.
+/// Playful sky-and-clouds look. No real money, ever.
 class ShopPage extends StatefulWidget {
   const ShopPage({super.key, required this.points});
 
@@ -21,6 +23,8 @@ class _ShopPageState extends State<ShopPage> {
 
   static const _ink = Color(0xFF3A3A3A);
   static const _green = Color(0xFF4CAF50);
+  static const _greenDark = Color(0xFF2E7D32);
+  static const _grey = Color(0xFF9E9E9E);
   static const _orange = Color(0xFFFF9F45);
 
   @override
@@ -30,13 +34,14 @@ class _ShopPageState extends State<ShopPage> {
     widget.points.load();
   }
 
-  Future<void> _buy(ShopItem item) async {
+  Future<bool> _buy(ShopItem item) async {
     final ok = await ShopStore.instance.buy(item, widget.points);
     setState(() {
       _note = ok
           ? 'مبروك! اشتريت ${item.name}'
           : 'رصيدك ما بيكفي. العب واجمع نقاط أكثر';
     });
+    return ok;
   }
 
   Future<void> _openChest(ChestTier tier) async {
@@ -52,6 +57,24 @@ class _ShopPageState extends State<ShopPage> {
     await showDialog<void>(
       context: context,
       builder: (context) => _ChestRewardDialog(tier: tier, reward: reward),
+    );
+  }
+
+  Future<void> _preview(ShopStore shop, ShopItem item) async {
+    HapticFeedback.selectionClick();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => _ItemPreviewDialog(
+        item: item,
+        shop: shop,
+        balance: widget.points.total,
+        onBuy: () async {
+          final ok = await _buy(item);
+          if (ok && dialogContext.mounted) {
+            Navigator.of(dialogContext).pop();
+          }
+        },
+      ),
     );
   }
 
@@ -128,7 +151,7 @@ class _ShopPageState extends State<ShopPage> {
                       _itemCard(shop, item),
                     const SizedBox(height: 12),
                     const Text(
-                      'كل المشتريات بنقاط الألعاب فقط. لا يوجد شراء بمال حقيقي أبداً.',
+                      'كل المشتريات بنقاط التطبيق فقط. لا يوجد شراء بمال حقيقي أبداً.',
                       key: Key('shop_no_money'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white70, fontSize: 11.5),
@@ -147,30 +170,55 @@ class _ShopPageState extends State<ShopPage> {
     return Column(
       children: [
         const FanakMascot(size: 72),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFFE9B8), Color(0xFFFFC93C), Color(0xFFFFB02E)],
+            ),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: Colors.white, width: 2.5),
             boxShadow: const [
-              BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
+              BoxShadow(
+                color: Colors.black26,
+                blurRadius: 10,
+                offset: Offset(0, 4),
+              ),
             ],
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              const _GlossyDot(color: Color(0xFFFFC93C), size: 26, child: '⭐'),
-              const SizedBox(width: 8),
-              Text(
-                'رصيدك: ${widget.points.total} نقطة',
-                key: const Key('shop_balance'),
-                style: const TextStyle(
-                  color: _ink,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
+              const _GlossyDot(color: Color(0xFFFFF3D6), size: 44, child: '🪙'),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'رصيدك الحالي',
+                      style: TextStyle(
+                        color: Color(0xFF7A4A00),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '${widget.points.total} نقطة',
+                      key: const Key('shop_balance'),
+                      style: const TextStyle(
+                        color: Color(0xFF5A3600),
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              const Text('⭐', style: TextStyle(fontSize: 26)),
             ],
           ),
         ),
@@ -209,6 +257,7 @@ class _ShopPageState extends State<ShopPage> {
   );
 
   Widget _chestCard(ChestTier tier) {
+    final affordable = widget.points.total >= tier.price;
     return Container(
       key: Key('shop_chest_${tier.id}'),
       padding: const EdgeInsets.all(10),
@@ -244,7 +293,8 @@ class _ShopPageState extends State<ShopPage> {
           FilledButton(
             key: Key('shop_chest_buy_${tier.id}'),
             style: FilledButton.styleFrom(
-              backgroundColor: _green,
+              backgroundColor: affordable ? _green : _grey,
+              elevation: affordable ? 3 : 0,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
               minimumSize: Size.zero,
             ),
@@ -287,86 +337,260 @@ class _ShopPageState extends State<ShopPage> {
     final wornOn = shop.worn.contains(item.id);
     final discounted = !owned && shop.discountPct > 0;
     final price = shop.priceFor(item);
-    return Container(
-      key: Key('shop_item_${item.id}'),
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
+    final affordable = widget.points.total >= price;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2)),
-        ],
-      ),
-      child: Row(
-        children: [
-          _GlossyDot(
-            color: item.kind == ShopKind.accessory
-                ? const Color(0xFF66BB6A)
-                : const Color(0xFFAB47BC),
-            size: 40,
-            child: item.kind == ShopKind.accessory ? '🧢' : '🎮',
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        borderRadius: BorderRadius.circular(18),
+        elevation: 2,
+        shadowColor: Colors.black26,
+        child: InkWell(
+          key: Key('shop_item_${item.id}'),
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => _preview(shop, item),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            child: Row(
               children: [
-                Text(
-                  item.name,
-                  style: const TextStyle(
-                    color: _ink,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
+                _GlossyDot(
+                  color: item.kind == ShopKind.accessory
+                      ? const Color(0xFF66BB6A)
+                      : const Color(0xFFAB47BC),
+                  size: 40,
+                  child: item.kind == ShopKind.accessory ? '🧢' : '🎮',
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        style: const TextStyle(
+                          color: _ink,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      if (owned)
+                        const Text(
+                          'عندك ياه · اضغط للمعاينة',
+                          style: TextStyle(color: Color(0xFF6B6B6B), fontSize: 12),
+                        )
+                      else if (discounted)
+                        Text(
+                          '${item.price} ← $price نقطة بخصمك!',
+                          style: const TextStyle(
+                            color: Color(0xFFE53935),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      else
+                        Text(
+                          '$price نقطة · اضغط للمعاينة',
+                          style: const TextStyle(
+                            color: Color(0xFF6B6B6B),
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                if (owned)
-                  const Text(
-                    'عندك ياه',
-                    style: TextStyle(color: Color(0xFF6B6B6B), fontSize: 12),
+                if (!owned)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: affordable
+                              ? const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [_green, _greenDark],
+                                )
+                              : null,
+                          color: affordable ? null : _grey,
+                          borderRadius: BorderRadius.circular(22),
+                          boxShadow: affordable
+                              ? const [
+                                  BoxShadow(
+                                    color: Colors.black26,
+                                    blurRadius: 6,
+                                    offset: Offset(0, 3),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            key: Key('shop_buy_${item.id}'),
+                            borderRadius: BorderRadius.circular(22),
+                            onTap: () => _buy(item),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 9,
+                              ),
+                              child: Text(
+                                'اشتري · $price 🪙',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (!affordable)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'باقي ${price - widget.points.total}',
+                            style: const TextStyle(
+                              color: Color(0xFFE53935),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                    ],
                   )
-                else if (discounted)
-                  Text(
-                    '${item.price} ← $price نقطة بخصمك!',
-                    style: const TextStyle(
-                      color: Color(0xFFE53935),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
+                else if (item.kind == ShopKind.accessory)
+                  TextButton(
+                    key: Key('shop_wear_${item.id}'),
+                    onPressed: () => shop.toggleWorn(item.id),
+                    child: Text(wornOn ? 'اخلعه' : 'البسه'),
                   )
                 else
-                  Text(
-                    '$price نقطة',
-                    style: const TextStyle(color: Color(0xFF6B6B6B), fontSize: 12),
+                  TextButton(
+                    key: Key('shop_play_${item.id}'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => MemoryPage(points: widget.points),
+                      ),
+                    ),
+                    child: const Text('العب'),
                   ),
               ],
             ),
           ),
-          if (!owned)
-            FilledButton(
-              key: Key('shop_buy_${item.id}'),
-              style: FilledButton.styleFrom(backgroundColor: _green),
-              onPressed: () => _buy(item),
-              child: const Text('اشتري'),
-            )
-          else if (item.kind == ShopKind.accessory)
-            TextButton(
-              key: Key('shop_wear_${item.id}'),
-              onPressed: () => shop.toggleWorn(item.id),
-              child: Text(wornOn ? 'اخلعه' : 'البسه'),
-            )
-          else
-            TextButton(
-              key: Key('shop_play_${item.id}'),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => MemoryPage(points: widget.points),
-                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Item preview: see Fanak wearing the accessory before buying.
+class _ItemPreviewDialog extends StatelessWidget {
+  const _ItemPreviewDialog({
+    required this.item,
+    required this.shop,
+    required this.balance,
+    required this.onBuy,
+  });
+
+  final ShopItem item;
+  final ShopStore shop;
+  final int balance;
+  final VoidCallback onBuy;
+
+  @override
+  Widget build(BuildContext context) {
+    final owned = shop.isOwned(item.id);
+    final price = shop.priceFor(item);
+    final affordable = balance >= price;
+    final painter = kShopAccessoryPainterIds[item.id];
+    return AlertDialog(
+      key: const Key('shop_preview_dialog'),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Text(
+        item.name,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFEAF6FF), Color(0xFFD2EBFB)],
               ),
-              child: const Text('العب'),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Center(
+              child: painter != null
+                  ? FanakMascot(
+                      size: 140,
+                      mood: FanakMood.cheer,
+                      overrideLevel: 6,
+                      overrideShopWorn: {painter},
+                    )
+                  : const Text('🎮', style: TextStyle(fontSize: 64)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (!owned) ...[
+            Text(
+              'السعر: $price نقطة',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              affordable
+                  ? 'رصيدك يكفي ✅'
+                  : 'باقي ${price - balance} نقطة لتقدر تشتريه',
+              key: const Key('shop_preview_state'),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: affordable
+                    ? const Color(0xFF2E7D32)
+                    : const Color(0xFFE53935),
+              ),
+            ),
+          ] else
+            const Text(
+              'عندك ياه ✅',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF2E7D32),
+              ),
             ),
         ],
       ),
+      actionsAlignment: MainAxisAlignment.center,
+      actions: [
+        if (!owned)
+          FilledButton(
+            key: const Key('shop_preview_buy'),
+            style: FilledButton.styleFrom(
+              backgroundColor: affordable
+                  ? const Color(0xFF4CAF50)
+                  : const Color(0xFF9E9E9E),
+            ),
+            onPressed: onBuy,
+            child: Text(
+              'اشتري · $price 🪙',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('إغلاق'),
+        ),
+      ],
     );
   }
 }
