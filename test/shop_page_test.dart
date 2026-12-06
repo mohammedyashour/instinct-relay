@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:instinct_relay/screens/shop_page.dart';
+import 'package:instinct_relay/services/game_coins.dart';
 import 'package:instinct_relay/services/game_points.dart';
 import 'package:instinct_relay/services/shop.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,7 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
+    GameCoins.shared.debugReset();
     final shop = ShopStore.instance;
     shop.owned.clear();
     shop.worn.clear();
@@ -53,6 +55,7 @@ void main() {
 
   testWidgets('tapping an item opens a preview before buying', (tester) async {
     SharedPreferences.setMockInitialValues({});
+    GameCoins.shared.debugReset();
     final shop = ShopStore.instance;
     shop.owned.clear();
     shop.worn.clear();
@@ -87,6 +90,7 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
+    GameCoins.shared.debugReset();
     final shop = ShopStore.instance;
     shop.owned.clear();
     shop.worn.clear();
@@ -96,7 +100,7 @@ void main() {
     addTearDown(tester.view.reset);
     final points = GamePoints();
     await points.load();
-    points.grant(500);
+    await GameCoins.shared.grant(500);
     await tester.pumpWidget(
       MaterialApp(home: ShopPage(points: points)),
     );
@@ -110,8 +114,9 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
-    expect(points.total, 100);
-    expect(points.lifetime, 500, reason: 'spending never lowers lifetime');
+    expect(GameCoins.shared.balance, 100);
+    expect(GameCoins.shared.earned, 500, reason: 'spending never lowers earned');
+    expect(GameCoins.shared.spent, 400);
     expect(find.byKey(const Key('shop_wear_acc_cap')), findsOneWidget);
   });
 }

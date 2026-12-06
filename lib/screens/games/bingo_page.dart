@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../widgets/fanak_mascot.dart';
 
+import '../../services/game_coins.dart';
 import '../../services/game_points.dart';
 import '../../services/sfx.dart';
 import 'widgets/game_result_dialog.dart';
@@ -122,7 +123,7 @@ class _BingoPageState extends State<BingoPage> {
     if (won) {
       final pts = kBingoWinPoints(_aiCount);
       await widget.points.award(pts, 'bingo:$_aiCount');
-      setState(() => _status = 'بينغو! ربحت +$pts نقطة');
+      setState(() => _status = 'بينغو! ربحت +$pts عملة');
       _showResult(GameOutcome.win, _aiCount.clamp(1, 3), pts);
     } else {
       setState(() => _status = 'بينغو لـ $who! جرّب مرة ثانية');
@@ -297,7 +298,7 @@ class _BingoPageState extends State<BingoPage> {
         const SizedBox(height: 12),
         Center(
           child: Text(
-            'الفوز: ${kBingoWinPoints(_aiCount)} نقطة · رصيدك: ${widget.points.total}',
+            'الفوز: ${kBingoWinPoints(_aiCount)} عملة · رصيدك: ${GameCoins.shared.balance}',
             key: const Key('bingo_setup_balance'),
             style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),

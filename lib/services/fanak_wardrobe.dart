@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'game_coins.dart';
 import 'game_points.dart';
 
 /// Expressive choreography modes for Fanak.
@@ -29,21 +30,10 @@ enum FanakCostume {
 }
 
 /// Backdrop themes for the Fanak showcase stage.
-enum FanakStageTheme {
-  mint,
-  desert,
-  sky,
-  night,
-  party,
-}
+enum FanakStageTheme { mint, desert, sky, night, party }
 
 /// Slot for extra wardrobe accessories so items layer cleanly.
-enum FanakAccessorySlot {
-  headwear,
-  eyewear,
-  handheld,
-  aura,
-}
+enum FanakAccessorySlot { headwear, eyewear, handheld, aura }
 
 class FanakDanceMeta {
   const FanakDanceMeta({
@@ -89,6 +79,7 @@ class FanakCostumeMeta {
   final bool free;
 
   String get id => 'costume_${costume.name}';
+  ItemRarity get rarity => rarityForPrice(pointsCost);
 }
 
 class FanakAccessoryMeta {
@@ -741,7 +732,7 @@ class FanakWardrobe extends ChangeNotifier {
       await _save();
       return true;
     }
-    if (!await points.spend(cost)) return false;
+    if (!await GameCoins.shared.spend(cost)) return false;
     boughtIds.add(id);
     notifyListeners();
     await _save();

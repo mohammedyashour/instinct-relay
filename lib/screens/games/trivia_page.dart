@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/game_coins.dart';
 import '../../services/game_points.dart';
 import '../../services/games/game_brain.dart';
 import '../../services/games/game_formats.dart';
@@ -92,7 +93,7 @@ class _TriviaPageState extends State<TriviaPage> {
       _correct++;
       await widget.points.award(kTriviaCorrectPoints, 'trivia');
       if (mounted) {
-        setState(() => _note = 'صح! +$kTriviaCorrectPoints نقاط');
+        setState(() => _note = 'صح! +$kTriviaCorrectPoints عملات');
       }
     } else {
       setState(() => _note = 'غلط. الجواب: ${item.options[item.answer]}');
@@ -125,7 +126,7 @@ class _TriviaPageState extends State<TriviaPage> {
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
         children: [
           Text(
-            'الموديل يكتب السؤال · كل جواب صحيح +$kTriviaCorrectPoints نقاط · أوفلاين',
+            'الموديل يكتب السؤال · كل جواب صحيح +$kTriviaCorrectPoints عملات · أوفلاين',
             style: TextStyle(color: p.muted, fontSize: 12.5),
           ),
           const SizedBox(height: 14),
@@ -219,7 +220,7 @@ class _TriviaPageState extends State<TriviaPage> {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              'رصيدك: ${widget.points.total} نقطة',
+              'رصيدك: ${GameCoins.shared.balance} عملة',
               style: TextStyle(color: p.muted, fontSize: 12),
             ),
           ),

@@ -5,7 +5,7 @@ import 'package:flutter_scene/scene.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
-import '../../../services/game_points.dart';
+import '../../../services/game_coins.dart';
 import '../../../services/runner_music.dart';
 import '../widgets/game_result_dialog.dart';
 import 'runner_intro.dart';
@@ -832,7 +832,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
     _resultShown = true;
     final g = _game;
     final pts = g.walletPoints;
-    if (pts > 0) await GamePoints.shared.grant(pts);
+    if (pts > 0) await GameCoins.shared.grant(pts);
     if (!mounted) return;
     await showGameResult(
       context,

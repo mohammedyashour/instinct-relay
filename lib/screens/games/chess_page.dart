@@ -140,7 +140,7 @@ class _ChessPageState extends State<ChessPage> {
       if (_g.turn == ch.Chess.BLACK) {
         final pts = kChessWinPoints[_diffKey] ?? 30;
         await widget.points.award(pts, 'chess:$_diffKey');
-        setState(() => _note = 'كش مات، ربحت! +$pts نقطة');
+        setState(() => _note = 'كش مات، ربحت! +$pts عملة');
         _showResult(GameOutcome.win, _diff.index + 1, pts);
       } else {
         setState(() => _note = 'كش مات عليك. خسرت هالجولة');
@@ -148,7 +148,7 @@ class _ChessPageState extends State<ChessPage> {
       }
     } else {
       await widget.points.award(kChessDrawPoints, 'chess:draw');
-      setState(() => _note = 'تعادل. +$kChessDrawPoints نقاط');
+      setState(() => _note = 'تعادل. +$kChessDrawPoints عملات');
       _showResult(GameOutcome.draw, 1, kChessDrawPoints);
     }
   }

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'game_coins.dart';
+
 /// Local, persistent game points. Offline only, no server. Winning against
 /// the on-device models earns points; the balance shows in the games lobby.
 /// Later these can grow into levels, badges, or theme unlocks.
@@ -45,15 +47,6 @@ class GamePoints extends ChangeNotifier {
       wins[e.substring(0, i)] = int.tryParse(e.substring(i + 1)) ?? 0;
     }
     _loaded = true;
-    // TEST BUILD ONLY (spike v180): one-time 5000-coin test grant the user
-    // asked for to try the dance coin unlock. Not for main/release.
-    if (!(p.getBool('test_grant_5000_v180') ?? false)) {
-      total += 5000;
-      lifetime += 5000;
-      await p.setBool('test_grant_5000_v180', true);
-      await _save();
-      onWalletChanged?.call();
-    }
     notifyListeners();
   }
 
@@ -88,15 +81,14 @@ class GamePoints extends ChangeNotifier {
     onWalletChanged?.call();
   }
 
-  /// Award [points] for a win (or draw) and record it under [key].
-  Future<void> award(int points, String key) async {
+  /// A win (or draw): the reward is paid in COINS (points now come only from
+  /// walking and habits). The win is recorded under [key].
+  Future<void> award(int coins, String key) async {
     await load();
-    total += points;
-    lifetime += points;
     wins[key] = (wins[key] ?? 0) + 1;
     notifyListeners();
     await _save();
-    onWalletChanged?.call();
+    await GameCoins.shared.grant(coins);
   }
 
   /// Absorbs habit/prayer points reported by the native dashboard into the

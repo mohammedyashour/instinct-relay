@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/game_coins.dart';
 import '../../services/game_points.dart';
 import '../../services/games/game_brain.dart';
 import '../../services/games/game_formats.dart';
@@ -122,7 +123,7 @@ class _TwentyQPageState extends State<TwentyQPage> {
       setState(() {
         _over = true;
         _note =
-            'الموديل ما خمّن خلال $_maxQ سؤالاً — ربحت! +$kTwentyQWinPoints نقطة';
+            'الموديل ما خمّن خلال $_maxQ سؤالاً — ربحت! +$kTwentyQWinPoints عملة';
       });
     }
   }
@@ -216,7 +217,7 @@ class _TwentyQPageState extends State<TwentyQPage> {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              'رصيدك: ${widget.points.total} نقطة',
+              'رصيدك: ${GameCoins.shared.balance} عملة',
               style: TextStyle(color: p.muted, fontSize: 12),
             ),
           ),

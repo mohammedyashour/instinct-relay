@@ -1,3 +1,4 @@
+import 'game_coins.dart';
 import 'game_points.dart';
 
 /// Cloud-sync bridge for the unified points wallet (Firebase via Backend's
@@ -29,18 +30,31 @@ class WalletSyncBridge {
 
   /// Connects the wallet to the server sync endpoint.
   void configure({
-    required Future<Map<String, int>?> Function(Map<String, int> snapshot)
-    push,
+    required Future<Map<String, int>?> Function(Map<String, int> snapshot) push,
   }) {
     _push = push;
     _wired = true;
     GamePoints.shared.onWalletChanged = _onLocalChange;
+    GameCoins.shared.onWalletChanged = _onLocalChange;
   }
 
   Map<String, int> _snapshot() => <String, int>{
     'total': GamePoints.shared.total,
     'lifetime': GamePoints.shared.lifetime,
+    'coinsEarned': GameCoins.shared.earned,
+    'coinsSpent': GameCoins.shared.spent,
   };
+
+  /// Adopts the server's merged wallet: points and, when present, coins.
+  void _adopt(Map<String, int> merged) {
+    GamePoints.shared.adoptMerged(merged);
+    if (merged.containsKey('coinsEarned')) {
+      GameCoins.shared.adoptMerged({
+        'earned': merged['coinsEarned']!,
+        'spent': merged['coinsSpent'] ?? GameCoins.shared.spent,
+      });
+    }
+  }
 
   void _onLocalChange() {
     final push = _push;
@@ -48,9 +62,11 @@ class WalletSyncBridge {
     // Fire-and-forget: local storage is the source of truth; the server
     // max-merges each field, so retries and offline gaps resolve themselves
     // on the next push.
-    push(_snapshot()).then((merged) {
-      if (merged != null) GamePoints.shared.adoptMerged(merged);
-    }).catchError((_) {});
+    push(_snapshot())
+        .then((merged) {
+          if (merged != null) _adopt(merged);
+        })
+        .catchError((_) {});
   }
 
   /// Pushes the current snapshot (e.g. on dashboard refresh / sign-in).
@@ -59,7 +75,7 @@ class WalletSyncBridge {
     if (push == null) return;
     try {
       final merged = await push(_snapshot());
-      if (merged != null) GamePoints.shared.adoptMerged(merged);
+      if (merged != null) _adopt(merged);
     } catch (_) {
       // Offline: the next change or syncNow retries.
     }

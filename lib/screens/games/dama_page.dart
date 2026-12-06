@@ -120,7 +120,7 @@ class _DamaPageState extends State<DamaPage> {
     if (w == 1) {
       final pts = kDamaWinPoints[_diffKey] ?? 20;
       await widget.points.award(pts, 'dama:$_diffKey');
-      setState(() => _note = 'ربحت! +$pts نقطة');
+      setState(() => _note = 'ربحت! +$pts عملة');
       _showResult(GameOutcome.win, _diffStars[_diffKey] ?? 1, pts);
     } else {
       setState(() => _note = 'خسرت هالجولة. جرّب مرة ثانية');

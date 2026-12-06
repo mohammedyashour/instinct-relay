@@ -98,7 +98,7 @@ class _MemoryPageState extends State<MemoryPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  _g.won ? 'ربحت! +$kMemoryWinPoints نقطة' : 'طابق الأزواج',
+                  _g.won ? 'ربحت! +$kMemoryWinPoints عملة' : 'طابق الأزواج',
                   key: const Key('memory_status'),
                   style: TextStyle(color: p.ink, fontWeight: FontWeight.w700),
                 ),
@@ -124,8 +124,7 @@ class _MemoryPageState extends State<MemoryPage> {
                   key: Key('memory_cell_$i'),
                   padding: EdgeInsets.zero,
                   margin: EdgeInsets.zero,
-                  borderColor:
-                      _g.revealed[i] ? p.emerald : null,
+                  borderColor: _g.revealed[i] ? p.emerald : null,
                   onTap: () => _tap(i),
                   child: Center(
                     child: Text(

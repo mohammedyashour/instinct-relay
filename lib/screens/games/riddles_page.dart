@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/game_coins.dart';
 import '../../services/game_points.dart';
 import '../../services/games/arabic_text.dart';
 import '../../services/games/game_brain.dart';
@@ -115,7 +116,7 @@ class _RiddlesPageState extends State<RiddlesPage> {
     _solved = true;
     await widget.points.award(kRiddlePoints, 'riddle');
     if (mounted) {
-      setState(() => _note = 'صحيح! +$kRiddlePoints نقاط');
+      setState(() => _note = 'صحيح! +$kRiddlePoints عملات');
     }
   }
 
@@ -136,7 +137,7 @@ class _RiddlesPageState extends State<RiddlesPage> {
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
         children: [
           Text(
-            'الموديل يلغّز وأنت تحل · كل حل +$kRiddlePoints نقاط · أوفلاين',
+            'الموديل يلغّز وأنت تحل · كل حل +$kRiddlePoints عملات · أوفلاين',
             style: TextStyle(color: p.muted, fontSize: 12.5),
           ),
           const SizedBox(height: 14),
@@ -206,7 +207,7 @@ class _RiddlesPageState extends State<RiddlesPage> {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              'رصيدك: ${widget.points.total} نقطة',
+              'رصيدك: ${GameCoins.shared.balance} عملة',
               style: TextStyle(color: p.muted, fontSize: 12),
             ),
           ),

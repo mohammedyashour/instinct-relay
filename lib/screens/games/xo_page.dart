@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/game_coins.dart';
 import '../../services/game_points.dart';
 import '../../services/sfx.dart';
 import 'widgets/game_result_dialog.dart';
@@ -64,11 +65,11 @@ class _XoPageState extends State<XoPage> {
     if (w == XoWinner.x) {
       final pts = kXoWinPoints[_diffKey] ?? 10;
       await widget.points.award(pts, 'xo:$_diffKey');
-      setState(() => _note = 'ربحت! +$pts نقطة');
+      setState(() => _note = 'ربحت! +$pts عملة');
       _showResult(GameOutcome.win, _diff.index + 1, pts);
     } else if (w == XoWinner.draw) {
       await widget.points.award(kXoDrawPoints, 'xo:draw');
-      setState(() => _note = 'تعادل. +$kXoDrawPoints نقاط');
+      setState(() => _note = 'تعادل. +$kXoDrawPoints عملات');
       _showResult(GameOutcome.draw, 1, kXoDrawPoints);
     } else {
       setState(() => _note = 'خسرت هالجولة. جرّب مرة ثانية');
@@ -256,7 +257,7 @@ class _XoPageState extends State<XoPage> {
           const SizedBox(height: 10),
           Center(
             child: Text(
-              'رصيدك: ${widget.points.total} نقطة',
+              'رصيدك: ${GameCoins.shared.balance} عملة',
               key: const Key('xo_balance'),
               style: TextStyle(color: p.muted, fontSize: 12),
             ),
