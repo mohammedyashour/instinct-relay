@@ -6,14 +6,94 @@ import 'package:flutter/material.dart';
 /// How a game round ended.
 enum GameOutcome { win, loss, draw }
 
+/// Per-game visual identity for the result screen. Every game gets its own
+/// celebration in the fancy direction the user picked: Fanak celebration for
+/// mascot-flavored games, trophy and champion-night styles elsewhere.
+enum ResultTheme { fox, trophy, champion, party }
+
+class _ThemeData {
+  const _ThemeData({
+    required this.winGradient,
+    required this.border,
+    required this.hero,
+    required this.heroAccessory,
+    required this.glow,
+    required this.button,
+    required this.buttonText,
+    this.heroImage,
+    this.ribbonImage,
+    this.starImage,
+    this.coinsImage,
+  });
+
+  final List<Color> winGradient;
+  final Color border;
+  final String hero;
+  final String? heroAccessory;
+  final Color glow;
+  final Color button;
+  final Color buttonText;
+
+  /// Exact-art assets (cut from the approved mockup). When set, they replace
+  /// the emoji approximations: crown hero, title ribbon, filled star, coins.
+  final String? heroImage;
+  final String? ribbonImage;
+  final String? starImage;
+  final String? coinsImage;
+}
+
+const _themes = <ResultTheme, _ThemeData>{
+  ResultTheme.fox: _ThemeData(
+    winGradient: [Color(0xFF4AA3DF), Color(0xFFBDE7FB)],
+    border: Colors.white,
+    hero: '🦊',
+    heroAccessory: '🏅',
+    glow: Color(0xFFFFF3C4),
+    button: Color(0xFF43A047),
+    buttonText: Colors.white,
+  ),
+  ResultTheme.trophy: _ThemeData(
+    winGradient: [Color(0xFF0E5C40), Color(0xFF1E8A5F)],
+    border: Color(0xFFFFD54A),
+    hero: '🏆',
+    heroAccessory: '✨',
+    glow: Color(0xFFFFE082),
+    button: Color(0xFFF3B73F),
+    buttonText: Color(0xFF3E2C00),
+  ),
+  ResultTheme.champion: _ThemeData(
+    winGradient: [Color(0xFF1D1240), Color(0xFF0E0A22)],
+    border: Color(0xFFE8BC55),
+    hero: '👑',
+    heroAccessory: '🎆',
+    glow: Color(0xFFFFE082),
+    button: Color(0xFFF3B73F),
+    buttonText: Color(0xFF2C1E00),
+    heroImage: 'assets/images/champion_crown.png',
+    ribbonImage: 'assets/images/champion_ribbon.png',
+    starImage: 'assets/images/champion_star.png',
+    coinsImage: 'assets/images/champion_coins.png',
+  ),
+  ResultTheme.party: _ThemeData(
+    winGradient: [Color(0xFFEF5DA8), Color(0xFFB983FF)],
+    border: Colors.white,
+    hero: '🎉',
+    heroAccessory: '🎈',
+    glow: Color(0xFFFFD1E8),
+    button: Color(0xFF2FA36B),
+    buttonText: Colors.white,
+  ),
+};
+
 /// A proper result screen for every game: celebration on win (three stars,
-/// confetti, the points reward shown big), a fair shake on loss and draw.
+/// confetti, the points reward shown big), a fair shake on loss and draw,
+/// themed per game.
 Future<void> showGameResult(
   BuildContext context, {
   required GameOutcome outcome,
   required int stars,
   required int points,
-  required String gameEmoji,
+  required ResultTheme theme,
   VoidCallback? onRematch,
 }) {
   return showGeneralDialog<void>(
@@ -21,7 +101,7 @@ Future<void> showGameResult(
     barrierDismissible: true,
     barrierLabel: 'result',
     barrierColor: Colors.black.withValues(alpha: 0.72),
-    transitionDuration: const Duration(milliseconds: 260),
+    transitionDuration: const Duration(milliseconds: 300),
     pageBuilder: (context, _, _) => BackdropFilter(
       filter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
       child: Center(
@@ -29,7 +109,7 @@ Future<void> showGameResult(
           outcome: outcome,
           stars: stars,
           points: points,
-          gameEmoji: gameEmoji,
+          theme: theme,
           onRematch: onRematch,
         ),
       ),
@@ -46,14 +126,14 @@ class _GameResultCard extends StatefulWidget {
     required this.outcome,
     required this.stars,
     required this.points,
-    required this.gameEmoji,
+    required this.theme,
     this.onRematch,
   });
 
   final GameOutcome outcome;
   final int stars;
   final int points;
-  final String gameEmoji;
+  final ResultTheme theme;
   final VoidCallback? onRematch;
 
   @override
@@ -83,56 +163,68 @@ class _GameResultCardState extends State<_GameResultCard>
   Widget build(BuildContext context) {
     final won = widget.outcome == GameOutcome.win;
     final draw = widget.outcome == GameOutcome.draw;
+    final theme = _themes[widget.theme]!;
     final title = won
         ? 'مبروك الفوز!'
         : draw
         ? 'تعادل!'
         : 'خسرت هالجولة';
+    final hasArt = theme.heroImage != null;
+    final gradient = won
+        ? theme.winGradient
+        : [
+            Color.lerp(theme.winGradient[0], const Color(0xFF8A97A5), 0.6)!,
+            Color.lerp(theme.winGradient[1], const Color(0xFFC3CDD6), 0.6)!,
+          ];
     return Material(
       color: Colors.transparent,
       child: Container(
         key: const Key('game_result_dialog'),
-        width: 320,
+        width: 340,
         margin: const EdgeInsets.symmetric(horizontal: 24),
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.topCenter,
           children: [
             Container(
-              margin: const EdgeInsets.only(top: 34),
-              padding: const EdgeInsets.fromLTRB(20, 44, 20, 16),
+              margin: EdgeInsets.only(top: hasArt ? 66 : 40),
+              padding: EdgeInsets.fromLTRB(20, hasArt ? 64 : 52, 20, 16),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: won
-                      ? const [Color(0xFF4AA3DF), Color(0xFF9FD8F6)]
-                      : const [Color(0xFF8FA3B8), Color(0xFFC7D5E0)],
+                  colors: gradient,
                 ),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white, width: 3),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: won ? theme.border : Colors.white70,
+                  width: 3,
+                ),
                 boxShadow: const [
                   BoxShadow(
-                    color: Colors.black38,
-                    blurRadius: 18,
-                    offset: Offset(0, 8),
+                    color: Colors.black45,
+                    blurRadius: 22,
+                    offset: Offset(0, 10),
                   ),
                 ],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    title,
-                    key: const Key('game_result_title'),
+                  if (hasArt)
+                    const SizedBox.shrink()
+                  else
+                    Text(
+                      title,
+                      key: const Key('game_result_title'),
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 22,
+                      fontSize: 26,
                       fontWeight: FontWeight.w900,
-                      shadows: [Shadow(color: Colors.black26, blurRadius: 3)],
+                      shadows: [Shadow(color: Colors.black38, blurRadius: 4)],
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -146,12 +238,19 @@ class _GameResultCardState extends State<_GameResultCard>
                             scale: t,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
+                                horizontal: 5,
                               ),
-                              child: Text(
-                                i < widget.stars ? '⭐' : '☆',
+                              child: i < widget.stars && theme.starImage != null
+                                  ? Image.asset(
+                                      theme.starImage!,
+                                      width: 52,
+                                      height: 62,
+                                      fit: BoxFit.contain,
+                                    )
+                                  : Text(
+                                      i < widget.stars ? '⭐' : '☆',
                                 style: TextStyle(
-                                  fontSize: 36,
+                                  fontSize: 44,
                                   color: i < widget.stars
                                       ? const Color(0xFFFFC93C)
                                       : Colors.white70,
@@ -165,13 +264,23 @@ class _GameResultCardState extends State<_GameResultCard>
                         ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
+                  if (widget.points > 0 && theme.coinsImage != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Image.asset(
+                        theme.coinsImage!,
+                        key: const Key('game_result_coins'),
+                        width: 110,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
                   if (widget.points > 0)
                     Container(
                       key: const Key('game_result_points'),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
+                        horizontal: 18,
+                        vertical: 9,
                       ),
                       decoration: BoxDecoration(
                         gradient: const RadialGradient(
@@ -184,14 +293,14 @@ class _GameResultCardState extends State<_GameResultCard>
                           ],
                           stops: [0.0, 0.45, 1.0],
                         ),
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: Colors.white, width: 2),
                       ),
                       child: Text(
                         '+${widget.points} نقطة 🪙',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 17,
+                          fontSize: 18,
                           fontWeight: FontWeight.w900,
                           shadows: [Shadow(color: Colors.black26, blurRadius: 2)],
                         ),
@@ -206,7 +315,7 @@ class _GameResultCardState extends State<_GameResultCard>
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   Wrap(
                     alignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -215,7 +324,12 @@ class _GameResultCardState extends State<_GameResultCard>
                         FilledButton(
                           key: const Key('game_result_rematch'),
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF4CAF50),
+                            backgroundColor: theme.button,
+                            foregroundColor: theme.buttonText,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 22,
+                              vertical: 12,
+                            ),
                           ),
                           onPressed: () {
                             Navigator.of(context).pop();
@@ -254,7 +368,88 @@ class _GameResultCardState extends State<_GameResultCard>
                   ),
                 ),
               ),
-            Text(widget.gameEmoji, style: const TextStyle(fontSize: 56)),
+            // Themed hero badge with a soft glow, bouncing in. Exact-art
+            // themes (champion) use the approved mockup artwork.
+            TweenAnimationBuilder<double>(
+              key: const Key('game_result_hero'),
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.elasticOut,
+              builder: (context, t, _) => Transform.scale(
+                scale: t,
+                child: Opacity(
+                  opacity: won ? 1 : 0.65,
+                  child: hasArt
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Image.asset(
+                              theme.heroImage!,
+                              width: 150,
+                              fit: BoxFit.contain,
+                            ),
+                            Transform.translate(
+                              offset: const Offset(0, -14),
+                              child: won && theme.ribbonImage != null
+                                  ? Image.asset(
+                                      theme.ribbonImage!,
+                                      key: const Key('game_result_title_image'),
+                                      width: 220,
+                                      fit: BoxFit.contain,
+                                    )
+                                  : Text(
+                                      title,
+                                      key: const Key('game_result_title'),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w900,
+                                        shadows: [
+                                          Shadow(
+                                            color: Colors.black38,
+                                            blurRadius: 4,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        )
+                      : Container(
+                          width: 84,
+                          height: 84,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                theme.glow,
+                                theme.glow.withValues(alpha: 0),
+                              ],
+                            ),
+                          ),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.center,
+                            children: [
+                              Text(
+                                theme.hero,
+                                style: const TextStyle(fontSize: 58),
+                              ),
+                              if (theme.heroAccessory != null)
+                                Positioned(
+                                  left: -2,
+                                  bottom: -2,
+                                  child: Text(
+                                    theme.heroAccessory!,
+                                    style: const TextStyle(fontSize: 22),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                ),
+              ),
+            ),
           ],
         ),
       ),

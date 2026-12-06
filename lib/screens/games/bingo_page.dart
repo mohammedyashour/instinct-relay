@@ -139,7 +139,7 @@ class _BingoPageState extends State<BingoPage> {
         outcome: outcome,
         stars: stars,
         points: pts,
-        gameEmoji: '🎯',
+        theme: ResultTheme.party,
         onRematch: _start,
       );
     });

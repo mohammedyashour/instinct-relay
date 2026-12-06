@@ -171,7 +171,7 @@ class _ChessPageState extends State<ChessPage> {
         outcome: outcome,
         stars: stars,
         points: pts,
-        gameEmoji: '♟️',
+        theme: ResultTheme.trophy,
         onRematch: _newRound,
       );
     });

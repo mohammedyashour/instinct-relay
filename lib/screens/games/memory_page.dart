@@ -66,7 +66,7 @@ class _MemoryPageState extends State<MemoryPage> {
           outcome: GameOutcome.win,
           stars: stars,
           points: kMemoryWinPoints,
-          gameEmoji: '🃏',
+          theme: ResultTheme.fox,
           onRematch: _newRound,
         );
       });

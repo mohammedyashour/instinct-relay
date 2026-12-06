@@ -90,7 +90,7 @@ class _XoPageState extends State<XoPage> {
         outcome: outcome,
         stars: stars,
         points: pts,
-        gameEmoji: '⭕',
+        theme: ResultTheme.champion,
         onRematch: _newRound,
       );
     });

@@ -159,7 +159,7 @@ class _XoNearbyPageState extends State<XoNearbyPage> {
         outcome: outcome,
         stars: stars,
         points: pts,
-        gameEmoji: '⭕',
+        theme: ResultTheme.champion,
       );
     });
   }
