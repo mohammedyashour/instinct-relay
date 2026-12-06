@@ -8,6 +8,7 @@ import '../services/game_points.dart';
 import '../services/shop.dart';
 import '../theme/app_theme.dart';
 import '../widgets/fanak_mascot.dart';
+import '../widgets/fox_stage_3d.dart';
 import '../widgets/fanak_state.dart';
 import '../widgets/ui_kit.dart';
 import 'levels_page.dart';
@@ -161,10 +162,7 @@ class _PetPageState extends State<PetPage> {
     }
   }
 
-  Future<void> _applyUnlockedPreviews(
-    int level,
-    FanakWardrobe wardrobe,
-  ) async {
+  Future<void> _applyUnlockedPreviews(int level, FanakWardrobe wardrobe) async {
     HapticFeedback.mediumImpact();
     var appliedCount = 0;
 
@@ -181,7 +179,9 @@ class _PetPageState extends State<PetPage> {
       }
     }
     if (_previewCostume != null) {
-      final meta = kFanakCostumes.firstWhere((c) => c.costume == _previewCostume);
+      final meta = kFanakCostumes.firstWhere(
+        (c) => c.costume == _previewCostume,
+      );
       if (wardrobe.isItemUnlocked(
         id: meta.id,
         unlockLevel: meta.unlockLevel,
@@ -695,18 +695,25 @@ class _PetPageState extends State<PetPage> {
                         _previewMood = FanakMood.cheer;
                       });
                     },
-                    child: FanakMascot(
-                      points: points,
-                      mood: mood,
+                    child: FoxStage3D(
                       size: 186,
-                      animate: _animateStage,
-                      soundEffects: true,
                       dance: activeDance,
-                      costume: activeCostume,
-                      extraAccessories: activeExtras,
-                      overrideLevel: shownLevel,
-                      overrideOutfit: shownOutfit,
-                      overrideShopWorn: shownShopIds,
+                      mood: mood,
+                      animate: _animateStage,
+                      attachmentIds: activeExtras,
+                      fallback: FanakMascot(
+                        points: points,
+                        mood: mood,
+                        size: 186,
+                        animate: _animateStage,
+                        soundEffects: true,
+                        dance: activeDance,
+                        costume: activeCostume,
+                        extraAccessories: activeExtras,
+                        overrideLevel: shownLevel,
+                        overrideOutfit: shownOutfit,
+                        overrideShopWorn: shownShopIds,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -719,12 +726,14 @@ class _PetPageState extends State<PetPage> {
                       _MoodChip(
                         label: '😊 مبسوط',
                         active: mood == FanakMood.happy,
-                        onTap: () => setState(() => _previewMood = FanakMood.happy),
+                        onTap: () =>
+                            setState(() => _previewMood = FanakMood.happy),
                       ),
                       _MoodChip(
                         label: '🥳 متحمس',
                         active: mood == FanakMood.cheer,
-                        onTap: () => setState(() => _previewMood = FanakMood.cheer),
+                        onTap: () =>
+                            setState(() => _previewMood = FanakMood.cheer),
                       ),
                       _MoodChip(
                         label: '😴 نعسان',
@@ -735,7 +744,8 @@ class _PetPageState extends State<PetPage> {
                       _MoodChip(
                         label: '😢 حزين',
                         active: mood == FanakMood.sad,
-                        onTap: () => setState(() => _previewMood = FanakMood.sad),
+                        onTap: () =>
+                            setState(() => _previewMood = FanakMood.sad),
                       ),
                     ],
                   ),
@@ -767,7 +777,9 @@ class _PetPageState extends State<PetPage> {
                       value: FanakProgression.progressToNext(points),
                       minHeight: 9,
                       backgroundColor: Colors.white.withValues(alpha: 0.22),
-                      valueColor: const AlwaysStoppedAnimation(Color(0xFF7AF0BE)),
+                      valueColor: const AlwaysStoppedAnimation(
+                        Color(0xFF7AF0BE),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 7),
@@ -1014,8 +1026,9 @@ class _PetPageState extends State<PetPage> {
                 onPreview: () {
                   HapticFeedback.selectionClick();
                   setState(() {
-                    _previewCostume =
-                        _previewCostume == c.costume ? null : c.costume;
+                    _previewCostume = _previewCostume == c.costume
+                        ? null
+                        : c.costume;
                   });
                 },
                 onAction: () {
@@ -1389,9 +1402,7 @@ class _MoodChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: active
-              ? Colors.white
-              : Colors.white.withValues(alpha: 0.16),
+          color: active ? Colors.white : Colors.white.withValues(alpha: 0.16),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Text(
@@ -1617,7 +1628,11 @@ class _StageDecorPainter extends CustomPainter {
     switch (theme) {
       case FanakStageTheme.mint:
         canvas.drawCircle(Offset(size.width * 0.12, 36), 44, soft);
-        canvas.drawCircle(Offset(size.width * 0.88, size.height - 30), 60, soft);
+        canvas.drawCircle(
+          Offset(size.width * 0.88, size.height - 30),
+          60,
+          soft,
+        );
       case FanakStageTheme.desert:
         final dune = Path()
           ..moveTo(0, size.height)
@@ -1662,7 +1677,8 @@ class _StageDecorPainter extends CustomPainter {
           canvas.drawCircle(pt, 2.2, star);
         }
       case FanakStageTheme.party:
-        final confetti = Paint()..color = const Color(0xFFFCD34D).withValues(alpha: 0.35);
+        final confetti = Paint()
+          ..color = const Color(0xFFFCD34D).withValues(alpha: 0.35);
         for (final pt in [
           Offset(size.width * 0.18, 44),
           Offset(size.width * 0.84, 60),
