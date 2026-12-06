@@ -20,6 +20,7 @@ import 'word_chain_page.dart';
 import 'xo_nearby_page.dart';
 import 'xo_page.dart';
 import '../sound_check_page.dart';
+import '../spike3d_page.dart';
 
 /// The games lobby: play against the installed on-device models, offline.
 class GamesPage extends StatelessWidget {
@@ -44,28 +45,35 @@ class GamesPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
       children: [
-        PageHeader(
-          title: 'الألعاب',
-          subtitle: 'العب ضد موديلات جهازك · أوفلاين بالكامل',
-          padding: const EdgeInsets.fromLTRB(2, 4, 2, 14),
-          trailing: SurfaceCard(
-            key: const Key('games_points'),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            margin: EdgeInsets.zero,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.stars_rounded, color: p.amber, size: 18),
-                const SizedBox(width: 6),
-                Text(
-                  '${points.total}',
-                  style: TextStyle(
-                    color: p.ink,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
+        GestureDetector(
+          key: const Key('games_header_hidden'),
+          behavior: HitTestBehavior.opaque,
+          onLongPress: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const Spike3dPage())),
+          child: PageHeader(
+            title: 'الألعاب',
+            subtitle: 'العب ضد موديلات جهازك · أوفلاين بالكامل',
+            padding: const EdgeInsets.fromLTRB(2, 4, 2, 14),
+            trailing: SurfaceCard(
+              key: const Key('games_points'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              margin: EdgeInsets.zero,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.stars_rounded, color: p.amber, size: 18),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${points.total}',
+                    style: TextStyle(
+                      color: p.ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
