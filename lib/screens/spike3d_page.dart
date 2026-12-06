@@ -42,11 +42,11 @@ class _Spike3dPageState extends State<Spike3dPage> {
 
   // Item placement relative to the fox sockets, measured from the real mesh
   // (head skull top y~0.72, head width ~0.29, eyes y~0.55, face front z~0.18).
-  // Residuals on top of the v2 GLBs (which already bake the designer's drop).
+  // v3 GLBs are fitted to the real mesh: no extra offsets (kept as tunables).
   // Tunable: move/scale the item node, never the mesh.
-  static final vm.Vector3 capOffset = vm.Vector3(0, -0.08, -0.03);
+  static final vm.Vector3 capOffset = vm.Vector3.zero();
   static const double capScale = 1.0;
-  static final vm.Vector3 glassesOffset = vm.Vector3(0, 0, -0.02);
+  static final vm.Vector3 glassesOffset = vm.Vector3.zero();
   static const double glassesScale = 1.0;
   static const double dragRadiansPerPixel = 0.012;
 
@@ -155,6 +155,7 @@ class _Spike3dPageState extends State<Spike3dPage> {
       }
       clip.playbackTime = 0;
       clip.play();
+      _syncCape(name);
       setState(() {
         _current = clip;
         _currentName = name;
@@ -210,6 +211,33 @@ class _Spike3dPageState extends State<Spike3dPage> {
     }
   }
 
+  final Map<String, AnimationClip> _capeClips = {};
+  AnimationClip? _capeCurrent;
+
+  /// Drives the cape's baked cloth clip on the same clock as the fox clip:
+  /// cloth_jump with the jump clips, cloth_idle otherwise.
+  void _syncCape(String foxClip) {
+    final cape = _extras['cape'];
+    if (cape == null) return;
+    final want = (foxClip == 'jump' || foxClip == 'jump_land')
+        ? 'cloth_jump'
+        : 'cloth_idle';
+    _capeCurrent?.stop();
+    var c = _capeClips[want];
+    if (c == null) {
+      final a = cape.findAnimationByName(want);
+      if (a == null) {
+        _note('الشال: ما في كليب $want');
+        return;
+      }
+      c = cape.createAnimationClip(a)..loop = true;
+      _capeClips[want] = c;
+    }
+    c.playbackTime = 0;
+    c.play();
+    _capeCurrent = c;
+  }
+
   Future<void> _toggleExtra(
     String key,
     String asset,
@@ -221,6 +249,11 @@ class _Spike3dPageState extends State<Spike3dPage> {
     try {
       final old = _extras.remove(key);
       if (old != null) {
+        if (key == 'cape') {
+          _capeCurrent?.stop();
+          _capeClips.clear();
+          _capeCurrent = null;
+        }
         old.detach();
         setState(() {});
         return;
@@ -236,6 +269,12 @@ class _Spike3dPageState extends State<Spike3dPage> {
       }
       _note(socket == null ? '$key: بلا سوكت، على الجذر' : '$key: سوكت OK');
       (socket ?? fox).add(item);
+      if (key == 'cape') {
+        _extras[key] = item;
+        _syncCape(_currentName ?? 'idle');
+        setState(() {});
+        return;
+      }
       final anim = item.findAnimationByName(clip);
       if (anim == null) {
         _note('$key: ما في كليب $clip');
