@@ -156,6 +156,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
   bool _introAvailable = false;
   double _introEnd = 3.0;
   Node? _can;
+  vm.Matrix4 _canBase = vm.Matrix4.identity();
   Node? _nozzle;
   final List<Node> _wall = [];
   final List<Node> _sprayNodes = [];
@@ -447,6 +448,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
           vm.Matrix4.rotationZ(math.pi / 2) *
           vm.Matrix4.diagonal3Values(1.8, 1.8, 1.8) *
           can.localTransform;
+      _canBase = can.localTransform.clone();
       can.visible = false;
       paw.add(can);
       _can = can;
@@ -491,6 +493,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
 
   void _startIntro() {
     _intro = 1;
+    if (_can != null) _can!.localTransform = _canBase;
     _can?.visible = true;
     for (final n in _wall) {
       n.visible = true;
@@ -585,6 +588,10 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
             .clamp(0.0, 1.0);
         clip.weight = 1 - w;
         run.weight = w;
+        // The run clip has no can: shrink the can away during the blend so it
+        // does not visibly pop out of the paw at the switch.
+        final cs = math.max(0.001, 1 - w);
+        _can?.localTransform = _canBase * vm.Matrix4.diagonal3Values(cs, cs, cs);
       }
     }
     // Spray particles from the nozzle toward the tile being wiped.
@@ -629,9 +636,18 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
       d.pos += d.vel * dt;
       final k = (d.life / d.max).clamp(0.0, 1.0);
       n.visible = d.life > 0;
+      // Fade cubes out as they approach the camera (closeups), so a cube in
+      // front of the lens never fills the frame.
+      var near = 1.0;
+      final cp = _camera?.position;
+      if (cp != null) {
+        near = ((d.pos - cp).length - 0.6) / 1.4;
+        near = near.clamp(0.0, 1.0);
+      }
+      final sc = math.max(0.001, (0.5 + k) * near);
+      n.visible = d.life > 0 && near > 0.02;
       n.localTransform =
-          vm.Matrix4.translation(d.pos) *
-          vm.Matrix4.diagonal3Values(0.5 + k, 0.5 + k, 0.5 + k);
+          vm.Matrix4.translation(d.pos) * vm.Matrix4.diagonal3Values(sc, sc, sc);
     }
   }
 
