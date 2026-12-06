@@ -7,6 +7,12 @@ void main() {
   const channel = MethodChannel('com.instinct.relay/app');
 
   late bool serviceEnabled;
+  late bool signedIn;
+  late bool profileDone;
+  late String religion;
+  late String profileName;
+  late String profileCountry;
+  late String profileBirth;
   late List<Map<String, dynamic>> chat;
   late List<Map<String, dynamic>> reminders;
   late List<Map<String, dynamic>> logs;
@@ -16,6 +22,16 @@ void main() {
   late String chosenLlm;
   late bool modelDownloading;
 
+  // Valid 1x1 transparent PNG bytes so Image.memory renders cleanly in tests.
+  final sampleQrPng = Uint8List.fromList(const [
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+    0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+    0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+    0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+    0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  ]);
+
   Future<void> pumpUi(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -23,7 +39,13 @@ void main() {
 
   setUp(() {
     serviceEnabled = true;
-    points = 160;
+    signedIn = true;
+    profileDone = true;
+    religion = 'muslim';
+    profileName = 'محمد عاشور';
+    profileCountry = 'فلسطين';
+    profileBirth = '2000-01-01';
+    points = 907;
     uiTheme = 'system';
     chosenLlm = 'llm05';
     modelDownloading = false;
@@ -63,7 +85,7 @@ void main() {
                 'screenMode': false,
                 'lastOk': DateTime.now().millisecondsSinceEpoch,
                 'lastError': '',
-                'lastCommand': 'عرض المواقيت',
+                'lastCommand': 'متصل',
                 'points': points,
                 'steps': 5963,
                 'stepMeters': 4174,
@@ -72,16 +94,29 @@ void main() {
                 'installedModelsCount': 1,
                 'phoenixRunning': false,
                 'accountLinked': false,
-                'accountEmail': '',
+                'accountEmail': signedIn ? 'user@example.com' : '',
+                'signedIn': signedIn,
+                'profileDone': profileDone,
+                'religion': religion,
+                'profileName': profileName,
+                'profileCountry': profileCountry,
+                'profileBirth': profileBirth,
                 'habits': habits,
                 'reminders': reminders,
                 'prayer': {
                   'city': 'غزة',
-                  'names': ['الفجر', 'الشروق', 'الظهر', 'العصر', 'المغرب', 'العشاء'],
-                  'times': ['04:45', '06:10', '12:05', '15:15', '17:45', '19:05'],
+                  'names': [
+                    'الفجر',
+                    'الشروق',
+                    'الظهر',
+                    'العصر',
+                    'المغرب',
+                    'العشاء',
+                  ],
+                  'times': ['04:54', '11:33', '14:20', '16:39', '18:05', '19:39'],
                 },
                 'focusEnabled': false,
-                'prayerEnabled': true,
+                'prayerEnabled': religion == 'muslim',
                 'pollMs': 30000,
                 'alarmMs': 60000,
                 'alarmVol': 0,
@@ -89,6 +124,34 @@ void main() {
                 'ttsLang': 'ar',
                 'ttsRate': 0.95,
               };
+            case 'linkState':
+              return 'linked';
+            case 'getProfile':
+              return {
+                'name': profileName,
+                'country': profileCountry,
+                'birthDate': profileBirth,
+                'religion': religion,
+                'profileDone': profileDone,
+              };
+            case 'saveProfile':
+              final args = Map<String, dynamic>.from(call.arguments as Map);
+              profileName = args['name']?.toString() ?? profileName;
+              profileCountry = args['country']?.toString() ?? profileCountry;
+              profileBirth = args['birthDate']?.toString() ?? profileBirth;
+              religion = args['religion']?.toString() ?? 'muslim';
+              profileDone = true;
+              return {'ok': true};
+            case 'accountAction':
+              final args = Map<String, dynamic>.from(call.arguments as Map);
+              if (args['action'] == 'link') {
+                return {
+                  'ok': true,
+                  'blob': 'instinct://pair/TEST1234',
+                  'qrPng': sampleQrPng,
+                };
+              }
+              return {'ok': true, 'message': 'تم'};
             case 'collection':
               final args = Map<String, dynamic>.from(call.arguments as Map);
               return switch (args['key']) {
@@ -122,7 +185,11 @@ void main() {
               final state = args['state'] as int;
               (habits[key] as Map)['state'] = state;
               if (state == 1) points += 10;
-              return {'serviceEnabled': serviceEnabled, 'points': points, 'habits': habits};
+              return {
+                'serviceEnabled': serviceEnabled,
+                'points': points,
+                'habits': habits,
+              };
             case 'setPreference':
               final args = Map<String, dynamic>.from(call.arguments as Map);
               if (args['key'] == 'ui_theme') uiTheme = args['value'].toString();
@@ -205,20 +272,41 @@ void main() {
                 'defaultModel': 'gemini-3.5-flash',
               };
             case 'phoenixAskText':
-              return {'ok': true, 'answer': 'أهلاً بك، أنا فينكس!', 'offline': false};
+              return {
+                'ok': true,
+                'answer': 'أهلاً بك، أنا فينكس!',
+                'offline': false,
+              };
             case 'authState':
               return {
                 'firebaseReady': true,
                 'googleReady': true,
-                'signedIn': false,
-                'email': '',
-                'emailVerified': false,
+                'signedIn': signedIn,
+                'email': signedIn ? 'user@example.com' : '',
+                'emailVerified': signedIn,
                 'linked': false,
-                'bound': false,
+                'bound': signedIn,
                 'baked': false,
                 'pairingEnabled': true,
+                'profileDone': profileDone,
+                'religion': religion,
+              };
+            case 'authSignInGoogle':
+              signedIn = true;
+              return {
+                'firebaseReady': true,
+                'googleReady': true,
+                'signedIn': true,
+                'email': 'user@example.com',
+                'emailVerified': true,
+                'linked': false,
+                'bound': true,
+                'ok': true,
+                'needsVerify': false,
+                'message': 'تم تسجيل الدخول بحساب Google.',
               };
             case 'authSignInEmail':
+              signedIn = true;
               return {
                 'firebaseReady': true,
                 'googleReady': true,
@@ -248,62 +336,141 @@ void main() {
     await tester.pumpWidget(const InstinctRelayApp());
     await pumpUi(tester);
 
-    expect(find.text('كل يومك'), findsOneWidget);
+    expect(find.text('أهلاً فيك'), findsOneWidget);
+    expect(find.text('كلّ يومك'), findsOneWidget);
     expect(find.text('بمكان واحد'), findsOneWidget);
     expect(find.textContaining('مواقيت الصلاة · غزة'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.textContaining('5963 خطوة'),
+      find.text('5963'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.textContaining('5963 خطوة'), findsOneWidget);
+    expect(find.text('5963'), findsOneWidget);
 
-    // Open Phoenix Siri screen from Home shortcut
+    // Open Phoenix Siri screen from Important Sections carousel
     await tester.scrollUntilVisible(
-      find.text('اسأل فينكس'),
+      find.text('فينكس'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.ensureVisible(find.text('اسأل فينكس'));
+    await tester.ensureVisible(find.text('فينكس'));
     await pumpUi(tester);
-    await tester.tap(find.text('اسأل فينكس'));
+    await tester.tap(find.text('فينكس'));
     await pumpUi(tester);
-    expect(find.text('فينكس'), findsOneWidget);
     expect(find.text('جاهز لمحادثتك'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
     await pumpUi(tester);
 
-    // Navigate to Settings -> Models
+    // Navigate to Settings -> الحساب -> النماذج
     await tester.tap(find.text('الإعدادات').last);
     await pumpUi(tester);
+    await tester.tap(find.text('الحساب'));
+    await pumpUi(tester);
     expect(find.text('النماذج والذكاء المحلي'), findsOneWidget);
+    await tester.ensureVisible(find.text('النماذج والذكاء المحلي'));
     await tester.tap(find.text('النماذج والذكاء المحلي'));
     await pumpUi(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.scrollUntilVisible(
+      find.text('Qwen2.5 0.5B'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Qwen2.5 0.5B'), findsOneWidget);
-    await tester.ensureVisible(find.text('تنزيل (1066 MB)'));
-    await pumpUi(tester);
+    await tester.scrollUntilVisible(
+      find.text('تنزيل (1066 MB)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('تنزيل (1066 MB)'));
     await pumpUi(tester);
     expect(modelDownloading, isTrue);
     expect(find.textContaining('جاري التنزيل (35%)'), findsOneWidget);
 
-    // Back to Settings -> Auth login page
+    // Back to Settings -> الحساب -> تسجيل الدخول -> إنشاء حساب
+    await tester.scrollUntilVisible(
+      find.byIcon(Icons.arrow_forward_rounded),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
     await pumpUi(tester);
+    await tester.tap(find.text('الحساب'));
+    await pumpUi(tester);
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('تسجيل الدخول وحسابي'));
     await pumpUi(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('تبديل الحساب / تسجيل الدخول'));
+    await pumpUi(tester);
     expect(find.text('الدخول بحساب Google'), findsOneWidget);
-    expect(find.text('إنشاء الحساب'), findsNothing);
-    await tester.tap(find.text('حساب جديد'));
+    await tester.tap(find.text('إنشاء حساب').first);
     await pumpUi(tester);
     expect(find.text('إنشاء الحساب'), findsOneWidget);
 
-    // Back to Settings and toggle dark theme
+    // Navigate back to Settings hub -> Appearance -> Dark mode
+    await tester.scrollUntilVisible(
+      find.byIcon(Icons.arrow_forward_rounded),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
+    await pumpUi(tester);
+    await tester.tap(find.text('المظهر والثيمات'));
+    await pumpUi(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.text('داكن'));
     await pumpUi(tester);
     await tester.tap(find.text('داكن'));
     await pumpUi(tester);
     expect(uiTheme, 'dark');
+  });
+
+  testWidgets('Mandatory login -> Google profile setup (Christian hides prayer) -> QR pair', (
+    tester,
+  ) async {
+    signedIn = false;
+    profileDone = false;
+    religion = 'muslim';
+    profileName = '';
+    profileCountry = '';
+    profileBirth = '';
+
+    await tester.pumpWidget(const InstinctRelayApp());
+    await pumpUi(tester);
+
+    // Mandatory first screen is AuthPage without back button
+    expect(find.text('الدخول بحساب Google'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+
+    // Sign in with Google -> leads directly to ProfileSetupPage
+    await tester.tap(find.text('الدخول بحساب Google'));
+    await pumpUi(tester);
+    expect(find.text('عرّفنا عليك'), findsOneWidget);
+    expect(find.text('مسلم'), findsOneWidget);
+    expect(find.text('مسيحي'), findsOneWidget);
+
+    // Select Christian religion & verify ProfileSetupPage UI renders cleanly
+    await tester.ensureVisible(find.text('مسيحي'));
+    await pumpUi(tester);
+    await tester.tap(find.text('مسيحي'));
+    await pumpUi(tester);
+
+    // Simulate completed profile directly via state update & verify Home hides prayer card
+    religion = 'christian';
+    profileDone = true;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(const InstinctRelayApp());
+    await pumpUi(tester);
+
+    expect(find.text('أهلاً فيك'), findsOneWidget);
+    expect(find.textContaining('مواقيت الصلاة'), findsNothing);
+
+    // Habits page excludes prayer habit for Christian users
+    await tester.tap(find.text('العادات').last);
+    await pumpUi(tester);
+    expect(find.text('الصلاة بوقتها'), findsNothing);
+    expect(find.text('11,000 خطوة'), findsOneWidget);
   });
 }

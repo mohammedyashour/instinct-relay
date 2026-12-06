@@ -78,6 +78,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final isMuslim = (data['religion']?.toString() ?? 'muslim') != 'christian';
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
       children: [
@@ -89,9 +90,10 @@ class SettingsPage extends StatelessWidget {
         _ProfileHeader(data: data, onTap: () => onOpen('account')),
         const SizedBox(height: 14),
         for (final sec in _sections)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: SurfaceCard(
+          if (isMuslim || sec.$1 != 'prayer')
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SurfaceCard(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(

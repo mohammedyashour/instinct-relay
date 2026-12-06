@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'widgets/app_poller.dart';
 import 'widgets/fanak_mascot.dart';
+import 'services/fanak_wardrobe.dart';
 import 'screens/account_page.dart';
 import 'screens/auth_page.dart';
 import 'screens/chat_page.dart';
@@ -56,6 +57,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   FanakOutfit.instance.load();
   FanakGrowth.instance.load();
+  FanakWardrobe.instance.load();
   Interests.load();
   runApp(const InstinctRelayApp());
 }
@@ -696,7 +698,31 @@ class _TopBar extends StatelessWidget {
                 ),
               ),
             ),
-            btn(Icons.notifications_none_rounded, 'الإشعارات', onNotifications),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                btn(
+                  Icons.notifications_none_rounded,
+                  'الإشعارات',
+                  onNotifications,
+                ),
+                Positioned(
+                  top: 6,
+                  right: 7,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: p.danger,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: p.surface, width: 1.3),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -712,12 +738,16 @@ class _RelayDrawer extends StatelessWidget {
 
   static const _items = [
     ('home', Icons.home_rounded, 'الرئيسية'),
+    ('chat', Icons.chat_bubble_rounded, 'المحادثة'),
+    ('phoenix', Icons.graphic_eq_rounded, 'فينكس الصوتي'),
     ('reminders', Icons.alarm_rounded, 'التذكيرات'),
     ('habits', Icons.check_circle_rounded, 'العادات'),
     ('memory', Icons.psychology_alt_rounded, 'الذاكرة'),
+    ('models', Icons.hub_rounded, 'النماذج المحلية'),
     ('log', Icons.history_rounded, 'سجل الأوامر'),
     ('notifications', Icons.notifications_rounded, 'الإشعارات'),
-    ('account', Icons.person_rounded, 'الحساب'),
+    ('account', Icons.person_rounded, 'الحساب والربط'),
+    ('profile_edit', Icons.badge_outlined, 'البيانات الشخصية'),
     ('settings', Icons.settings_rounded, 'الإعدادات'),
   ];
 
