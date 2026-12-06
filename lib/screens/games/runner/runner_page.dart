@@ -184,7 +184,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      if (!_over && _scene != null) _music.start();
+      if (!_over && _scene != null) _music.start(stage: _game.stage);
     } else {
       _music.pause();
     }
@@ -370,7 +370,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
       _scene = scene;
       _play('run');
       _music.loadMuted().then((_) {
-        if (mounted) _music.start();
+        if (mounted) _music.start(stage: _game.stage);
       });
       if (mounted) setState(() => _status = '');
     } catch (e) {
@@ -416,15 +416,17 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
       _appliedStage = -1;
     });
     _play('run');
-    _music.start();
+    _music.start(stage: 0);
   }
 
   void _applyStage(int stage) {
     if (stage == _appliedStage) return;
-    _from = _appliedStage < 0 ? _stages[stage % 4] : _to;
+    final first = _appliedStage < 0;
+    _from = first ? _stages[stage % 4] : _to;
     _to = _stages[stage % 4];
     _stageBlend = _appliedStage < 0 ? 1 : 0;
     _appliedStage = stage;
+    if (!first && !_over) _music.start(stage: stage);
   }
 
   Color _mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
@@ -814,7 +816,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
         OutlinedButton(
           key: const Key('runner_music_toggle'),
           onPressed: () async {
-            await _music.setMuted(!_music.muted);
+            await _music.setMuted(!_music.muted, stage: _game.stage);
             if (mounted) setState(() {});
           },
           child: Text(_music.muted ? 'شغّل الموسيقى' : 'كتم الموسيقى'),
