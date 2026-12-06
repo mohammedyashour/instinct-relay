@@ -43,6 +43,12 @@ class _ChessPageState extends State<ChessPage> {
   String? _lastFrom;
   String? _lastTo;
 
+  /// Temporary on-device diagnostic (remove after the dead-taps bug is
+  /// solved): the last square tap that reached the callback, shown under
+  /// the board. If taps never update this, the callbacks are not firing on
+  /// that build at all.
+  String? _lastTap;
+
   String get _diffKey => _diff.name;
 
   void _newRound() {
@@ -63,6 +69,7 @@ class _ChessPageState extends State<ChessPage> {
   ];
 
   void _tap(String sq) {
+    setState(() => _lastTap = sq); // diagnostic: fires before any guard
     if (_thinking || _g.game_over || _g.turn != ch.Chess.WHITE) return;
     try {
       if (_selected != null) {
@@ -322,6 +329,13 @@ class _ChessPageState extends State<ChessPage> {
               ),
             ),
             const SizedBox(height: 10),
+            if (_lastTap != null)
+              Text(
+                'لمسة: $_lastTap',
+                key: const Key('chess_tap_echo'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.muted, fontSize: 11),
+              ),
             if (_note.isNotEmpty)
               SurfaceCard(
                 child: Text(
