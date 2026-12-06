@@ -211,6 +211,39 @@ class GamesPage extends StatelessWidget {
             ],
           ),
         ),
+        SurfaceCard(
+          key: const Key('games_spike3d'),
+          margin: const EdgeInsets.only(bottom: 10),
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const Spike3dPage())),
+          child: Row(
+            children: [
+              Icon(Icons.view_in_ar_rounded, color: p.amber, size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'تجربة 3D (تجريبي)',
+                      style: TextStyle(
+                        color: p.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'فحص رسوميات الجوال: الثعلب ثلاثي الأبعاد وحركاته',
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_left_rounded, color: p.muted),
+            ],
+          ),
+        ),
         _gameTile(
           context,
           p,
