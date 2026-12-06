@@ -37,6 +37,26 @@ class _Spike3dPageState extends State<Spike3dPage> {
 
   Scene? _scene;
   Node? _fox;
+  vm.Matrix4? _foxBase;
+  double _yaw = 0;
+
+  // Item placement relative to the fox sockets, measured from the real mesh
+  // (head skull top y~0.72, head width ~0.29, eyes y~0.55, face front z~0.18).
+  // Residuals on top of the v2 GLBs (which already bake the designer's drop).
+  // Tunable: move/scale the item node, never the mesh.
+  static final vm.Vector3 capOffset = vm.Vector3(0, -0.08, -0.03);
+  static const double capScale = 1.0;
+  static final vm.Vector3 glassesOffset = vm.Vector3(0, 0, -0.02);
+  static const double glassesScale = 1.0;
+  static const double dragRadiansPerPixel = 0.012;
+
+  void _applyYaw() {
+    final fox = _fox;
+    final base = _foxBase;
+    if (fox == null || base == null) return;
+    fox.localTransform = vm.Matrix4.rotationY(_yaw) * base;
+  }
+
   PerspectiveCamera? _camera;
   String _status = 'جاري تهيئة محرك الـ3D…';
   String? _error;
@@ -99,6 +119,7 @@ class _Spike3dPageState extends State<Spike3dPage> {
       setState(() {
         _scene = scene;
         _fox = fox;
+        _foxBase = fox.localTransform.clone();
         _camera = cam;
         _clipNames = names;
         _status = 'جاهز';
@@ -172,6 +193,14 @@ class _Spike3dPageState extends State<Spike3dPage> {
       }
       if (socket == null) {
         _note('ما لقيت سوكت من: ${socketNames.join(', ')} - ركّبته على الجذر');
+      }
+      if (socket != null) {
+        final off = isCap ? capOffset : glassesOffset;
+        final sc = isCap ? capScale : glassesScale;
+        item.localTransform =
+            vm.Matrix4.translation(off) *
+            item.localTransform *
+            vm.Matrix4.diagonal3Values(sc, sc, sc);
       }
       (socket ?? fox).add(item);
       setState(() => isCap ? _cap = item : _glasses = item);
@@ -280,7 +309,19 @@ class _Spike3dPageState extends State<Spike3dPage> {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: scene != null && cam != null
-                    ? SceneView(scene, camera: cam, onTick: _onTick)
+                    ? GestureDetector(
+                        key: const Key('spike_drag'),
+                        behavior: HitTestBehavior.opaque,
+                        onHorizontalDragUpdate: (d) {
+                          _yaw += d.delta.dx * dragRadiansPerPixel;
+                          _applyYaw();
+                        },
+                        onDoubleTap: () {
+                          _yaw = 0;
+                          _applyYaw();
+                        },
+                        child: SceneView(scene, camera: cam, onTick: _onTick),
+                      )
                     : Center(
                         child: Padding(
                           padding: const EdgeInsets.all(16),
