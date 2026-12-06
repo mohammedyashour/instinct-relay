@@ -1,10 +1,19 @@
 import 'package:chess/chess.dart' as ch;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/game_points.dart';
 import '../../services/games/chess_engine.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui_kit.dart';
+
+/// Engine move on a background isolate: the chess package's move generation
+/// is heavy, so deep searches must never block the UI thread (a frozen page
+/// looks exactly like dead taps). FEN in, SAN out.
+String? _bestMoveFromFen(Map<String, Object> args) {
+  final g = ch.Chess.fromFEN(args['fen']! as String, check_validity: false);
+  return chessBestMove(g, args['depth']! as int);
+}
 
 enum ChessDifficulty { easy, medium, hard }
 
@@ -55,51 +64,61 @@ class _ChessPageState extends State<ChessPage> {
 
   void _tap(String sq) {
     if (_thinking || _g.game_over || _g.turn != ch.Chess.WHITE) return;
-    if (_selected != null) {
-      final cand = _movesForSelected.where((m) => m.toAlgebraic == sq);
-      if (cand.isNotEmpty) {
-        // promotion: auto-queen (pick the queen promotion if offered)
-        final m = cand.firstWhere(
-          (m) => m.promotion == ch.Chess.QUEEN,
-          orElse: () => cand.first,
-        );
-        _playUser(m);
-        return;
+    try {
+      if (_selected != null) {
+        final cand = _movesForSelected.where((m) => m.toAlgebraic == sq);
+        if (cand.isNotEmpty) {
+          // promotion: auto-queen (pick the queen promotion if offered)
+          final m = cand.firstWhere(
+            (m) => m.promotion == ch.Chess.QUEEN,
+            orElse: () => cand.first,
+          );
+          _playUser(m);
+          return;
+        }
       }
-    }
-    final p = _g.get(sq);
-    if (p != null && p.color == ch.Chess.WHITE) {
-      final all = _verboseMoves();
-      setState(() {
-        _selected = sq;
-        _movesForSelected = [
-          for (final m in all)
-            if (m.fromAlgebraic == sq) m,
-        ];
-      });
-    } else {
-      setState(() {
-        _selected = null;
-        _movesForSelected = const [];
-      });
+      final p = _g.get(sq);
+      if (p != null && p.color == ch.Chess.WHITE) {
+        final all = _verboseMoves();
+        setState(() {
+          _selected = sq;
+          _movesForSelected = [
+            for (final m in all)
+              if (m.fromAlgebraic == sq) m,
+          ];
+        });
+      } else {
+        setState(() {
+          _selected = null;
+          _movesForSelected = const [];
+        });
+      }
+    } catch (e) {
+      // Never swallow a tap-path error silently: on release builds an
+      // unthrown-here exception looks exactly like dead taps.
+      setState(() => _note = 'صار خطأ باللمسة: $e');
     }
   }
 
   Future<void> _playUser(ch.Move m) async {
-    setState(() {
-      _g.move({
-        'from': m.fromAlgebraic,
-        'to': m.toAlgebraic,
-        if (m.promotion != null) 'promotion': 'q',
+    try {
+      setState(() {
+        _g.move({
+          'from': m.fromAlgebraic,
+          'to': m.toAlgebraic,
+          if (m.promotion != null) 'promotion': 'q',
+        });
+        _lastFrom = m.fromAlgebraic;
+        _lastTo = m.toAlgebraic;
+        _selected = null;
+        _movesForSelected = const [];
+        _note = '';
       });
-      _lastFrom = m.fromAlgebraic;
-      _lastTo = m.toAlgebraic;
-      _selected = null;
-      _movesForSelected = const [];
-      _note = '';
-    });
-    await _finishIfOver();
-    if (!_g.game_over) await _engineMove();
+      await _finishIfOver();
+      if (!_g.game_over) await _engineMove();
+    } catch (e) {
+      if (mounted) setState(() => _note = 'صار خطأ بالنقلة: $e');
+    }
   }
 
   Future<void> _finishIfOver() async {
@@ -124,7 +143,11 @@ class _ChessPageState extends State<ChessPage> {
     try {
       await Future<void>.delayed(const Duration(milliseconds: 250));
       if (!mounted) return;
-      final san = chessBestMove(_g, _diffDepth[_diffKey] ?? 1);
+      final san = await compute(_bestMoveFromFen, <String, Object>{
+        'fen': _g.fen,
+        'depth': _diffDepth[_diffKey] ?? 1,
+      });
+      if (!mounted) return;
       if (san != null && _g.move(san)) {
         final last = _g.history.last.move;
         setState(() {
@@ -132,6 +155,8 @@ class _ChessPageState extends State<ChessPage> {
           _lastTo = last.toAlgebraic;
         });
       }
+    } catch (e) {
+      if (mounted) setState(() => _note = 'المحرّك تعثّر: $e');
     } finally {
       if (mounted) setState(() => _thinking = false);
     }
@@ -246,6 +271,7 @@ class _ChessPageState extends State<ChessPage> {
                     final isLast = _lastFrom == sq || _lastTo == sq;
                     return GestureDetector(
                       key: Key('chess_cell_$sq'),
+                      behavior: HitTestBehavior.opaque,
                       onTap: () => _tap(sq),
                       child: Container(
                         decoration: BoxDecoration(
