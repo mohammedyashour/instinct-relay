@@ -8,6 +8,7 @@ import 'package:vector_math/vector_math.dart' as vm;
 import '../../../services/game_points.dart';
 import '../../../services/runner_music.dart';
 import '../widgets/game_result_dialog.dart';
+import 'runner_intro.dart';
 import 'runner_logic.dart';
 
 /// Stage look: colors from the designer's stage.html. Crossfaded by lerping.
@@ -97,6 +98,7 @@ class _Cam {
 
 const _foxAsset = 'assets/models/phoenix_fox_hunyuan_rigged_v1.glb';
 const _coinAsset = 'assets/models/item_coin_fox_blockout.glb';
+const _canAsset = 'assets/models/item_spray_can.glb';
 const _hintsKey = 'runner_hints_seen_v1';
 
 /// Tunables for the look and feel, kept together so they are easy to change.
@@ -114,6 +116,13 @@ class RunnerPage extends StatefulWidget {
 
   @override
   State<RunnerPage> createState() => _RunnerPageState();
+}
+
+class _Drop {
+  vm.Vector3 pos = vm.Vector3.zero();
+  vm.Vector3 vel = vm.Vector3.zero();
+  double life = 0;
+  double max = 1;
 }
 
 class _Pool {
@@ -141,6 +150,18 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
   String? _clipName;
 
   late RunnerGame _game;
+
+  // Intro: 0 = not started, 1 = playing, 2 = finished or skipped.
+  int _intro = 0;
+  bool _introAvailable = false;
+  double _introEnd = 3.0;
+  Node? _can;
+  Node? _nozzle;
+  final List<Node> _wall = [];
+  final List<Node> _sprayNodes = [];
+  final List<_Drop> _drops = [];
+  double _sprayCarry = 0;
+  int _wipedShown = 0;
   bool _paused = false;
   bool _over = false;
   bool _showHints = false;
@@ -360,6 +381,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
       final fox = await Node.fromGlbAsset(_foxAsset);
       scene.add(fox);
       _fox = fox;
+      await _buildIntro(scene, fox);
 
       _camera = PerspectiveCamera(
         fovRadiansY: _Cam.fovDeg * math.pi / 180,
@@ -406,6 +428,168 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
     clip.playbackTime = 0;
     clip.play();
     _clipName = name;
+  }
+
+  Future<void> _buildIntro(Scene scene, Node fox) async {
+    try {
+      _introAvailable = fox.findAnimationByName(RunnerIntro.clip) != null;
+      if (!_introAvailable) return;
+      _introEnd = fox.findAnimationByName(RunnerIntro.clip)!.endTime;
+      final paw = fox.getChildByName('socket_paw_R');
+      if (paw == null) {
+        _introAvailable = false;
+        return;
+      }
+      // Spray can on the right paw. Rotated so the nozzle (+Y) points along
+      // the fox's forward axis; measured from the intro_spray clip.
+      final can = await Node.fromGlbAsset(_canAsset);
+      can.localTransform =
+          vm.Matrix4.rotationZ(math.pi / 2) * can.localTransform;
+      can.visible = false;
+      paw.add(can);
+      _can = can;
+      _nozzle = can.getChildByName('socket_nozzle');
+
+      final wallA = _mat(const Color(0xFF8E4B3A), rough: 0.95);
+      final wallB = _mat(const Color(0xFFA85A44), rough: 0.95);
+      for (var c = 0; c < RunnerIntro.cols; c++) {
+        for (var r = 0; r < RunnerIntro.rows; r++) {
+          final n = _boxNode(
+            RunnerIntro.tile * 0.96,
+            RunnerIntro.tile * 0.96,
+            RunnerIntro.tileDepth,
+            RunnerIntro.wallX(c),
+            RunnerIntro.wallY(r),
+            RunnerIntro.wallZ,
+            (c + r).isEven ? wallA : wallB,
+          )..visible = false;
+          scene.add(n);
+          _wall.add(n);
+        }
+      }
+      const colors = [
+        Color(0xFFFF4D6D),
+        Color(0xFF3FA0FF),
+        Color(0xFFFFD43B),
+        Color(0xFF7CFF6B),
+      ];
+      final mats = [for (final c in colors) _mat(c, rough: 0.6)];
+      for (var i = 0; i < 40; i++) {
+        final n = _boxNode(0.07, 0.07, 0.07, 0, 0, 0, mats[i % mats.length])
+          ..visible = false;
+        scene.add(n);
+        _sprayNodes.add(n);
+        _drops.add(_Drop());
+      }
+    } catch (e) {
+      debugPrint('runner intro disabled: $e');
+      _introAvailable = false;
+    }
+  }
+
+  void _startIntro() {
+    _intro = 1;
+    _wipedShown = 0;
+    _can?.visible = true;
+    for (final n in _wall) {
+      n.visible = true;
+    }
+    _play(RunnerIntro.clip, loop: false);
+  }
+
+  void _endIntro() {
+    if (_intro == 2) return;
+    _intro = 2;
+    _can?.visible = false;
+    for (final n in _wall) {
+      n.visible = false;
+    }
+    for (final n in _sprayNodes) {
+      n.visible = false;
+    }
+    for (final d in _drops) {
+      d.life = 0;
+    }
+    // The clip's last frame equals run frame 0, so a hard switch is seamless.
+    _clipName = null;
+    _play('run');
+  }
+
+  void _tickIntro(double dt, Scene scene) {
+    if (_intro == 0) {
+      if (_introAvailable && !_showHints && !_paused) {
+        _startIntro();
+      } else if (!_introAvailable) {
+        _intro = 2;
+      }
+    }
+    if (_intro != 1) return;
+    final clip = _clips[RunnerIntro.clip];
+    if (clip == null) {
+      _endIntro();
+      return;
+    }
+    final t = clip.playbackTime;
+    if (t >= _introEnd - 0.001 || !clip.playing) {
+      _endIntro();
+      return;
+    }
+    // Wall wipe.
+    final order = RunnerIntro.order();
+    final wiped = RunnerIntro.wiped(t);
+    if (wiped != _wipedShown) {
+      for (var i = _wipedShown; i < wiped && i < order.length; i++) {
+        _wall[order[i]].visible = false;
+      }
+      _wipedShown = wiped;
+    }
+    // Spray particles from the nozzle toward the tile being wiped.
+    final nozzle = _nozzle;
+    final aim = RunnerIntro.target(t);
+    if (nozzle != null && aim != null) {
+      final c = aim ~/ RunnerIntro.rows, r = aim % RunnerIntro.rows;
+      final to = vm.Vector3(
+        RunnerIntro.wallX(c),
+        RunnerIntro.wallY(r),
+        RunnerIntro.wallZ - RunnerIntro.tileDepth / 2,
+      );
+      final from = nozzle.globalTransform.getTranslation();
+      _sprayCarry += dt * 70;
+      while (_sprayCarry >= 1) {
+        _sprayCarry -= 1;
+        final i = _drops.indexWhere((d) => d.life <= 0);
+        if (i < 0) break;
+        final dir = to - from;
+        final dist = dir.length;
+        if (dist < 0.05) break;
+        dir.scale(1 / dist);
+        final d = _drops[i];
+        d.pos = from.clone();
+        d.vel = dir * 9.0 +
+            vm.Vector3(
+              (_hash(_frame * 7 + i) - 0.5) * 0.9,
+              (_hash(_frame * 13 + i) - 0.5) * 0.9,
+              0,
+            );
+        d.life = math.min(0.55, dist / 9.0 + 0.05);
+        d.max = d.life;
+      }
+    }
+    for (var i = 0; i < _drops.length; i++) {
+      final d = _drops[i];
+      final n = _sprayNodes[i];
+      if (d.life <= 0) {
+        n.visible = false;
+        continue;
+      }
+      d.life -= dt;
+      d.pos += d.vel * dt;
+      final k = (d.life / d.max).clamp(0.0, 1.0);
+      n.visible = d.life > 0;
+      n.localTransform =
+          vm.Matrix4.translation(d.pos) *
+          vm.Matrix4.diagonal3Values(0.5 + k, 0.5 + k, 0.5 + k);
+    }
   }
 
   void _restart() {
@@ -466,7 +650,8 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
     final coins = _coins;
     if (scene == null || cam == null || fox == null || coins == null) return;
     final g = _game;
-    if (!_paused && !_over && !_showHints) g.update(dt);
+    _tickIntro(dt, scene);
+    if (!_paused && !_over && !_showHints && _intro != 1) g.update(dt);
     final tune = g.tuning;
 
     _applyStage(g.stage);
@@ -482,7 +667,9 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
         vm.Matrix4.translation(vm.Vector3(x, g.y, -g.crashBack)) *
         vm.Matrix4.rotationY(yaw + sideLean) *
         vm.Matrix4.diagonal3Values(1, g.sliding ? 0.9 : 1, 1);
-    if (!g.alive) {
+    if (_intro == 1) {
+      // The intro clip owns the pose until it finishes.
+    } else if (!g.alive) {
       // Ground crash: tumble (stumble clip). Air crash: bounce off, fall
       // (hit clip). Both play once and hold the last frame on the ground.
       _play(g.crashInAir ? 'hit' : 'stumble', loop: false);
@@ -616,6 +803,11 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
 
   void _onPanUpdate(DragUpdateDetails d) {
     if (_swiped || _paused || _over) return;
+    if (_intro == 1) {
+      _swiped = true;
+      _endIntro();
+      return;
+    }
     _dragX += d.delta.dx;
     _dragY += d.delta.dy;
     final ax = _dragX.abs(), ay = _dragY.abs();
