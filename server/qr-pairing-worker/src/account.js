@@ -77,7 +77,7 @@ export class PhoneAccount extends DurableObject {
     const at = Number.isFinite(b.updatedAt) && b.updatedAt >= 0 && b.updatedAt < 4e12 ? Math.floor(b.updatedAt) : Date.now();
     const bind = await this.bindRec();
     if (!bind) return json({ error: "account_required" }, 403); // no writes on the refuse path
-    const r = await this.uidStub(bind.uid).fetch("https://u/wallet", { method: "POST", headers: { "x-internal": "1" }, body: JSON.stringify({ total: b.total, lifetime: b.lifetime, updatedAt: at }) });
+    const r = await this.uidStub(bind.uid).fetch("https://u/wallet", { method: "POST", headers: { "x-internal": "1" }, body: JSON.stringify({ total: b.total, lifetime: b.lifetime, updatedAt: at, coins: b.coins }) });
     return r;
   }
 

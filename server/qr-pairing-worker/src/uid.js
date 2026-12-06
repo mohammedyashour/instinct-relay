@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { json, E404, E400 } from "./util.js";
+import { mergeCoins, okCoinInt } from "./coins.js";
 
 // One DO per Firebase uid: which phone_ids are bound to this account. Max 5 devices per uid.
 // Internal only: every call must carry x-internal: 1 from the worker.
@@ -18,7 +19,14 @@ export class UidIndex extends DurableObject {
       const next = { lifetime: Math.max(cur.lifetime, b.lifetime), spent: Math.max(cur.spent, spent), updatedAt: Math.max(cur.updatedAt, Number(b.updatedAt) || 0) };
       next.spent = Math.min(next.spent, next.lifetime);
       if (next.lifetime !== cur.lifetime || next.spent !== cur.spent || next.updatedAt !== cur.updatedAt) await this.ctx.storage.put("w2", next);
-      return json({ ok: true, total: next.lifetime - next.spent, lifetime: next.lifetime, updatedAt: next.updatedAt });
+      let coins; // coins ledger is additive: old clients omit "coins" and just read it back
+      const curC = (await this.ctx.storage.get("c1")) || { earned: 0, spent: 0 };
+      if (b.coins && okCoinInt(b.coins.earned) && okCoinInt(b.coins.spent)) {
+        const m = mergeCoins(curC, b.coins, Number(this.env?.COIN_SYNC_CAP) > 0 ? Number(this.env.COIN_SYNC_CAP) : undefined);
+        coins = { earned: m.earned, spent: m.spent, total: m.total, clamped: m.clamped };
+        if (m.earned !== curC.earned || m.spent !== curC.spent) await this.ctx.storage.put("c1", { earned: m.earned, spent: m.spent });
+      } else coins = { earned: curC.earned, spent: curC.spent, total: curC.earned - curC.spent, clamped: false };
+      return json({ ok: true, total: next.lifetime - next.spent, lifetime: next.lifetime, updatedAt: next.updatedAt, coins });
     }
     let rec = (await this.ctx.storage.get("r")) || { email: "", phones: [] };
     if (req.method === "GET") return json(rec);

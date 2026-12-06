@@ -35,6 +35,14 @@ DELETE /account also unbinds the phone from its uid index.
 - M2: per-socket limit 30 messages/10 s, then close 1008.
 - wipe/tombstone call storage.deleteAlarm(); long-poll waiters drop their callback on timeout.
 
+## Coins ledger (Dec 6, additive to the wallet route)
+- Same route POST /account/wallet. Optional body field coins:{earned, spent} (ints 0..1e9; absent = coins untouched).
+  Response always carries coins:{earned, spent, total, clamped}. Coins are a separate currency from points: earned by playing
+  games, spent in the store (Cherry Phoenix unlock 1000 coins). No conversion points <-> coins.
+- Merge: earned and spent each max-merge; one sync may raise earned by at most COIN_SYNC_CAP (default 2000, env var),
+  extra is clamped (clamped:true) and arrives on later syncs; spent is capped at earned. Trust-the-phone for now.
+- Stored in the UidIndex DO under key "c1". Pure merge logic: src/coins.js (test/coins.mjs).
+
 ## Points wallet (Dec 6)
 - POST /account/wallet {total, lifetime, updatedAt} (phone-signed; ints 0..1e9, updatedAt ms) ->
   200 {ok, total, lifetime, updatedAt} = authoritative state after merge. 403 {"error":"account_required"}
