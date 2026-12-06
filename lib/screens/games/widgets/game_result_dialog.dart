@@ -25,6 +25,7 @@ class _ThemeData {
     this.ribbonImage,
     this.starImage,
     this.coinsImage,
+    this.sky = false,
   });
 
   final List<Color> winGradient;
@@ -41,6 +42,9 @@ class _ThemeData {
   final String? ribbonImage;
   final String? starImage;
   final String? coinsImage;
+
+  /// Sky-card style (mockup #2): big celebrating fox, clouds, glossy stars.
+  final bool sky;
 }
 
 const _themes = <ResultTheme, _ThemeData>{
@@ -52,6 +56,9 @@ const _themes = <ResultTheme, _ThemeData>{
     glow: Color(0xFFFFF3C4),
     button: Color(0xFF43A047),
     buttonText: Colors.white,
+    heroImage: 'assets/images/fox_celebrate.png',
+    starImage: 'assets/images/fox_star.png',
+    sky: true,
   ),
   ResultTheme.trophy: _ThemeData(
     winGradient: [Color(0xFF0E5C40), Color(0xFF1E8A5F)],
@@ -368,11 +375,379 @@ class _GameResultCardState extends State<_GameResultCard>
     );
   }
 
+  Widget _skyStar(int i, _ThemeData theme) {
+    final lit = i < widget.stars;
+    final size = _perfect || widget.stars == 3 ? (i == 1 ? 84.0 : 68.0) : 62.0;
+    Widget star = Image.asset(
+      theme.starImage!,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+    );
+    if (!lit) {
+      star = Opacity(
+        opacity: 0.7,
+        child: ColorFiltered(
+          colorFilter: const ColorFilter.matrix(<double>[
+            0.2,
+            0.2,
+            0.2,
+            0,
+            20,
+            0.2,
+            0.2,
+            0.2,
+            0,
+            24,
+            0.25,
+            0.25,
+            0.25,
+            0,
+            60,
+            0,
+            0,
+            0,
+            1,
+            0,
+          ]),
+          child: star,
+        ),
+      );
+    }
+    final ms = lit ? 450 + i * 150 : 300 + i * 150;
+    return TweenAnimationBuilder<double>(
+      key: Key('game_result_star_$i'),
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: ms),
+      curve: lit ? Curves.elasticOut : Curves.easeOut,
+      builder: (context, t, child) => Opacity(
+        opacity: lit ? 1 : t.clamp(0.0, 1.0),
+        child: Transform.scale(scale: lit ? t : 0.8 + 0.2 * t, child: child),
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: i == 1 ? 14 : 0),
+        child: star,
+      ),
+    );
+  }
+
+  Widget _skyPointsChip() {
+    return TweenAnimationBuilder<double>(
+      key: const Key('game_result_points'),
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) {
+        final n = (widget.points * t).round();
+        return Transform.scale(
+          scale: 1 + 0.07 * math.sin(t * math.pi),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Container(
+              height: 54,
+              padding: const EdgeInsetsDirectional.only(end: 22),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(27),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFFFE27A), Color(0xFFFFB92E)],
+                ),
+                border: Border.all(color: const Color(0xFFFFE9A8), width: 2),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black26,
+                    blurRadius: 6,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const RadialGradient(
+                        center: Alignment(-0.3, -0.4),
+                        colors: [Color(0xFFFFE066), Color(0xFFF59E0B)],
+                      ),
+                      border: Border.all(
+                        color: const Color(0xFFB7791F),
+                        width: 3,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.pets_rounded,
+                      color: Color(0xFFB7791F),
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: Text(
+                      '\u2066+$n\u2069 نقطة',
+                      style: const TextStyle(
+                        color: Color(0xFF4A2C00),
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSky(bool won, bool draw, _ThemeData theme) {
+    final title = won
+        ? 'مبروك الفوز!'
+        : draw
+        ? 'تعادل!'
+        : 'خسرت هالجولة';
+    final colors = won
+        ? const [Color(0xFF4FB3F6), Color(0xFFBDE8FA), Color(0xFFEAF8FF)]
+        : [
+            Color.lerp(const Color(0xFF4FB3F6), const Color(0xFF8A97A5), 0.6)!,
+            Color.lerp(const Color(0xFFBDE8FA), const Color(0xFFC3CDD6), 0.6)!,
+            const Color(0xFFE4EAF0),
+          ];
+    const navy = Color(0xFF0D3B8E);
+    return Material(
+      color: Colors.transparent,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Container(
+          key: const Key('game_result_dialog'),
+          width: 340,
+          margin: const EdgeInsets.symmetric(horizontal: 24),
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.topCenter,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 104),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: colors,
+                  ),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: Colors.white, width: 3),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black45,
+                      blurRadius: 22,
+                      offset: Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(27),
+                  child: Stack(
+                    children: [
+                      const Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(painter: _SkyPainter()),
+                        ),
+                      ),
+                      if (won)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: AnimatedBuilder(
+                              animation: _confetti,
+                              builder: (context, _) => CustomPaint(
+                                painter: _ConfettiPainter(_confetti.value, 44),
+                              ),
+                            ),
+                          ),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(22, 112, 22, 20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              title,
+                              key: const Key('game_result_title'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: navy,
+                                fontSize: 36,
+                                fontWeight: FontWeight.w900,
+                                height: 1.1,
+                                shadows: [
+                                  Shadow(color: Colors.white, blurRadius: 8),
+                                  Shadow(color: Colors.white, blurRadius: 3),
+                                  Shadow(
+                                    color: Colors.white,
+                                    offset: Offset(1.5, 1.5),
+                                  ),
+                                  Shadow(
+                                    color: Colors.white,
+                                    offset: Offset(-1.5, -1.5),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Semantics(
+                              label: 'حصلت على ${widget.stars} من 3 نجوم',
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      for (var i = 0; i < 3; i++) ...[
+                                        if (i > 0) const SizedBox(width: 6),
+                                        _skyStar(i, theme),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            if (widget.points > 0)
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: _skyPointsChip(),
+                              )
+                            else
+                              const Text(
+                                'جرّب مرة ثانية، بتقدر!',
+                                style: TextStyle(
+                                  color: navy,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            const SizedBox(height: 18),
+                            if (widget.onRematch != null) ...[
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(28),
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Color(0xFF6FD66F),
+                                      Color(0xFF2E9E34),
+                                    ],
+                                  ),
+                                  border: Border.all(
+                                    color: const Color(0xFF1F7A2A),
+                                    width: 2,
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Colors.black26,
+                                      blurRadius: 6,
+                                      offset: Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  height: 54,
+                                  child: TextButton.icon(
+                                    key: const Key('game_result_rematch'),
+                                    onPressed: () {
+                                      Navigator.of(context).pop();
+                                      widget.onRematch!();
+                                    },
+                                    icon: const Icon(
+                                      Icons.refresh_rounded,
+                                      color: Colors.white,
+                                      size: 26,
+                                    ),
+                                    label: const Text(
+                                      'العب مرة ثانية',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 18,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: OutlinedButton(
+                                key: const Key('game_result_close'),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  side: const BorderSide(
+                                    color: Color(0xFF5BB6F5),
+                                    width: 2.5,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(28),
+                                  ),
+                                ),
+                                onPressed: () => Navigator.of(context).pop(),
+                                child: const Text(
+                                  'تم',
+                                  style: TextStyle(
+                                    color: navy,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 18,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              TweenAnimationBuilder<double>(
+                key: const Key('game_result_hero'),
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 700),
+                curve: Curves.elasticOut,
+                builder: (context, t, child) => Transform.scale(
+                  scale: t,
+                  alignment: Alignment.bottomCenter,
+                  child: Opacity(opacity: won ? 1 : 0.7, child: child),
+                ),
+                child: Image.asset(
+                  theme.heroImage!,
+                  height: 196,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final won = widget.outcome == GameOutcome.win;
     final draw = widget.outcome == GameOutcome.draw;
     final theme = _themes[widget.theme]!;
+    if (theme.sky) return _buildSky(won, draw, theme);
     final hasArt = theme.heroImage != null;
     final title = _perfect
         ? 'ممتاز! 3 نجوم'
@@ -716,4 +1091,64 @@ class _ConfettiPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ConfettiPainter old) => old.t != t || old.count != count;
+}
+
+/// Sky card backdrop: sun rays behind the stars and soft clouds, like the
+/// approved mockup #2.
+class _SkyPainter extends CustomPainter {
+  const _SkyPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height * 0.58);
+    // Rays.
+    final ray = Paint()..color = Colors.white.withValues(alpha: 0.16);
+    for (var i = 0; i < 14; i++) {
+      final a0 = i * math.pi / 7;
+      final path = Path()
+        ..moveTo(c.dx, c.dy)
+        ..lineTo(
+          c.dx + math.cos(a0) * size.height,
+          c.dy + math.sin(a0) * size.height,
+        )
+        ..lineTo(
+          c.dx + math.cos(a0 + 0.12) * size.height,
+          c.dy + math.sin(a0 + 0.12) * size.height,
+        )
+        ..close();
+      canvas.drawPath(path, ray);
+    }
+    canvas.drawCircle(
+      c,
+      size.width * 0.45,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFFFF6C0).withValues(alpha: 0.85),
+            const Color(0x00FFF6C0),
+          ],
+        ).createShader(Rect.fromCircle(center: c, radius: size.width * 0.45)),
+    );
+    // Clouds.
+    void cloud(double x, double y, double s) {
+      final p = Paint()..color = Colors.white.withValues(alpha: 0.92);
+      for (final o in const [
+        Offset(0, 0),
+        Offset(26, -12),
+        Offset(52, 0),
+        Offset(24, 8),
+      ]) {
+        canvas.drawCircle(Offset(x + o.dx * s, y + o.dy * s), 20 * s, p);
+      }
+    }
+
+    cloud(-6, size.height * 0.34, 1.1);
+    cloud(size.width - 54, size.height * 0.5, 1.2);
+    cloud(-10, size.height * 0.78, 1.3);
+    cloud(size.width - 70, size.height * 0.92, 1.3);
+    cloud(size.width * 0.35, size.height * 1.0, 1.5);
+  }
+
+  @override
+  bool shouldRepaint(_SkyPainter old) => false;
 }
