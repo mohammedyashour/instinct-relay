@@ -6,6 +6,7 @@ import 'package:instinct_relay/screens/games/rps_page.dart';
 import 'package:instinct_relay/screens/games/trivia_page.dart';
 import 'package:instinct_relay/screens/games/twenty_q_page.dart';
 import 'package:instinct_relay/screens/games/word_chain_page.dart';
+import 'package:instinct_relay/services/game_coins.dart';
 import 'package:instinct_relay/services/game_points.dart';
 import 'package:instinct_relay/services/games/game_brain.dart';
 import 'package:instinct_relay/theme/app_theme.dart';
@@ -13,6 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 Future<GamePoints> mkPoints() async {
   SharedPreferences.setMockInitialValues({});
+  GameCoins.shared.debugReset();
+  await GameCoins.shared.load();
   final p = GamePoints();
   await p.load();
   return p;
@@ -35,7 +38,12 @@ void main() {
     final points = await mkPoints();
     final brain = FakeGameBrain([const GameReply.ok('<<word قمر>>')]);
     await t.pumpWidget(
-      wrap(HangmanPage(points: points, makeBrain: ({String? modelKey, double? temp}) => brain)),
+      wrap(
+        HangmanPage(
+          points: points,
+          makeBrain: ({String? modelKey, double? temp}) => brain,
+        ),
+      ),
     );
     await t.pumpAndSettle();
     expect(find.byKey(const Key('hm_slot_0')), findsOneWidget);
@@ -45,7 +53,7 @@ void main() {
       await t.pumpAndSettle();
     }
     expect(find.textContaining('ربحت! +15'), findsOneWidget);
-    expect(points.total, 15);
+    expect(GameCoins.shared.balance, 15);
     expect(points.winsOf('hangman'), 1);
   });
 
@@ -57,7 +65,12 @@ void main() {
       const GameReply.fail('تعذّر'),
     ]);
     await t.pumpWidget(
-      wrap(HangmanPage(points: points, makeBrain: ({String? modelKey, double? temp}) => brain)),
+      wrap(
+        HangmanPage(
+          points: points,
+          makeBrain: ({String? modelKey, double? temp}) => brain,
+        ),
+      ),
     );
     await t.pumpAndSettle();
     expect(find.textContaining('قائمة محلية'), findsOneWidget);
@@ -74,7 +87,12 @@ void main() {
       const GameReply.ok('still broken'),
     ]);
     await t.pumpWidget(
-      wrap(TriviaPage(points: points, makeBrain: ({String? modelKey, double? temp}) => brain)),
+      wrap(
+        TriviaPage(
+          points: points,
+          makeBrain: ({String? modelKey, double? temp}) => brain,
+        ),
+      ),
     );
     await t.pumpAndSettle();
     expect(find.textContaining('بنك محلي'), findsOneWidget);
@@ -82,7 +100,7 @@ void main() {
     await t.tap(find.byKey(const Key('trivia_opt_0')));
     await t.pump(const Duration(seconds: 1)); // the between-questions delay
     await t.pumpAndSettle();
-    expect(points.total, 5);
+    expect(GameCoins.shared.balance, 5);
     expect(points.winsOf('trivia'), 1);
   });
 
@@ -97,7 +115,10 @@ void main() {
     ]);
     await t.pumpWidget(
       wrap(
-        WordChainPage(points: points, makeBrain: ({String? modelKey, double? temp}) => brain),
+        WordChainPage(
+          points: points,
+          makeBrain: ({String? modelKey, double? temp}) => brain,
+        ),
       ),
     );
     await t.pumpAndSettle();
@@ -105,7 +126,7 @@ void main() {
     await t.tap(find.byKey(const Key('chain_send')));
     await t.pumpAndSettle();
     expect(find.text('هدهد'), findsOneWidget);
-    expect(points.total, 2);
+    expect(GameCoins.shared.balance, 2);
     // wrong starting letter is rejected without calling the model
     await t.enterText(find.byKey(const Key('chain_input')), 'قلم');
     await t.tap(find.byKey(const Key('chain_send')));
@@ -118,7 +139,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('باب'), findsOneWidget);
     expect(brain.calls, 2);
-    expect(points.total, 4);
+    expect(GameCoins.shared.balance, 4);
   });
 
   testWidgets('riddles: bank fallback, local match solves', (t) async {
@@ -129,7 +150,12 @@ void main() {
       const GameReply.fail('x'),
     ]);
     await t.pumpWidget(
-      wrap(RiddlesPage(points: points, makeBrain: ({String? modelKey, double? temp}) => brain)),
+      wrap(
+        RiddlesPage(
+          points: points,
+          makeBrain: ({String? modelKey, double? temp}) => brain,
+        ),
+      ),
     );
     await t.pumpAndSettle();
     expect(find.textContaining('بنك محلي'), findsOneWidget);
@@ -138,7 +164,7 @@ void main() {
     await t.tap(find.byKey(const Key('riddle_check')));
     await t.pumpAndSettle();
     expect(find.textContaining('صحيح! +10'), findsOneWidget);
-    expect(points.total, 10);
+    expect(GameCoins.shared.balance, 10);
   });
 
   testWidgets('rps: user rock beats model scissors', (t) async {
@@ -146,7 +172,12 @@ void main() {
     final points = await mkPoints();
     final brain = FakeGameBrain([const GameReply.ok('<<pick مقص>>')]);
     await t.pumpWidget(
-      wrap(RpsPage(points: points, makeBrain: ({String? modelKey, double? temp}) => brain)),
+      wrap(
+        RpsPage(
+          points: points,
+          makeBrain: ({String? modelKey, double? temp}) => brain,
+        ),
+      ),
     );
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rps_حجرة')));
@@ -163,7 +194,12 @@ void main() {
       const GameReply.ok('<<guess قطة>>'),
     ]);
     await t.pumpWidget(
-      wrap(TwentyQPage(points: points, makeBrain: ({String? modelKey, double? temp}) => brain)),
+      wrap(
+        TwentyQPage(
+          points: points,
+          makeBrain: ({String? modelKey, double? temp}) => brain,
+        ),
+      ),
     );
     await t.pumpAndSettle();
     expect(find.text('هل هو حيوان؟'), findsOneWidget);
@@ -173,6 +209,6 @@ void main() {
     await t.tap(find.byKey(const Key('tq_ans_لا')));
     await t.pumpAndSettle();
     expect(find.textContaining('ربحت! +20'), findsOneWidget);
-    expect(points.total, 20);
+    expect(GameCoins.shared.balance, 20);
   });
 }

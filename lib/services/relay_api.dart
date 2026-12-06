@@ -188,14 +188,18 @@ class RelayApi {
   static Future<Map<String, dynamic>> pointsWalletSync(
     int total,
     int lifetime,
-    int updatedAt,
-  ) async {
+    int updatedAt, {
+    int? coinsEarned,
+    int? coinsSpent,
+  }) async {
     try {
       return _map(
         await _channel.invokeMethod<Object?>('pointsWalletSync', {
           'total': total,
           'lifetime': lifetime,
           'updatedAt': updatedAt,
+          if (coinsEarned != null) 'coinsEarned': coinsEarned,
+          if (coinsSpent != null) 'coinsSpent': coinsSpent,
         }),
       );
     } catch (_) {

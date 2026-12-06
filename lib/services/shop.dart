@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'game_coins.dart';
 import 'game_points.dart';
 
 /// The points shop: game points buy mascot accessories and unlock games.
@@ -18,6 +19,9 @@ class ShopItem {
   final String name;
   final int price;
   final ShopKind kind;
+
+  /// Rarity derived from the coin price (see [rarityForPrice]).
+  ItemRarity get rarity => rarityForPrice(price);
 }
 
 enum ShopKind { accessory, game }
@@ -127,7 +131,7 @@ class ChestTier {
   /// When true, the outfit drop prefers accessories priced 500+.
   final bool preferExpensive;
 
-  /// Rough odds shown on the card, e.g. "50% زي · 35% نقاط · 15% خصم".
+  /// Rough odds shown on the card, e.g. "50% زي · 35% عملات · 15% خصم".
   final String oddsText;
 }
 
@@ -146,7 +150,7 @@ const kChestCatalog = <ChestTier>[
     pointsMax: 350,
     discountPct: 30,
     preferExpensive: false,
-    oddsText: '50% زي عشوائي · 35% نقاط راجعة (100–350) · 15% خصم 30%',
+    oddsText: '50% زي عشوائي · 35% عملات راجعة (100–350) · 15% خصم 30%',
   ),
   ChestTier(
     id: 'chest_treasure',
@@ -160,7 +164,7 @@ const kChestCatalog = <ChestTier>[
     pointsMax: 500,
     discountPct: 50,
     preferExpensive: true,
-    oddsText: '65% زي عشوائي (غالباً غالي) · 25% نقاط (200–500) · 10% خصم 50%',
+    oddsText: '65% زي عشوائي (غالباً غالي) · 25% عملات (200–500) · 10% خصم 50%',
   ),
 ];
 
@@ -259,7 +263,7 @@ class ShopStore extends ChangeNotifier {
   Future<bool> buy(ShopItem item, GamePoints points) async {
     await load();
     if (owned.contains(item.id)) return true;
-    if (!await points.spend(priceFor(item))) return false;
+    if (!await GameCoins.shared.spend(priceFor(item))) return false;
     owned.add(item.id);
     if (item.kind == ShopKind.accessory) worn.add(item.id);
     if (discountPct > 0) discountPct = 0;
@@ -276,7 +280,7 @@ class ShopStore extends ChangeNotifier {
     Random? random,
   }) async {
     await load();
-    if (!await points.spend(tier.price)) return null;
+    if (!await GameCoins.shared.spend(tier.price)) return null;
     final r = random ?? Random();
     final unowned = kShopCatalog
         .where((i) => i.kind == ShopKind.accessory && !owned.contains(i.id))
@@ -293,7 +297,7 @@ class ShopStore extends ChangeNotifier {
         owned.add(reward.item!.id);
         worn.add(reward.item!.id);
       case ChestRewardKind.points:
-        await points.grant(reward.points);
+        await GameCoins.shared.grant(reward.points);
       case ChestRewardKind.discount:
         if (reward.discountPct > discountPct) discountPct = reward.discountPct;
     }

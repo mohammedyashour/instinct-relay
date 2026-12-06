@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../services/game_coins.dart';
 import '../../services/game_points.dart';
 import '../../services/games/game_brain.dart';
 import '../../services/games/game_formats.dart';
@@ -96,7 +97,7 @@ class _RpsPageState extends State<RpsPage> {
       if (_me >= 2) {
         await widget.points.award(kRpsMatchPoints, 'rps');
         if (mounted) {
-          setState(() => _note = 'ربحت المباراة! +$kRpsMatchPoints نقاط');
+          setState(() => _note = 'ربحت المباراة! +$kRpsMatchPoints عملات');
         }
       } else if (mounted) {
         setState(() => _note = 'الموديل ربح المباراة. جرّب مرة ثانية');
@@ -218,7 +219,7 @@ class _RpsPageState extends State<RpsPage> {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              'رصيدك: ${widget.points.total} نقطة',
+              'رصيدك: ${GameCoins.shared.balance} عملة',
               style: TextStyle(color: p.muted, fontSize: 12),
             ),
           ),

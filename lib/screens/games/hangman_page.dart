@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/game_coins.dart';
 import '../../services/game_points.dart';
 import '../../services/games/arabic_text.dart';
 import '../../services/games/game_brain.dart';
@@ -124,7 +125,7 @@ class _HangmanPageState extends State<HangmanPage> {
       _awarded = true;
       await widget.points.award(kHangmanWinPoints, 'hangman');
       if (mounted) {
-        setState(() => _note = 'ربحت! +$kHangmanWinPoints نقطة');
+        setState(() => _note = 'ربحت! +$kHangmanWinPoints عملة');
       }
     } else if (_lost) {
       setState(() => _note = 'خسرت. الكلمة كانت: $_word');
@@ -247,7 +248,7 @@ class _HangmanPageState extends State<HangmanPage> {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              'رصيدك: ${widget.points.total} نقطة',
+              'رصيدك: ${GameCoins.shared.balance} عملة',
               style: TextStyle(color: p.muted, fontSize: 12),
             ),
           ),

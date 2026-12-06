@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'widgets/app_poller.dart';
 import 'widgets/fanak_mascot.dart';
 import 'services/fanak_wardrobe.dart';
+import 'services/game_coins.dart';
 import 'services/wallet_sync.dart';
 import 'screens/account_page.dart';
 import 'screens/auth_page.dart';
@@ -59,6 +60,7 @@ void main() {
   FanakOutfit.instance.load();
   FanakGrowth.instance.load();
   FanakWardrobe.instance.load();
+  GameCoins.shared.load();
   GamePoints.shared.load().then((_) {
     // Points wallet sync (account required; offline or signed-out just keeps the local wallet).
     WalletSyncBridge.instance.configure(
@@ -67,11 +69,21 @@ void main() {
           snap['total'] ?? 0,
           snap['lifetime'] ?? 0,
           DateTime.now().millisecondsSinceEpoch,
+          coinsEarned: snap['coinsEarned'],
+          coinsSpent: snap['coinsSpent'],
         );
         if (r['ok'] != true) return null;
         final t = r['total'], l = r['lifetime'];
         if (t is! num || l is! num) return null;
-        return <String, int>{'total': t.toInt(), 'lifetime': l.toInt()};
+        final c = r['coins'];
+        return <String, int>{
+          'total': t.toInt(),
+          'lifetime': l.toInt(),
+          if (c is Map && c['earned'] is num && c['spent'] is num) ...{
+            'coinsEarned': (c['earned'] as num).toInt(),
+            'coinsSpent': (c['spent'] as num).toInt(),
+          },
+        };
       },
     );
     WalletSyncBridge.instance.syncNow();

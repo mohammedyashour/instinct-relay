@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/fanak_wardrobe.dart';
+import '../services/game_coins.dart';
 import '../services/game_points.dart';
 import '../services/shop.dart';
 import '../theme/app_theme.dart';
@@ -53,6 +54,7 @@ class _PetPageState extends State<PetPage> {
     FanakWardrobe.instance.load();
     ShopStore.instance.load();
     GamePoints.shared.load();
+    GameCoins.shared.load();
     _quoteSeed = DateTime.now().day;
   }
 
@@ -157,7 +159,7 @@ class _PetPageState extends State<PetPage> {
     } else {
       setState(() {
         _statusBanner =
-            'نقاط الألعاب غير كافية ($cost نقطة). يمكنك معاينته مجاناً دائماً!';
+            'عملات الألعاب غير كافية ($cost عملة). يمكنك معاينته مجاناً دائماً!';
       });
     }
   }
@@ -233,7 +235,7 @@ class _PetPageState extends State<PetPage> {
       _previewMood = null;
       _statusBanner = appliedCount > 0
           ? 'تم اعتماد العناصر المفتوحة بنجاح!'
-          : 'العناصر المعاينة لا تزال مقفلة، افتحها بالمستوى أو نقاط الألعاب.';
+          : 'العناصر المعاينة لا تزال مقفلة، افتحها بالمستوى أو عملات الألعاب.';
     });
   }
 
@@ -259,6 +261,7 @@ class _PetPageState extends State<PetPage> {
         FanakOutfit.instance,
         ShopStore.instance,
         GamePoints.shared,
+        GameCoins.shared,
       ]),
       builder: (context, _) {
         final wardrobe = FanakWardrobe.instance;
@@ -428,7 +431,7 @@ class _PetPageState extends State<PetPage> {
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        'متجر النقاط',
+                                        'متجر العملات',
                                         style: TextStyle(
                                           fontWeight: FontWeight.w800,
                                           fontSize: 13.5,
@@ -558,7 +561,7 @@ class _PetPageState extends State<PetPage> {
                 ),
                 const SizedBox(width: 5),
                 Text(
-                  '${GamePoints.shared.total}',
+                  '${GameCoins.shared.balance}',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w900,
@@ -1296,7 +1299,7 @@ class _PetPageState extends State<PetPage> {
                 Text(
                   unlocked
                       ? (free ? 'متاح مجاناً' : 'مفتوح ✓')
-                      : 'المستوى $unlockLevel${pointsCost > 0 ? ' أو $pointsCost نقطة ألعاب' : ''}',
+                      : 'المستوى $unlockLevel${pointsCost > 0 ? ' أو $pointsCost عملة ألعاب' : ''}',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,

@@ -357,7 +357,7 @@ class _GameResultCardState extends State<_GameResultCard>
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      '\u2066+$n\u2069 نقطة',
+                      '\u2066+$n\u2069 عملة',
                       style: const TextStyle(
                         color: Color(0xFFFFE066),
                         fontSize: 24,
@@ -489,7 +489,7 @@ class _GameResultCardState extends State<_GameResultCard>
                   Directionality(
                     textDirection: TextDirection.rtl,
                     child: Text(
-                      '\u2066+$n\u2069 نقطة',
+                      '\u2066+$n\u2069 عملة',
                       style: const TextStyle(
                         color: Color(0xFF4A2C00),
                         fontSize: 24,

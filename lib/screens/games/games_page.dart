@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/agent_model_pick.dart';
+import '../../services/game_coins.dart';
 import '../../services/game_points.dart';
 import '../../services/games/game_brain.dart';
 import '../../theme/app_theme.dart';
@@ -65,12 +66,15 @@ class GamesPage extends StatelessWidget {
                 children: [
                   Icon(Icons.stars_rounded, color: p.amber, size: 18),
                   const SizedBox(width: 6),
-                  Text(
-                    '${points.total}',
-                    style: TextStyle(
-                      color: p.ink,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
+                  ListenableBuilder(
+                    listenable: GameCoins.shared,
+                    builder: (_, _) => Text(
+                      '${GameCoins.shared.balance}',
+                      style: TextStyle(
+                        color: p.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ],
@@ -101,7 +105,7 @@ class GamesPage extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '3 مستويات · الفوز حتى 50 نقطة',
+                      '3 مستويات · الفوز حتى 50 عملة',
                       style: TextStyle(color: p.muted, fontSize: 12),
                     ),
                   ],
@@ -262,7 +266,7 @@ class GamesPage extends StatelessWidget {
           icon: Icons.quiz_rounded,
           color: p.amber,
           title: 'أسئلة ثقافية',
-          subtitle: '5 أسئلة · كل صح +5 نقاط',
+          subtitle: '5 أسئلة · كل صح +5 عملات',
           child: TriviaPage(points: points, makeBrain: makeBrain),
         ),
         _gameTile(
@@ -343,8 +347,8 @@ class GamesPage extends StatelessWidget {
           color: p.amber,
           title: 'لعبة الذاكرة',
           subtitle: ShopStore.instance.isOwned('game_memory')
-              ? 'طابق الأزواج · الفوز 20 نقطة'
-              : 'مقفلة · تُفتح من المتجر بـ 1500 نقطة',
+              ? 'طابق الأزواج · الفوز 20 عملة'
+              : 'مقفلة · تُفتح من المتجر بـ 1500 عملة',
           child: ShopStore.instance.isOwned('game_memory')
               ? MemoryPage(points: points)
               : ShopPage(points: points),
@@ -355,13 +359,13 @@ class GamesPage extends StatelessWidget {
           key: const Key('games_shop'),
           icon: Icons.storefront_rounded,
           color: p.emerald,
-          title: 'متجر النقاط',
-          subtitle: 'بدّل نقاطك بأزياء لفنك وألعاب جديدة',
+          title: 'متجر العملات',
+          subtitle: 'بدّل عملاتك بأزياء لفنك وألعاب جديدة',
           child: ShopPage(points: points),
         ),
         const SizedBox(height: 6),
         Text(
-          'النقاط تنحفظ على جهازك فقط. كل لعبة تشتغل أوفلاين بدون إنترنت.',
+          'العملات تنحفظ على جهازك فقط. كل لعبة تشتغل أوفلاين بدون إنترنت.',
           key: const Key('games_privacy'),
           textAlign: TextAlign.center,
           style: TextStyle(color: p.muted, fontSize: 11.5),

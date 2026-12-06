@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/game_coins.dart';
 import '../services/game_points.dart';
 import '../services/shop.dart';
 import '../widgets/fanak_mascot.dart';
@@ -40,7 +41,7 @@ class _ShopPageState extends State<ShopPage> {
     setState(() {
       _note = ok
           ? 'مبروك! اشتريت ${item.name}'
-          : 'رصيدك ما بيكفي. العب واجمع نقاط أكثر';
+          : 'رصيدك ما بيكفي. العب واجمع عملات أكثر';
     });
     return ok;
   }
@@ -50,7 +51,7 @@ class _ShopPageState extends State<ShopPage> {
     if (!mounted) return;
     if (reward == null) {
       setState(() {
-        _note = 'رصيدك ما بيكفي للصندوق. العب واجمع نقاط أكثر';
+        _note = 'رصيدك ما بيكفي للصندوق. العب واجمع عملات أكثر';
       });
       return;
     }
@@ -68,7 +69,7 @@ class _ShopPageState extends State<ShopPage> {
       builder: (dialogContext) => _ItemPreviewDialog(
         item: item,
         shop: shop,
-        balance: widget.points.total,
+        balance: GameCoins.shared.balance,
         onBuy: () async {
           final ok = await _buy(item);
           if (ok && dialogContext.mounted) {
@@ -87,7 +88,7 @@ class _ShopPageState extends State<ShopPage> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('متجر النقاط', style: TextStyle(color: Colors.white)),
+        title: const Text('متجر العملات', style: TextStyle(color: Colors.white)),
         iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: Container(
@@ -103,7 +104,7 @@ class _ShopPageState extends State<ShopPage> {
             children: [
               const _Clouds(),
               AnimatedBuilder(
-                animation: Listenable.merge([shop, widget.points]),
+                animation: Listenable.merge([shop, widget.points, GameCoins.shared]),
                 builder: (context, _) => ListView(
                   padding: const EdgeInsets.fromLTRB(14, 4, 14, 28),
                   children: [
@@ -154,7 +155,7 @@ class _ShopPageState extends State<ShopPage> {
                       _itemCard(shop, item),
                     const SizedBox(height: 12),
                     const Text(
-                      'كل المشتريات بنقاط التطبيق فقط. لا يوجد شراء بمال حقيقي أبداً.',
+                      'كل المشتريات بعملات التطبيق فقط. لا يوجد شراء بمال حقيقي أبداً.',
                       key: Key('shop_no_money'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white70, fontSize: 11.5),
@@ -210,7 +211,7 @@ class _ShopPageState extends State<ShopPage> {
                       ),
                     ),
                     Text(
-                      '${widget.points.total} نقطة',
+                      '${GameCoins.shared.balance} عملة',
                       key: const Key('shop_balance'),
                       style: const TextStyle(
                         color: Color(0xFF5A3600),
@@ -260,7 +261,7 @@ class _ShopPageState extends State<ShopPage> {
   );
 
   Widget _chestCard(ChestTier tier) {
-    final affordable = widget.points.total >= tier.price;
+    final affordable = GameCoins.shared.balance >= tier.price;
     return Container(
       key: Key('shop_chest_${tier.id}'),
       padding: const EdgeInsets.all(10),
@@ -329,7 +330,7 @@ class _ShopPageState extends State<ShopPage> {
       ],
     ),
     child: Text(
-      '$price نقطة',
+      '$price عملة',
       style: const TextStyle(
         color: Colors.white,
         fontSize: 12.5,
@@ -344,7 +345,7 @@ class _ShopPageState extends State<ShopPage> {
     final wornOn = shop.worn.contains(item.id);
     final discounted = !owned && shop.discountPct > 0;
     final price = shop.priceFor(item);
-    final affordable = widget.points.total >= price;
+    final affordable = GameCoins.shared.balance >= price;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -385,7 +386,7 @@ class _ShopPageState extends State<ShopPage> {
                         )
                       else if (discounted)
                         Text(
-                          '${item.price} ← $price نقطة بخصمك!',
+                          '${item.price} ← $price عملة بخصمك!',
                           style: const TextStyle(
                             color: Color(0xFFE53935),
                             fontSize: 12,
@@ -394,7 +395,7 @@ class _ShopPageState extends State<ShopPage> {
                         )
                       else
                         Text(
-                          '$price نقطة · اضغط للمعاينة',
+                          '$price عملة · اضغط للمعاينة',
                           style: const TextStyle(
                             color: Color(0xFF6B6B6B),
                             fontSize: 12,
@@ -455,7 +456,7 @@ class _ShopPageState extends State<ShopPage> {
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                            'باقي ${price - widget.points.total}',
+                            'باقي ${price - GameCoins.shared.balance}',
                             style: const TextStyle(
                               color: Color(0xFFE53935),
                               fontSize: 11.5,
@@ -546,14 +547,14 @@ class _ItemPreviewDialog extends StatelessWidget {
           const SizedBox(height: 10),
           if (!owned) ...[
             Text(
-              'السعر: $price نقطة',
+              'السعر: $price عملة',
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 4),
             Text(
               affordable
                   ? 'رصيدك يكفي ✅'
-                  : 'باقي ${price - balance} نقطة لتقدر تشتريه',
+                  : 'باقي ${price - balance} عملة لتقدر تشتريه',
               key: const Key('shop_preview_state'),
               style: TextStyle(
                 fontSize: 12.5,
@@ -613,7 +614,7 @@ class _ChestRewardDialog extends StatelessWidget {
         '',
         'طلعلك ${reward.item!.name}! لبسناه لفنك فوراً',
       ),
-      ChestRewardKind.points => ('', 'رجعلك ${reward.points} نقطة!'),
+      ChestRewardKind.points => ('', 'رجعلك ${reward.points} عملة!'),
       ChestRewardKind.discount => (
         '',
         'ربحت خصم ${reward.discountPct}% على مشتريتك الجاية!',

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:instinct_relay/services/game_coins.dart';
 import 'package:instinct_relay/services/game_points.dart';
 import 'package:instinct_relay/services/shop.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,17 +7,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   test('spend fails when short and deducts when enough', () async {
     SharedPreferences.setMockInitialValues({});
+    GameCoins.shared.debugReset();
     final p = GamePoints();
     await p.load();
-    expect(await p.spend(100), isFalse);
-    await p.award(500, 'test');
-    expect(await p.spend(300), isTrue);
-    expect(p.total, 200);
-    expect(await p.spend(201), isFalse);
+    expect(await GameCoins.shared.spend(100), isFalse);
+    await GameCoins.shared.grant(500);
+    expect(await GameCoins.shared.spend(300), isTrue);
+    expect(GameCoins.shared.balance, 200);
+    expect(await GameCoins.shared.spend(201), isFalse);
   });
 
   test('buy persists ownership and refuses without balance', () async {
     SharedPreferences.setMockInitialValues({});
+    GameCoins.shared.debugReset();
     final shop = ShopStore.instance;
     shop.owned.clear();
     shop.worn.clear();
@@ -24,9 +27,9 @@ void main() {
     await p.load();
     final cap = kShopCatalog.firstWhere((i) => i.id == 'acc_cap');
     expect(await shop.buy(cap, p), isFalse); // no points
-    await p.award(400, 'test');
+    await GameCoins.shared.grant(400);
     expect(await shop.buy(cap, p), isTrue);
-    expect(p.total, 0);
+    expect(GameCoins.shared.balance, 0);
     expect(shop.isOwned('acc_cap'), isTrue);
     expect(shop.wornPainterIds, contains(11)); // worn by default
     // a fresh load keeps the purchase
@@ -86,6 +89,7 @@ void main() {
 
   test('buyChest spends, applies reward, and refuses when short', () async {
     SharedPreferences.setMockInitialValues({});
+    GameCoins.shared.debugReset();
     final shop = ShopStore.instance;
     shop.owned.clear();
     shop.worn.clear();
@@ -94,15 +98,15 @@ void main() {
     await p.load();
     final tier = kChestCatalog.first;
     expect(await shop.buyChest(tier, p), isNull); // no points
-    await p.award(1000, 'test');
+    await GameCoins.shared.grant(1000);
     final reward = await shop.buyChest(tier, p);
     expect(reward, isNotNull);
-    expect(p.total, greaterThanOrEqualTo(650)); // spent 350, maybe got some back
+    expect(GameCoins.shared.balance, greaterThanOrEqualTo(650)); // spent 350, maybe got some back
     switch (reward!.kind) {
       case ChestRewardKind.outfit:
         expect(shop.isOwned(reward.item!.id), isTrue);
       case ChestRewardKind.points:
-        expect(p.total, 650 + reward.points);
+        expect(GameCoins.shared.balance, 650 + reward.points);
       case ChestRewardKind.discount:
         expect(shop.discountPct, reward.discountPct);
     }
@@ -110,21 +114,22 @@ void main() {
 
   test('chest discount lowers the next buy and is consumed', () async {
     SharedPreferences.setMockInitialValues({});
+    GameCoins.shared.debugReset();
     final shop = ShopStore.instance;
     shop.owned.clear();
     shop.worn.clear();
     shop.discountPct = 50;
     final p = GamePoints();
     await p.load();
-    await p.award(1000, 'test');
+    await GameCoins.shared.grant(1000);
     final cap = kShopCatalog.firstWhere((i) => i.id == 'acc_cap'); // 400
     expect(shop.priceFor(cap), 200);
     expect(await shop.buy(cap, p), isTrue);
-    expect(p.total, 800);
+    expect(GameCoins.shared.balance, 800);
     expect(shop.discountPct, 0);
     // next buy is full price again
     final scarf = kShopCatalog.firstWhere((i) => i.id == 'acc_scarf'); // 500
     expect(await shop.buy(scarf, p), isTrue);
-    expect(p.total, 300);
+    expect(GameCoins.shared.balance, 300);
   });
 }

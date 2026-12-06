@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/game_coins.dart';
 import '../../services/game_points.dart';
 import '../../services/games/arabic_text.dart';
 import '../../services/games/game_brain.dart';
@@ -134,7 +135,7 @@ class _WordChainPageState extends State<WordChainPage> {
     if (mounted) {
       setState(() {
         _note =
-            'ما في كلمة تبدأ بـ«$letter» — ربحت الجولة! +$kChainRoundPoints نقطة';
+            'ما في كلمة تبدأ بـ«$letter» — ربحت الجولة! +$kChainRoundPoints عملة';
       });
     }
   }
@@ -256,7 +257,7 @@ class _WordChainPageState extends State<WordChainPage> {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              'رصيدك: ${widget.points.total} نقطة',
+              'رصيدك: ${GameCoins.shared.balance} عملة',
               style: TextStyle(color: p.muted, fontSize: 12),
             ),
           ),
