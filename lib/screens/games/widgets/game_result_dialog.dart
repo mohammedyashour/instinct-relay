@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -19,15 +20,18 @@ Future<void> showGameResult(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'result',
-    barrierColor: Colors.black54,
+    barrierColor: Colors.black.withValues(alpha: 0.72),
     transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (context, _, _) => Center(
-      child: _GameResultCard(
-        outcome: outcome,
-        stars: stars,
-        points: points,
-        gameEmoji: gameEmoji,
-        onRematch: onRematch,
+    pageBuilder: (context, _, _) => BackdropFilter(
+      filter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+      child: Center(
+        child: _GameResultCard(
+          outcome: outcome,
+          stars: stars,
+          points: points,
+          gameEmoji: gameEmoji,
+          onRematch: onRematch,
+        ),
       ),
     ),
     transitionBuilder: (context, anim, _, child) => ScaleTransition(
