@@ -475,9 +475,9 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
     // Fox.
     final x = g.lanePos * tune.laneWidth;
     final sideLean = (g.targetLane - g.lanePos) * 0.25;
-    // Verified on device: the fox GLB already faces away from the chase
-    // camera at yaw 0 (the old default of pi made him run facing it).
-    const yaw = 0.0;
+    // The GLB face is +Z; flutter_scene mirrors Z on import, so the face points
+    // at the chase camera (z<0) at yaw 0. yaw pi = back to camera, running away.
+    const yaw = math.pi;
     fox.localTransform =
         vm.Matrix4.translation(vm.Vector3(x, g.y, -g.crashBack)) *
         vm.Matrix4.rotationY(yaw + sideLean) *
