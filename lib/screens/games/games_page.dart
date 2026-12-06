@@ -19,6 +19,7 @@ import 'twenty_q_page.dart';
 import 'word_chain_page.dart';
 import 'xo_nearby_page.dart';
 import 'xo_page.dart';
+import '../sound_check_page.dart';
 
 /// The games lobby: play against the installed on-device models, offline.
 class GamesPage extends StatelessWidget {
@@ -160,6 +161,39 @@ class GamesPage extends StatelessWidget {
                     ),
                     Text(
                       'فينكس ينادي وأنت تشطب · ستايل Bingo Blitz',
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_left_rounded, color: p.muted),
+            ],
+          ),
+        ),
+        SurfaceCard(
+          key: const Key('games_sound_check'),
+          margin: const EdgeInsets.only(bottom: 10),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SoundCheckPage()),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.volume_up_rounded, color: p.indigo, size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'فحص الأصوات',
+                      style: TextStyle(
+                        color: p.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'جرّب كل صوت: رقصات، ألعاب، ومسار المنبّه',
                       style: TextStyle(color: p.muted, fontSize: 12),
                     ),
                   ],
