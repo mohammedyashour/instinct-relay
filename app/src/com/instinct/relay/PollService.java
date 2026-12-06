@@ -200,10 +200,10 @@ public class PollService extends Service {
         PendingIntent pi = PendingIntent.getActivity(ctx, 0, new Intent(ctx, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, ch) : new Notification.Builder(ctx);
         b.setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
-         .setSmallIcon(android.R.drawable.stat_notify_chat).setContentIntent(pi).setAutoCancel(true);
+         .setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F).setContentIntent(pi).setAutoCancel(true);
         if (settings(ctx).getInt("lock_mode", 0) > 0) {
             Notification.Builder pb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, ch) : new Notification.Builder(ctx);
-            pb.setContentTitle("Instinct").setContentText("إشعار جديد").setSmallIcon(android.R.drawable.stat_notify_chat);
+            pb.setContentTitle("Instinct").setContentText("إشعار جديد").setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F);
             b.setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(pb.build());
         }
         if (quiet) {
@@ -262,7 +262,7 @@ public class PollService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         b.setContentTitle("Instinct Relay")
          .setContentText("بستنى أوامر إنستينكت")
-         .setSmallIcon(android.R.drawable.stat_notify_sync)
+         .setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F)
          .setContentIntent(pi)
          .setOngoing(true);
         try { startForeground(1, b.build()); } catch (Throwable e) { CrashLog.record(this, "start foreground", e); }
@@ -482,7 +482,7 @@ public class PollService extends Service {
             }
             PendingIntent pi = PendingIntent.getActivity(ctx, 99, ai, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "alarm") : new Notification.Builder(ctx);
-            b.setContentTitle(alarmReason).setContentText("اضغط لفتح شاشة الإيقاف").setSmallIcon(android.R.drawable.stat_notify_chat)
+            b.setContentTitle(alarmReason).setContentText("اضغط لفتح شاشة الإيقاف").setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F)
              .setCategory(Notification.CATEGORY_ALARM).setOngoing(true).setContentIntent(pi).setFullScreenIntent(pi, true)
              .setVisibility(Notification.VISIBILITY_PUBLIC);
             nm.notify(99, b.build());
@@ -540,7 +540,7 @@ public class PollService extends Service {
             PendingIntent pi = PendingIntent.getActivity(ctx, 98, new Intent(ctx, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "fail") : new Notification.Builder(ctx);
             b.setContentTitle("أمر ما تنفّذ").setContentText(st).setStyle(new Notification.BigTextStyle().bigText(st))
-             .setSmallIcon(android.R.drawable.stat_notify_error).setContentIntent(pi).setAutoCancel(true);
+             .setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F).setContentIntent(pi).setAutoCancel(true);
             nm.notify(98, b.build());
         } catch (Exception ignored) {}
     }
@@ -671,7 +671,7 @@ public class PollService extends Service {
             action.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             PendingIntent pi = PendingIntent.getActivity(ctx, (int) (System.currentTimeMillis() % 100000), action, PendingIntent.FLAG_IMMUTABLE);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "msg") : new Notification.Builder(ctx);
-            b.setContentTitle(title).setContentText(text).setSmallIcon(android.R.drawable.stat_notify_chat).setContentIntent(pi).setAutoCancel(true);
+            b.setContentTitle(title).setContentText(text).setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F).setContentIntent(pi).setAutoCancel(true);
             nm.notify((int) (System.currentTimeMillis() % 100000) + 10, b.build());
         } catch (Exception ignored) {}
     }
@@ -992,7 +992,7 @@ public class PollService extends Service {
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("alarm", "Alarm screen", NotificationManager.IMPORTANCE_HIGH));
             PendingIntent pi = PendingIntent.getActivity(ctx, 97, ci, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "alarm") : new Notification.Builder(ctx);
-            b.setContentTitle("جاري الاتصال").setContentText("إنستينكت بيتصل").setSmallIcon(android.R.drawable.stat_notify_chat)
+            b.setContentTitle("جاري الاتصال").setContentText("إنستينكت بيتصل").setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F)
              .setCategory(Notification.CATEGORY_CALL).setContentIntent(pi).setFullScreenIntent(pi, true).setAutoCancel(true);
             nm.notify(97, b.build());
         } catch (Exception ignored) {}

@@ -146,7 +146,7 @@ public class PhoenixService extends Service {
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("phoenix_tap", "Phoenix start", NotificationManager.IMPORTANCE_HIGH));
             PendingIntent pi = PendingIntent.getActivity(ctx, 4, new Intent(ctx, PhoenixActivity.class).putExtra("auto", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "phoenix_tap") : new Notification.Builder(ctx);
-            b.setContentTitle("فينكس متوقف").setContentText("اضغط مرة وحدة وبرجع أسمعك").setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentIntent(pi).setAutoCancel(true);
+            b.setContentTitle("فينكس متوقف").setContentText("اضغط مرة وحدة وبرجع أسمعك").setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F).setContentIntent(pi).setAutoCancel(true);
             nm.notify(100, b.build());
         } catch (Throwable ignored) {}
     }
@@ -158,7 +158,7 @@ public class PhoenixService extends Service {
         PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, PhoenixService.class).setAction(ACT_STOP), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent open = PendingIntent.getActivity(this, 3, new Intent(this, PhoenixActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "phoenix") : new Notification.Builder(this);
-        b.setContentTitle("فينكس بيسمعك").setContentText("قول «هاي فينكس» أو اضغط اسأل الآن").setSmallIcon(android.R.drawable.ic_btn_speak_now)
+        b.setContentTitle("فينكس بيسمعك").setContentText("قول «هاي فينكس» أو اضغط اسأل الآن").setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F)
          .setOngoing(true).setContentIntent(open)
          .addAction(new Notification.Action.Builder(null, "اسأل الآن", ask).build())
          .addAction(new Notification.Action.Builder(null, "إيقاف", stop).build());
