@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../services/game_points.dart';
 import '../services/shop.dart';
 import '../widgets/fanak_mascot.dart';
+import '../widgets/shop_item_icon.dart';
 import 'games/memory_page.dart';
 
 /// Points shop: spend points from the ONE shared wallet (games + habits +
@@ -118,7 +119,9 @@ class _ShopPageState extends State<ShopPage> {
                             color: Colors.white,
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            shadows: [Shadow(color: Colors.black26, blurRadius: 2)],
+                            shadows: [
+                              Shadow(color: Colors.black26, blurRadius: 2),
+                            ],
                           ),
                         ),
                       ),
@@ -285,7 +288,11 @@ class _ShopPageState extends State<ShopPage> {
           Text(
             tier.oddsText,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFF6B6B6B), fontSize: 10.5, height: 1.35),
+            style: const TextStyle(
+              color: Color(0xFF6B6B6B),
+              fontSize: 10.5,
+              height: 1.35,
+            ),
           ),
           const SizedBox(height: 8),
           _priceBall(tier.price),
@@ -353,13 +360,7 @@ class _ShopPageState extends State<ShopPage> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(
               children: [
-                _GlossyDot(
-                  color: item.kind == ShopKind.accessory
-                      ? const Color(0xFF66BB6A)
-                      : const Color(0xFFAB47BC),
-                  size: 40,
-                  child: item.kind == ShopKind.accessory ? '🧢' : '🎮',
-                ),
+                ShopItemIcon(itemId: item.id, size: 48),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -377,7 +378,10 @@ class _ShopPageState extends State<ShopPage> {
                       if (owned)
                         const Text(
                           'عندك ياه · اضغط للمعاينة',
-                          style: TextStyle(color: Color(0xFF6B6B6B), fontSize: 12),
+                          style: TextStyle(
+                            color: Color(0xFF6B6B6B),
+                            fontSize: 12,
+                          ),
                         )
                       else if (discounted)
                         Text(
@@ -604,7 +608,7 @@ class _ChestRewardDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (emoji, text) = switch (reward.kind) {
+    final (_, text) = switch (reward.kind) {
       ChestRewardKind.outfit => (
         '🎉',
         'طلعلك ${reward.item!.name}! لبسناه لفنك فوراً',
@@ -626,8 +630,16 @@ class _ChestRewardDialog extends StatelessWidget {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(emoji, style: const TextStyle(fontSize: 44)),
-          const SizedBox(height: 8),
+          ShopItemIcon(
+            key: const Key('chest_reward_icon'),
+            itemId: switch (reward.kind) {
+              ChestRewardKind.outfit => reward.item!.id,
+              ChestRewardKind.points => 'coins',
+              ChestRewardKind.discount => 'discount',
+            },
+            size: 96,
+          ),
+          const SizedBox(height: 10),
           Text(
             text,
             key: const Key('chest_reward_text'),
