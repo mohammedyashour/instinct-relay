@@ -21,6 +21,7 @@ import 'xo_nearby_page.dart';
 import 'xo_page.dart';
 import '../sound_check_page.dart';
 import '../spike3d_page.dart';
+import 'runner/runner_page.dart';
 
 /// The games lobby: play against the installed on-device models, offline.
 class GamesPage extends StatelessWidget {
@@ -179,6 +180,72 @@ class GamesPage extends StatelessWidget {
           ),
         ),
         SurfaceCard(
+          key: const Key('games_runner'),
+          margin: const EdgeInsets.only(bottom: 10),
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const RunnerPage())),
+          child: Row(
+            children: [
+              Icon(Icons.directions_run_rounded, color: p.indigo, size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'جري فينكس 3D',
+                      style: TextStyle(
+                        color: p.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '٣ مسارات · اقفز وانزلق واجمع العملات',
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_left_rounded, color: p.muted),
+            ],
+          ),
+        ),
+        SurfaceCard(
+          key: const Key('games_char_viewer'),
+          margin: const EdgeInsets.only(bottom: 10),
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const Spike3dPage())),
+          child: Row(
+            children: [
+              Icon(Icons.threed_rotation_rounded, color: p.indigo, size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'عارض الشخصية 3D',
+                      style: TextStyle(
+                        color: p.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'دوّر فينكس وجرّب القبعة والنظارة والشال',
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_left_rounded, color: p.muted),
+            ],
+          ),
+        ),
+        SurfaceCard(
           key: const Key('games_sound_check'),
           margin: const EdgeInsets.only(bottom: 10),
           onTap: () => Navigator.of(context).push(
@@ -202,39 +269,6 @@ class GamesPage extends StatelessWidget {
                     ),
                     Text(
                       'جرّب كل صوت: رقصات، ألعاب، ومسار المنبّه',
-                      style: TextStyle(color: p.muted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_left_rounded, color: p.muted),
-            ],
-          ),
-        ),
-        SurfaceCard(
-          key: const Key('games_spike3d'),
-          margin: const EdgeInsets.only(bottom: 10),
-          onTap: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const Spike3dPage())),
-          child: Row(
-            children: [
-              Icon(Icons.view_in_ar_rounded, color: p.amber, size: 26),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'تجربة 3D (تجريبي)',
-                      style: TextStyle(
-                        color: p.ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      'فحص رسوميات الجوال: الثعلب ثلاثي الأبعاد وحركاته',
                       style: TextStyle(color: p.muted, fontSize: 12),
                     ),
                   ],

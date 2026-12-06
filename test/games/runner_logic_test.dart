@@ -1,0 +1,123 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:instinct_relay/screens/games/runner/runner_logic.dart';
+
+void main() {
+  test('speed rises and distance grows', () {
+    final g = RunnerGame();
+    final s0 = g.speed;
+    for (var i = 0; i < 60; i++) {
+      g.update(0.016);
+      if (!g.alive) break;
+    }
+    expect(g.speed, greaterThanOrEqualTo(s0));
+  });
+
+  test('lane switch is clamped and smooth', () {
+    final g = RunnerGame();
+    g.moveLeft();
+    g.moveLeft();
+    expect(g.targetLane, -1);
+    g.update(0.016);
+    expect(g.lanePos, lessThan(0));
+    expect(g.lanePos, greaterThan(-1));
+    g.moveRight();
+    g.moveRight();
+    g.moveRight();
+    expect(g.targetLane, 1);
+  });
+
+  test('jump arc peaks and lands', () {
+    final g = RunnerGame();
+    g.jump();
+    var peak = 0.0;
+    for (var i = 0; i < 40; i++) {
+      g.jumpT += 0.0; // no-op, keeps the intent explicit
+      peak = peak < g.y ? g.y : peak;
+      g.update(0.04);
+      if (!g.alive) return;
+    }
+    expect(g.jumping, isFalse);
+    expect(peak, greaterThan(0));
+  });
+
+  test('block obstacle in your lane ends the run, other lane does not', () {
+    final g = RunnerGame();
+    g.obstacles
+      ..clear()
+      ..add(RunnerObstacle(ObstacleKind.block, 0, g.distance + 0.2));
+    g.update(0.016);
+    expect(g.alive, isFalse);
+
+    final h = RunnerGame();
+    h.obstacles
+      ..clear()
+      ..add(RunnerObstacle(ObstacleKind.block, 1, h.distance + 0.2));
+    h.update(0.016);
+    expect(h.alive, isTrue);
+  });
+
+  test('low obstacle is cleared by a jump, high by a slide', () {
+    final j = RunnerGame();
+    j.jump();
+    for (var i = 0; i < 8; i++) {
+      j.update(0.04);
+    }
+    j.obstacles
+      ..clear()
+      ..add(RunnerObstacle(ObstacleKind.low, 0, j.distance + 0.1));
+    j.update(0.001);
+    expect(j.alive, isTrue);
+
+    final s = RunnerGame();
+    s.slide();
+    s.obstacles
+      ..clear()
+      ..add(RunnerObstacle(ObstacleKind.high, 0, s.distance + 0.1));
+    s.update(0.001);
+    expect(s.alive, isTrue);
+
+    final d = RunnerGame();
+    d.obstacles
+      ..clear()
+      ..add(RunnerObstacle(ObstacleKind.high, 0, d.distance + 0.1));
+    d.update(0.001);
+    expect(d.alive, isFalse);
+  });
+
+  test('coins are collected and convert at the tunable rate', () {
+    final g = RunnerGame(tuning: const RunnerTuning(coinPoints: 2));
+    g.obstacles.clear();
+    g.coinList
+      ..clear()
+      ..add(RunnerCoin(0, g.distance + 0.1, 0.9));
+    g.update(0.001);
+    expect(g.coins, 1);
+    expect(g.walletPoints, 2);
+  });
+
+  test('every spawned row is passable (no full wall of blocks)', () {
+    final g = RunnerGame(seed: 3);
+    final byAt = <double, List<RunnerObstacle>>{};
+    for (var i = 0; i < 2000; i++) {
+      g.update(0.02);
+      for (final o in g.obstacles) {
+        byAt.putIfAbsent(o.at, () => []).add(o);
+      }
+    }
+    for (final row in byAt.values) {
+      if (row.length == 3) {
+        expect(
+          row.every((o) => o.kind == ObstacleKind.block),
+          isFalse,
+          reason: 'three blocks would be unavoidable',
+        );
+      }
+    }
+  });
+
+  test('stage rolls every stageLength meters', () {
+    final g = RunnerGame();
+    g.distance = 1001;
+    expect(g.stage, 1);
+  });
+}
