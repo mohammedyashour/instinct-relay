@@ -7,7 +7,10 @@ import '../../theme/app_theme.dart';
 import '../../widgets/ui_kit.dart';
 import 'bingo_page.dart';
 import 'chess_page.dart';
+import '../shop_page.dart';
+import '../../services/shop.dart';
 import 'dama_page.dart';
+import 'memory_page.dart';
 import 'hangman_page.dart';
 import 'riddles_page.dart';
 import 'rps_page.dart';
@@ -209,6 +212,30 @@ class GamesPage extends StatelessWidget {
           title: 'ضاما',
           subtitle: 'قواعد كاملة · محرّك محلي بدون موديل',
           child: DamaPage(points: points),
+        ),
+        _gameTile(
+          context,
+          p,
+          key: const Key('games_memory'),
+          icon: Icons.extension_rounded,
+          color: p.amber,
+          title: 'لعبة الذاكرة',
+          subtitle: ShopStore.instance.isOwned('game_memory')
+              ? 'طابق الأزواج · الفوز 20 نقطة'
+              : 'مقفلة · تُفتح من المتجر بـ 1500 نقطة',
+          child: ShopStore.instance.isOwned('game_memory')
+              ? MemoryPage(points: points)
+              : ShopPage(points: points),
+        ),
+        _gameTile(
+          context,
+          p,
+          key: const Key('games_shop'),
+          icon: Icons.storefront_rounded,
+          color: p.emerald,
+          title: 'متجر النقاط',
+          subtitle: 'بدّل نقاطك بأزياء لفنك وألعاب جديدة',
+          child: ShopPage(points: points),
         ),
         const SizedBox(height: 6),
         Text(

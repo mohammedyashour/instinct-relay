@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/shop.dart';
+
 enum FanakMood { happy, cheer, sad, sleepy }
 
 abstract final class FanakProgression {
@@ -84,7 +86,8 @@ abstract final class FanakProgression {
     DateTime? now,
   }) {
     final time = now ?? DateTime.now();
-    if (completedToday >= totalHabits && totalHabits > 0) return FanakMood.cheer;
+    if (completedToday >= totalHabits && totalHabits > 0)
+      return FanakMood.cheer;
     if (time.hour >= 23 || time.hour < 5) return FanakMood.sleepy;
     return FanakMood.happy;
   }
@@ -131,8 +134,10 @@ class FanakOutfit extends ChangeNotifier {
   bool isOn(int item) => !_off.contains(item);
 
   /// Items that are visible at [level].
-  Set<int> worn(int level) =>
-      {for (final i in items) if (i <= level && !_off.contains(i)) i};
+  Set<int> worn(int level) => {
+    for (final i in items)
+      if (i <= level && !_off.contains(i)) i,
+  };
 
   Future<void> load() async {
     try {
@@ -148,8 +153,10 @@ class FanakOutfit extends ChangeNotifier {
     if (!_off.remove(item)) _off.add(item);
     notifyListeners();
     try {
-      (await SharedPreferences.getInstance())
-          .setStringList(_key, _off.map((e) => '$e').toList());
+      (await SharedPreferences.getInstance()).setStringList(
+        _key,
+        _off.map((e) => '$e').toList(),
+      );
     } catch (_) {}
   }
 }
@@ -210,6 +217,7 @@ class _FanakMascotState extends State<FanakMascot>
   @override
   void initState() {
     super.initState();
+    ShopStore.instance.load();
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2800),
@@ -242,7 +250,10 @@ class _FanakMascotState extends State<FanakMascot>
       );
     }
     return ListenableBuilder(
-      listenable: Listenable.merge([FanakOutfit.instance, FanakGrowth.instance]),
+      listenable: Listenable.merge([
+        FanakOutfit.instance,
+        FanakGrowth.instance,
+      ]),
       builder: (context, _) => _paint(
         context,
         FanakOutfit.instance.worn(FanakProgression.levelOf(widget.points)),
@@ -265,6 +276,9 @@ class _FanakMascotState extends State<FanakMascot>
                   level: level,
                   growth: growth,
                   outfit: outfit,
+                  shopWorn: widget.useOutfit
+                      ? ShopStore.instance.wornPainterIds
+                      : null,
                   breath: 0.5,
                 ),
               )
@@ -280,6 +294,9 @@ class _FanakMascotState extends State<FanakMascot>
                         level: level,
                         growth: growth,
                         outfit: outfit,
+                        shopWorn: widget.useOutfit
+                            ? ShopStore.instance.wornPainterIds
+                            : null,
                         breath: eased,
                       ),
                     ),
@@ -298,6 +315,7 @@ class _FanakPainter extends CustomPainter {
     required this.breath,
     this.growth = 1.0,
     this.outfit,
+    this.shopWorn,
   });
 
   final FanakMood mood;
@@ -306,8 +324,13 @@ class _FanakPainter extends CustomPainter {
   final double growth;
   final Set<int>? outfit;
 
+  /// Shop-bought accessory painter ids (10-14) currently worn.
+  final Set<int>? shopWorn;
+
   bool shows(int item) =>
       level >= item && (outfit == null || outfit!.contains(item));
+
+  bool shopShows(int id) => shopWorn?.contains(id) ?? false;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -354,6 +377,24 @@ class _FanakPainter extends CustomPainter {
     canvas.translate(100, 196);
     canvas.scale(bodyK);
     canvas.translate(-100, -196);
+
+    // Shop backpack behind body
+    if (shopShows(14)) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTRB(50, 118, 84, 178),
+          const Radius.circular(12),
+        ),
+        fill(const Color(0xFF3D5A80)),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTRB(56, 128, 84, 150),
+          const Radius.circular(8),
+        ),
+        fill(const Color(0xFF98C1D9)),
+      );
+    }
 
     // Level 5+ cape behind body
     if (shows(5)) {
@@ -412,6 +453,39 @@ class _FanakPainter extends CustomPainter {
       );
     }
 
+    // Shop cap over the head top
+    if (shopShows(11)) {
+      canvas.drawArc(
+        const Rect.fromLTRB(58, 26, 142, 84),
+        math.pi,
+        math.pi,
+        true,
+        fill(const Color(0xFFD84343)),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTRB(102, 56, 158, 68),
+          const Radius.circular(6),
+        ),
+        fill(const Color(0xFFB23232)),
+      );
+    }
+
+    // Shop headphones
+    if (shopShows(13)) {
+      canvas.drawArc(
+        const Rect.fromLTRB(52, 30, 148, 96),
+        math.pi * 1.05,
+        math.pi * 0.9,
+        false,
+        stroke(const Color(0xFF37474F), 7),
+      );
+      for (final x in const [50.0, 150.0]) {
+        canvas.drawCircle(Offset(x, 84), 11, fill(const Color(0xFF37474F)));
+        canvas.drawCircle(Offset(x, 84), 6, fill(const Color(0xFF78909C)));
+      }
+    }
+
     // Eyes
     final eyePaint = fill(eye);
     final eyeStroke = stroke(eye, 4);
@@ -451,6 +525,48 @@ class _FanakPainter extends CustomPainter {
       );
     }
 
+    // Shop scarf at the neck
+    if (shopShows(12)) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTRB(60, 126, 140, 144),
+          const Radius.circular(8),
+        ),
+        fill(const Color(0xFF0E7A5F)),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTRB(108, 140, 128, 168),
+          const Radius.circular(6),
+        ),
+        fill(const Color(0xFF0B664F)),
+      );
+    }
+
+    // Shop sunglasses over the eyes
+    if (shopShows(10)) {
+      final lens = fill(const Color(0xFF212121));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTRB(58, 72, 88, 94),
+          const Radius.circular(8),
+        ),
+        lens,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTRB(112, 72, 142, 94),
+          const Radius.circular(8),
+        ),
+        lens,
+      );
+      canvas.drawLine(
+        const Offset(88, 78),
+        const Offset(112, 78),
+        stroke(const Color(0xFF212121), 4),
+      );
+    }
+
     // Nose
     canvas.drawOval(const Rect.fromLTRB(94, 96, 106, 104), eyePaint);
 
@@ -483,10 +599,7 @@ class _FanakPainter extends CustomPainter {
           mouthStroke,
         );
       case FanakMood.sleepy:
-        canvas.drawOval(
-          const Rect.fromLTRB(96, 108, 104, 116),
-          stroke(eye, 3),
-        );
+        canvas.drawOval(const Rect.fromLTRB(96, 108, 104, 116), stroke(eye, 3));
     }
 
     // Level 2+ keffiyeh
@@ -552,4 +665,5 @@ class _FanakPainter extends CustomPainter {
 }
 
 bool _sameSet(Set<int>? a, Set<int>? b) =>
-    a == b || (a != null && b != null && a.length == b.length && a.containsAll(b));
+    a == b ||
+    (a != null && b != null && a.length == b.length && a.containsAll(b));

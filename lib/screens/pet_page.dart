@@ -5,6 +5,9 @@ import '../widgets/fanak_mascot.dart';
 import '../widgets/fanak_state.dart';
 import '../widgets/ui_kit.dart';
 import 'levels_page.dart';
+import 'shop_page.dart';
+import '../services/game_points.dart';
+import '../services/shop.dart';
 
 /// Fanak's page: big pet, mood, level progress and the wardrobe of unlocked items.
 class PetPage extends StatelessWidget {
@@ -105,6 +108,28 @@ class PetPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
+              SurfaceCard(
+                key: const Key('pet_shop_entry'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ShopPage(points: GamePoints.shared),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.storefront_rounded, color: p.emerald, size: 24),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'متجر النقاط: بدّل نقاط الألعاب بأزياء إضافية',
+                        style: TextStyle(color: p.ink, fontSize: 13.5),
+                      ),
+                    ),
+                    Icon(Icons.chevron_left_rounded, color: p.muted),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
               const SectionTitle(
                 title: 'خزانة فنك',
                 subtitle: 'البس ما فتحته بمستوياتك أو اخلعه',
@@ -124,6 +149,26 @@ class PetPage extends StatelessWidget {
                           onToggle: () => FanakOutfit.instance.toggle(item),
                         ),
                       ),
+                    ListenableBuilder(
+                      listenable: ShopStore.instance,
+                      builder: (context, _) => Column(
+                        children: [
+                          for (final item in kShopCatalog.where(
+                            (i) => i.kind == ShopKind.accessory,
+                          ))
+                            if (ShopStore.instance.isOwned(item.id))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: _ShopWardrobeRow(
+                                  item: item,
+                                  on: ShopStore.instance.worn.contains(item.id),
+                                  onToggle: () =>
+                                      ShopStore.instance.toggleWorn(item.id),
+                                ),
+                              ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -193,6 +238,44 @@ class _WardrobeRow extends StatelessWidget {
           ),
           if (unlocked)
             Switch(value: on, onChanged: (_) => onToggle()),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShopWardrobeRow extends StatelessWidget {
+  const _ShopWardrobeRow({
+    required this.item,
+    required this.on,
+    required this.onToggle,
+  });
+
+  final ShopItem item;
+  final bool on;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: EdgeInsets.zero,
+      child: Row(
+        children: [
+          Icon(Icons.checkroom_rounded, color: p.emerald, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              item.name,
+              style: TextStyle(color: p.ink, fontSize: 13.5),
+            ),
+          ),
+          TextButton(
+            key: Key('pet_wear_${item.id}'),
+            onPressed: onToggle,
+            child: Text(on ? 'اخلعه' : 'البسه'),
+          ),
         ],
       ),
     );

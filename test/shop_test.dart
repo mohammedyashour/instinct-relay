@@ -1,0 +1,130 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:instinct_relay/services/game_points.dart';
+import 'package:instinct_relay/services/shop.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  test('spend fails when short and deducts when enough', () async {
+    SharedPreferences.setMockInitialValues({});
+    final p = GamePoints();
+    await p.load();
+    expect(await p.spend(100), isFalse);
+    await p.award(500, 'test');
+    expect(await p.spend(300), isTrue);
+    expect(p.total, 200);
+    expect(await p.spend(201), isFalse);
+  });
+
+  test('buy persists ownership and refuses without balance', () async {
+    SharedPreferences.setMockInitialValues({});
+    final shop = ShopStore.instance;
+    shop.owned.clear();
+    shop.worn.clear();
+    final p = GamePoints();
+    await p.load();
+    final cap = kShopCatalog.firstWhere((i) => i.id == 'acc_cap');
+    expect(await shop.buy(cap, p), isFalse); // no points
+    await p.award(400, 'test');
+    expect(await shop.buy(cap, p), isTrue);
+    expect(p.total, 0);
+    expect(shop.isOwned('acc_cap'), isTrue);
+    expect(shop.wornPainterIds, contains(11)); // worn by default
+    // a fresh load keeps the purchase
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList('shop_owned_v1'), contains('acc_cap'));
+    await shop.toggleWorn('acc_cap');
+    expect(shop.wornPainterIds, isNot(contains(11)));
+  });
+
+  test('memory game is a catalog game item at 1500', () {
+    final m = kShopCatalog.firstWhere((i) => i.id == 'game_memory');
+    expect(m.kind, ShopKind.game);
+    expect(m.price, 1500);
+  });
+
+  test('chest tiers are priced below the average accessory price', () {
+    final acc = kShopCatalog.where((i) => i.kind == ShopKind.accessory).toList();
+    final avg = acc.fold<int>(0, (s, i) => s + i.price) / acc.length;
+    for (final t in kChestCatalog) {
+      expect(t.price, lessThan(avg));
+    }
+  });
+
+  test('rollChest picks outfit, points and discount by the roll', () {
+    final t = kChestCatalog.first; // surprise: 50/35/15
+    final unowned = kShopCatalog
+        .where((i) => i.kind == ShopKind.accessory)
+        .toList();
+    // r1 = 0.1 -> first 10% of the wheel -> outfit
+    final outfit = rollChest(t, unowned, 0.1, 0.0, 0.0);
+    expect(outfit.kind, ChestRewardKind.outfit);
+    expect(outfit.item!.id, unowned.first.id);
+    // r1 = 0.6 -> into the points band (50%..85%)
+    final points = rollChest(t, unowned, 0.6, 0.0, 0.5);
+    expect(points.kind, ChestRewardKind.points);
+    expect(points.points, inInclusiveRange(t.pointsMin, t.pointsMax));
+    // r1 = 0.95 -> discount band
+    final disc = rollChest(t, unowned, 0.95, 0.0, 0.0);
+    expect(disc.kind, ChestRewardKind.discount);
+    expect(disc.discountPct, t.discountPct);
+    // outfit roll with everything owned falls back to points
+    final fallback = rollChest(t, const [], 0.1, 0.0, 0.5);
+    expect(fallback.kind, ChestRewardKind.points);
+  });
+
+  test('treasure chest prefers expensive accessories', () {
+    final t = kChestCatalog[1]; // treasure
+    final unowned = kShopCatalog
+        .where((i) => i.kind == ShopKind.accessory)
+        .toList();
+    for (var r2 = 0.0; r2 < 1.0; r2 += 0.05) {
+      final r = rollChest(t, unowned, 0.1, r2, 0.0);
+      expect(r.kind, ChestRewardKind.outfit);
+      expect(r.item!.price, greaterThanOrEqualTo(500));
+    }
+  });
+
+  test('buyChest spends, applies reward, and refuses when short', () async {
+    SharedPreferences.setMockInitialValues({});
+    final shop = ShopStore.instance;
+    shop.owned.clear();
+    shop.worn.clear();
+    shop.discountPct = 0;
+    final p = GamePoints();
+    await p.load();
+    final tier = kChestCatalog.first;
+    expect(await shop.buyChest(tier, p), isNull); // no points
+    await p.award(1000, 'test');
+    final reward = await shop.buyChest(tier, p);
+    expect(reward, isNotNull);
+    expect(p.total, greaterThanOrEqualTo(650)); // spent 350, maybe got some back
+    switch (reward!.kind) {
+      case ChestRewardKind.outfit:
+        expect(shop.isOwned(reward.item!.id), isTrue);
+      case ChestRewardKind.points:
+        expect(p.total, 650 + reward.points);
+      case ChestRewardKind.discount:
+        expect(shop.discountPct, reward.discountPct);
+    }
+  });
+
+  test('chest discount lowers the next buy and is consumed', () async {
+    SharedPreferences.setMockInitialValues({});
+    final shop = ShopStore.instance;
+    shop.owned.clear();
+    shop.worn.clear();
+    shop.discountPct = 50;
+    final p = GamePoints();
+    await p.load();
+    await p.award(1000, 'test');
+    final cap = kShopCatalog.firstWhere((i) => i.id == 'acc_cap'); // 400
+    expect(shop.priceFor(cap), 200);
+    expect(await shop.buy(cap, p), isTrue);
+    expect(p.total, 800);
+    expect(shop.discountPct, 0);
+    // next buy is full price again
+    final scarf = kShopCatalog.firstWhere((i) => i.id == 'acc_scarf'); // 500
+    expect(await shop.buy(scarf, p), isTrue);
+    expect(p.total, 300);
+  });
+}

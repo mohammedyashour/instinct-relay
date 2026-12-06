@@ -913,7 +913,7 @@ class _GamesHost extends StatefulWidget {
 }
 
 class _GamesHostState extends State<_GamesHost> {
-  final GamePoints _points = GamePoints();
+  final GamePoints _points = GamePoints.shared;
   List<InstalledLlm> _installed = const [];
 
   @override

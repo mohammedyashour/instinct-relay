@@ -5,6 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// the on-device models earns points; the balance shows in the games lobby.
 /// Later these can grow into levels, badges, or theme unlocks.
 class GamePoints extends ChangeNotifier {
+  /// The one app-wide instance (lobby, pet page, shop).
+  static final GamePoints shared = GamePoints();
+
   static const _kTotal = 'games_points_total_v1';
   static const _kWins = 'games_wins_v1';
 
@@ -34,6 +37,24 @@ class GamePoints extends ChangeNotifier {
     await p.setStringList(_kWins, [
       for (final e in wins.entries) '${e.key}:${e.value}',
     ]);
+  }
+
+  /// Spend [points] on a shop purchase. False when the balance is short.
+  Future<bool> spend(int points) async {
+    await load();
+    if (total < points) return false;
+    total -= points;
+    notifyListeners();
+    await _save();
+    return true;
+  }
+
+  /// Grant [points] without recording a win (shop chest rewards).
+  Future<void> grant(int points) async {
+    await load();
+    total += points;
+    notifyListeners();
+    await _save();
   }
 
   /// Award [points] for a win (or draw) and record it under [key].
