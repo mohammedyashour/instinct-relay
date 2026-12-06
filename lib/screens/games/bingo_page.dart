@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../widgets/fanak_mascot.dart';
+
 import '../../services/game_points.dart';
 import '../../services/games/bingo_logic.dart';
 import '../../services/games/games_voice.dart';
@@ -37,6 +39,7 @@ class _BingoPageState extends State<BingoPage> {
   static const _paces = {'بطيء': 4500, 'عادي': 3500, 'سريع': 2200};
 
   int _aiCount = 1;
+  int _cardCount = 1;
   int _paceMs = 3500;
   BingoGame? _game;
   Timer? _caller;
@@ -72,7 +75,11 @@ class _BingoPageState extends State<BingoPage> {
 
   void _start() {
     _caller?.cancel();
-    final g = BingoGame.start(_aiCount, _aiNames.take(_aiCount).toList());
+    final g = BingoGame.start(
+      _aiCount,
+      _aiNames.take(_aiCount).toList(),
+      userCards: _cardCount,
+    );
     setState(() {
       _game = g;
       _status = 'فينكس ينادي…';
@@ -119,10 +126,10 @@ class _BingoPageState extends State<BingoPage> {
     }
   }
 
-  void _daub(int n) {
+  void _daub(int cardIndex, int n) {
     final g = _game;
     if (g == null || g.winner != null) return;
-    if (g.userDaub(n)) setState(() {});
+    if (g.userDaub(cardIndex, n)) setState(() {});
   }
 
   Future<void> _claim() async {
@@ -230,6 +237,28 @@ class _BingoPageState extends State<BingoPage> {
               ),
           ],
         ),
+        const SizedBox(height: 12),
+        const Text(
+          'عدد بطاقاتك:',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white, fontSize: 14),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var n = 1; n <= 4; n++)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ChoiceChip(
+                  key: Key('bingo_cards_$n'),
+                  label: Text('$n'),
+                  selected: _cardCount == n,
+                  onSelected: (_) => setState(() => _cardCount = n),
+                ),
+              ),
+          ],
+        ),
         const SizedBox(height: 16),
         Center(
           child: FilledButton.icon(
@@ -257,7 +286,6 @@ class _BingoPageState extends State<BingoPage> {
 
   Widget _play() {
     final g = _game!;
-    final user = g.players[0].card;
     final called = g.calledSet;
     final recent = g.calls.length <= 6
         ? g.calls
@@ -305,73 +333,23 @@ class _BingoPageState extends State<BingoPage> {
           ),
         ),
         const SizedBox(height: 10),
-        // user card
+        // user cards (1-4, Blitz-style grid)
         Directionality(
           textDirection: TextDirection.ltr,
-          child: Container(
-            key: const Key('bingo_card'),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF6C9),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFFFD94A), width: 3),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black26,
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              children: [
-                Row(
+          child: _cardCount == 1
+              ? _bingoCard(g.players[0].cards[0], 0, g, called)
+              : GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: _cardCount == 2 ? 0.72 : 0.62,
                   children: [
-                    for (final l in ['B', 'I', 'N', 'G', 'O'])
-                      Expanded(
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 2),
-                          decoration: BoxDecoration(
-                            color: _letterColors[l],
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Text(
-                            l,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                      ),
+                    for (var ci = 0; ci < g.players[0].cards.length; ci++)
+                      _bingoCard(g.players[0].cards[ci], ci, g, called),
                   ],
                 ),
-                const SizedBox(height: 6),
-                for (var r = 0; r < 5; r++)
-                  Row(
-                    children: [
-                      for (var c = 0; c < 5; c++)
-                        Expanded(
-                          child: _Cell(
-                            key: Key('bingo_cell_${r}_$c'),
-                            n: user.cells[r][c],
-                            free: r == 2 && c == 2,
-                            daubed: user.struck[r][c],
-                            justCalled: g.currentCall == user.cells[r][c],
-                            canDaub:
-                                !user.struck[r][c] &&
-                                called.contains(user.cells[r][c]),
-                            onTap: () => _daub(user.cells[r][c]),
-                          ),
-                        ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
         ),
         const SizedBox(height: 10),
         Center(
@@ -431,6 +409,80 @@ class _BingoPageState extends State<BingoPage> {
       ],
     );
   }
+
+  Widget _bingoCard(
+    BingoCard card,
+    int cardIndex,
+    BingoGame g,
+    Set<int> called,
+  ) {
+    return Container(
+      key: Key('bingo_card_$cardIndex'),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF6C9),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFFFD94A), width: 3),
+        boxShadow: const [
+          BoxShadow(
+            color: Colors.black26,
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              for (final l in ['B', 'I', 'N', 'G', 'O'])
+                Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      color: _letterColors[l],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Text(
+                      l,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (var r = 0; r < 5; r++)
+            Row(
+              children: [
+                for (var c = 0; c < 5; c++)
+                  Expanded(
+                    child: _Cell(
+                      key: Key('bingo_cell_${cardIndex}_${r}_$c'),
+                      n: card.cells[r][c],
+                      free: r == 2 && c == 2,
+                      daubed: card.struck[r][c],
+                      justCalled: g.currentCall == card.cells[r][c],
+                      canDaub:
+                          !card.struck[r][c] &&
+                          called.contains(card.cells[r][c]),
+                      small: _cardCount > 1,
+                      onTap: () => _daub(cardIndex, card.cells[r][c]),
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Phoenix, the caller. Emoji glyph with a fire fallback when the bird-fire
@@ -444,7 +496,7 @@ class _PhoenixCaller extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('🐦‍🔥', style: TextStyle(fontSize: size)),
+        FanakMascot(size: size),
         const Text(
           'فينكس المتصل',
           style: TextStyle(
@@ -473,7 +525,12 @@ class _Ball extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: color,
+        gradient: RadialGradient(
+          center: const Alignment(-0.35, -0.4),
+          radius: 0.9,
+          colors: [Colors.white.withValues(alpha: 0.9), color, color],
+          stops: const [0.0, 0.45, 1.0],
+        ),
         border: Border.all(color: Colors.white, width: 2.5),
         boxShadow: const [
           BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2)),
@@ -486,6 +543,7 @@ class _Ball extends StatelessWidget {
             color: Colors.white,
             fontWeight: FontWeight.w900,
             fontSize: big ? 20 : 13,
+            shadows: const [Shadow(color: Colors.black38, blurRadius: 2)],
           ),
         ),
       ),
@@ -502,6 +560,7 @@ class _Cell extends StatelessWidget {
     required this.justCalled,
     required this.canDaub,
     required this.onTap,
+    this.small = false,
   });
 
   final int n;
@@ -510,6 +569,7 @@ class _Cell extends StatelessWidget {
   final bool justCalled;
   final bool canDaub;
   final VoidCallback onTap;
+  final bool small;
 
   @override
   Widget build(BuildContext context) {
@@ -531,10 +591,10 @@ class _Cell extends StatelessWidget {
           ),
           child: Center(
             child: daubed
-                ? const Icon(
+                ? Icon(
                     Icons.star_rounded,
-                    color: Color(0xFFE53935),
-                    size: 26,
+                    color: const Color(0xFFE53935),
+                    size: small ? 18 : 26,
                   )
                 : free
                 ? const Icon(

@@ -41,10 +41,10 @@ void main() {
   test('user daub only works on called numbers', () {
     final g = BingoGame.start(1, ['أ'], rng: Random(3));
     final n = g.drawNext()!;
-    expect(g.userDaub(n), g.players[0].card.has(n));
+    expect(g.userDaub(0, n), g.players[0].card.has(n));
     final notCalled = (n % 75) + 1;
     if (!g.calledSet.contains(notCalled)) {
-      expect(g.userDaub(notCalled), isFalse);
+      expect(g.userDaub(0, notCalled), isFalse);
     }
   });
 
@@ -69,7 +69,7 @@ void main() {
     final card = g.players[1].card;
     // rig the deck so the AI's top row is drawn first
     final row = [for (var c = 0; c < 5; c++) card.cells[0][c]];
-    BingoPlayer p = g.players[1];
+    final p = g.players[1];
     for (final n in row) {
       p.card.daub(n);
     }
@@ -84,6 +84,24 @@ void main() {
     expect(bingoLetter(46), 'G');
     expect(bingoLetter(61), 'O');
     expect(bingoLetter(75), 'O');
+  });
+
+  test('multi-card: user gets N cards, daub is per card, claim from any', () {
+    final g = BingoGame.start(1, ['أ'], rng: Random(7), userCards: 3);
+    expect(g.players[0].cards.length, 3);
+    final n = g.drawNext()!;
+    for (var i = 0; i < 3; i++) {
+      expect(g.userDaub(i, n), g.players[0].cards[i].has(n));
+    }
+    // complete a row on card 2 and claim
+    final card = g.players[0].cards[2];
+    for (var c = 0; c < 5; c++) {
+      final v = card.cells[1][c];
+      g.calls.add(v);
+      card.daub(v);
+    }
+    expect(g.userHasLine, isTrue);
+    expect(g.claimBingo(), isTrue);
   });
 }
 

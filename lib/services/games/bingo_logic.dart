@@ -89,10 +89,22 @@ class BingoCard {
 }
 
 class BingoPlayer {
-  BingoPlayer(this.name, this.card, {this.isUser = false});
+  BingoPlayer(this.name, this.cards, {this.isUser = false});
+
+  /// Single-card convenience constructor.
+  BingoPlayer.one(this.name, BingoCard card, {this.isUser = false})
+    : cards = [card];
+
   final String name;
-  final BingoCard card;
+
+  /// 1-4 cards for the user (multi-card play), 1 for AI seats.
+  final List<BingoCard> cards;
   final bool isUser;
+
+  /// First card (AI seats always have exactly one).
+  BingoCard get card => cards.first;
+
+  bool get hasLine => cards.any((c) => c.hasLine);
 }
 
 class BingoGame {
@@ -112,12 +124,21 @@ class BingoGame {
   int? get currentCall => calls.isEmpty ? null : calls.last;
   int get remaining => _deck.length;
 
-  factory BingoGame.start(int aiCount, List<String> aiNames, {Random? rng}) {
+  factory BingoGame.start(
+    int aiCount,
+    List<String> aiNames, {
+    Random? rng,
+    int userCards = 1,
+  }) {
     final r = rng ?? Random();
     final players = <BingoPlayer>[
-      BingoPlayer('أنت', BingoCard.random(r), isUser: true),
+      BingoPlayer(
+        'أنت',
+        [for (var i = 0; i < userCards; i++) BingoCard.random(r)],
+        isUser: true,
+      ),
       for (var i = 0; i < aiCount; i++)
-        BingoPlayer(aiNames[i], BingoCard.random(r)),
+        BingoPlayer.one(aiNames[i], BingoCard.random(r)),
     ];
     final deck = List.generate(kBingoMax, (i) => i + 1)..shuffle(r);
     return BingoGame._(players, deck, r);
@@ -133,25 +154,30 @@ class BingoGame {
     calls.add(n);
     for (final p in players) {
       if (p.isUser) continue;
-      p.card.daub(n);
-      if (p.card.hasLine) winner = p;
+      for (final c in p.cards) {
+        c.daub(n);
+      }
+      if (p.hasLine) winner = p;
     }
     return n;
   }
 
-  /// User daubs [n] (only legal when it was called and is on their card).
-  bool userDaub(int n) {
+  /// User daubs [n] on their card [cardIndex] (only legal when it was
+  /// called and is on that card).
+  bool userDaub(int cardIndex, int n) {
     if (winner != null || !calledSet.contains(n)) return false;
-    return players[0].card.daub(n);
+    final cards = players[0].cards;
+    if (cardIndex < 0 || cardIndex >= cards.length) return false;
+    return cards[cardIndex].daub(n);
   }
 
-  /// User claims bingo. Valid only with a real completed line.
+  /// User claims bingo. Valid only with a real completed line on any card.
   bool claimBingo() {
     if (winner != null) return false;
-    if (!players[0].card.hasLine) return false;
+    if (!players[0].hasLine) return false;
     winner = players[0];
     return true;
   }
 
-  bool get userHasLine => players[0].card.hasLine;
+  bool get userHasLine => players[0].hasLine;
 }
