@@ -32,7 +32,7 @@ public class ImageGenService extends Service {
         }
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         nm.createNotificationChannel(new NotificationChannel("img_gen", "توليد الصور", NotificationManager.IMPORTANCE_LOW));
-        Notification n = new Notification.Builder(this, "img_gen").setSmallIcon(android.R.drawable.stat_sys_download)
+        Notification n = new Notification.Builder(this, "img_gen").setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F)
             .setContentTitle("عم يولّد صورة بدون إنترنت").setContentText("ممكن ياخذ عدة دقائق").setOngoing(true).build();
         try {
             if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC); else startForeground(ID, n);

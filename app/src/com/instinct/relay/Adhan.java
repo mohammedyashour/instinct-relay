@@ -271,7 +271,7 @@ final class Adhan {
             Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
             PendingIntent op = PendingIntent.getActivity(c, 6951, open != null ? open : new Intent(), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "adhan") : new android.app.Notification.Builder(c);
-            b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(text).setContentIntent(op)
+            b.setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F).setContentTitle(title).setContentText(text).setContentIntent(op)
              .addAction(new android.app.Notification.Action.Builder(null, "إيقاف", sp).build()).setAutoCancel(true)
              .setVisibility(android.app.Notification.VISIBILITY_PUBLIC);
             if (fullScreen) {
@@ -309,7 +309,7 @@ final class Adhan {
             Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
             PendingIntent op = PendingIntent.getActivity(c, 6953, open != null ? open : new Intent(), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "rhythm") : new android.app.Notification.Builder(c);
-            b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(text).setContentIntent(op).setAutoCancel(true);
+            b.setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F).setContentTitle(title).setContentText(text).setContentIntent(op).setAutoCancel(true);
             ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(78 + ("pre".equals(kind) ? 0 : 1), b.build());
         } catch (Throwable ignored) {}
     }

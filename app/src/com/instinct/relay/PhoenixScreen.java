@@ -62,7 +62,7 @@ public class PhoenixScreen extends Activity {
             }
             PendingIntent pi = PendingIntent.getActivity(ctx, 99, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "phoenix_screen") : new Notification.Builder(ctx);
-            b.setContentTitle("فينكس").setContentText("بسمعك").setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            b.setContentTitle("فينكس").setContentText("بسمعك").setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F)
              .setCategory(Notification.CATEGORY_CALL).setContentIntent(pi).setFullScreenIntent(pi, true).setAutoCancel(true).setTimeoutAfter(8000);
             nm.notify(99, b.build());
         } catch (Throwable ignored) {}

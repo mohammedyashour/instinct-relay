@@ -40,7 +40,7 @@ public class CaptureService extends Service {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         nm.createNotificationChannel(new NotificationChannel("screen_mode", "Screen mode", NotificationManager.IMPORTANCE_LOW));
         Notification n = new Notification.Builder(this, "screen_mode")
-                .setSmallIcon(android.R.drawable.ic_menu_camera)
+                .setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F)
                 .setContentTitle("لقطة شاشة وحدة").setContentText("بتنأخذ لقطة وبتتوقف").build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(78, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
         else startForeground(78, n);

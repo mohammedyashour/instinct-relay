@@ -40,7 +40,7 @@ public class ScreenModeService extends Service {
         Intent open = new Intent(this, AskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(this, 5, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, "screen_mode")
-                .setSmallIcon(android.R.drawable.ic_menu_search)
+                .setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F)
                 .setContentTitle("وضع الشاشة شغال")
                 .setContentText("اضغط هون أو على فقاعة فنك لتسأل")
                 .setContentIntent(pi).setOngoing(true).build();
