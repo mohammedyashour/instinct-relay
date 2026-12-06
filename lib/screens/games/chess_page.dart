@@ -175,6 +175,29 @@ class _ChessPageState extends State<ChessPage> {
     await _finishIfOver();
   }
 
+  /// Solid glyph with an outline: white pieces are white with a dark edge,
+  /// black pieces are near-black with a light edge, so both read on any square.
+  static Widget _pieceGlyph(String glyph, bool white) {
+    final fill = white ? const Color(0xFFFFFFFF) : const Color(0xFF111111);
+    final edge = white ? const Color(0xFF111111) : const Color(0xFFE8E8E8);
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Text(
+          glyph,
+          style: TextStyle(
+            fontSize: 26,
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.2
+              ..color = edge,
+          ),
+        ),
+        Text(glyph, style: TextStyle(fontSize: 26, color: fill)),
+      ],
+    );
+  }
+
   static const _glyphs = {
     'p': '♟',
     'n': '♞',
@@ -313,7 +336,7 @@ class _ChessPageState extends State<ChessPage> {
                                           color: p.amber,
                                         )
                                       : null)
-                                : Text(
+                                : _pieceGlyph(
                                     _glyphs[piece.type == ch.Chess.PAWN
                                         ? 'p'
                                         : piece.type == ch.Chess.KNIGHT
@@ -325,12 +348,7 @@ class _ChessPageState extends State<ChessPage> {
                                         : piece.type == ch.Chess.QUEEN
                                         ? 'q'
                                         : 'k']!,
-                                    style: TextStyle(
-                                      fontSize: 24,
-                                      color: piece.color == ch.Chess.WHITE
-                                          ? p.emerald
-                                          : p.ink,
-                                    ),
+                                    piece.color == ch.Chess.WHITE,
                                   ),
                           ),
                         ),
