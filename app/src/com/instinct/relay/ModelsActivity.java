@@ -33,7 +33,7 @@ public class ModelsActivity extends Activity {
     private static String license(String id) {
         switch (id) {
             case "asr": return "Moonshine Community (غير تجاري)";
-            case "llm05": case "llm15": case "smol360": case "nabra": return "Apache-2.0";
+            case "llm05": case "llm15": case "smol360": case "nabra": case "gemma4_e2b": case "gemma4_e4b": return "Apache-2.0";
             case "gemma270": case "gemma1b": case "gemma3n_e2b": case "gemma3n_e4b": return "Gemma Terms";
             case "supertonic3": return "MIT";
             case "miro": return "CC BY-NC-ND 4.0";

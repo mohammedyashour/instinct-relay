@@ -2,6 +2,7 @@
 #include <jni.h>
 #include <android/log.h>
 #include <string>
+#include <cstring>
 #include <vector>
 #include <atomic>
 #include "llama.h"
@@ -50,12 +51,28 @@ static jbyteArray chatImpl(JNIEnv *env, jlong h, jobjectArray roles, jobjectArra
     }
     const char *tmpl = llama_model_chat_template(l->model, nullptr);
     if (!tmpl) tmpl = "chatml";
-    size_t total = 0; for (auto &c : cs) total += c.size() + 32;
-    std::vector<char> buf(total * 2 + 1024);
-    int len = llama_chat_apply_template(tmpl, msgs.data(), n, true, buf.data(), (int) buf.size());
-    if (len > (int) buf.size()) { buf.resize(len + 16); len = llama_chat_apply_template(tmpl, msgs.data(), n, true, buf.data(), (int) buf.size()); }
-    if (len < 0) return nullptr;
-    std::string prompt(buf.data(), len);
+    std::string prompt;
+    if (strstr(tmpl, "<|turn>") != nullptr) {
+        // Gemma 4 uses <|turn>role ... <turn|> markers that the legacy llama_chat_apply_template does not know.
+        // Same layout as Google's canonical template with thinking off (BOS is added by the tokenizer below).
+        size_t i0 = 0;
+        if (n > 0 && (rs[0] == "system" || rs[0] == "developer")) {
+            prompt += "<|turn>system\n" + cs[0] + "<turn|>\n";
+            i0 = 1;
+        }
+        for (size_t i = i0; i < (size_t) n; i++) {
+            const std::string role = rs[i] == "assistant" ? "model" : rs[i];
+            prompt += "<|turn>" + role + "\n" + cs[i] + "<turn|>\n";
+        }
+        prompt += "<|turn>model\n";
+    } else {
+        size_t total = 0; for (auto &c : cs) total += c.size() + 32;
+        std::vector<char> buf(total * 2 + 1024);
+        int len = llama_chat_apply_template(tmpl, msgs.data(), n, true, buf.data(), (int) buf.size());
+        if (len > (int) buf.size()) { buf.resize(len + 16); len = llama_chat_apply_template(tmpl, msgs.data(), n, true, buf.data(), (int) buf.size()); }
+        if (len < 0) return nullptr;
+        prompt.assign(buf.data(), len);
+    }
     int nctx = (int) llama_n_ctx(l->ctx);
     std::vector<llama_token> toks(prompt.size() + 16);
     int nt = llama_tokenize(l->vocab, prompt.c_str(), (int) prompt.size(), toks.data(), (int) toks.size(), true, true);

@@ -87,6 +87,12 @@ public class OfflineAi {
         new M("gemma3n_e4b", "Gemma 3n E4B (قوي)", "Gemma 3n الأكبر من جوجل. بياخذ حوالي 6 جيجا رام. مناسب لجوال 8 جيجا وأكثر. نص فقط (بدون صورة وصوت). ما انجرّب على جوال.",
             "https://huggingface.co/unsloth/gemma-3n-E4B-it-GGUF/resolve/90fa8b0e431faeae50c305828bc260d6f71720e1/gemma-3n-E4B-it-Q4_K_M.gguf",
             "43b489bb77a81bda85180e7c490d40ad7f1d5c2ce654c9b05e15e104bd3c777e", "gguf", 4539),
+        new M("gemma4_e2b", "Gemma 4 E2B (جديد، متوسط)", "Gemma 4 من جوجل، الجيل الجديد. رخصة Apache-2.0. شغّال مثل نموذج 2 مليار فعّال، وعربيته أحسن من Gemma 3. بياخذ حوالي 6 جيجا رام. نص فقط هنا. ما انجرّب على جوال.",
+            "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q4_K_M.gguf",
+            "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8", "gguf", 3107),
+        new M("gemma4_e4b", "Gemma 4 E4B (جديد، قوي)", "Gemma 4 الأكبر من جوجل. رخصة Apache-2.0. بياخذ حوالي 8 جيجا رام. مناسب لجوال 12 جيجا. نص فقط هنا. ما انجرّب على جوال.",
+            "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q4_K_M.gguf",
+            "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87", "gguf", 4977),
         new M("moonlight16", "Kimi Moonlight 16B-A3B (ثقيل جداً)", "نموذج من Moonshot (شركة Kimi). هذا الأصغر المفتوح، وهو حجم 16 مليار مع 3 مليار نشطة. الملف 10.5 جيجا وكله لازم يكون بالذاكرة، فعلى جوال 12 جيجا غالباً يسكّر التطبيق. جرّبه على مسؤوليتك. نص فقط.",
             "https://huggingface.co/gabriellarson/Moonlight-16B-A3B-Instruct-GGUF/resolve/6e9f9f427482f8231466c200351d0f4d28e9f6de/Moonlight-16B-A3B-Instruct-Q4_K_M.gguf",
             "2b113655999f11730a6dc31b7ba93463e6523a323f46074b01c55d96101df360", "gguf", 10541),
@@ -118,6 +124,8 @@ public class OfflineAi {
             case "glmedge_4b": return new Info("GLM-Edge License", "https://huggingface.co/zai-org/glm-edge-4b-chat-gguf/blob/main/LICENSE", 6000);
             case "gemma3n_e2b": return new Info("Gemma Terms of Use", "https://ai.google.dev/gemma/terms", 6000);
             case "gemma3n_e4b": return new Info("Gemma Terms of Use", "https://ai.google.dev/gemma/terms", 8000);
+            case "gemma4_e2b": return new Info("Apache-2.0", "https://ai.google.dev/gemma/docs/gemma_4_license", 6000);
+            case "gemma4_e4b": return new Info("Apache-2.0", "https://ai.google.dev/gemma/docs/gemma_4_license", 8000);
             case "coder15": return new Info("Apache-2.0", "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF", 4000);
             case "coder7": return new Info("Apache-2.0", "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", 10000);
             case "r1qwen7": return new Info("MIT", "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B", 10000);
@@ -131,7 +139,7 @@ public class OfflineAi {
         if (id == null) return 0;
         switch (id) {
             case "coder15": return 1.5; case "coder7": case "r1qwen7": return 7.0; case "gemma270": return 0.27; case "smol360": return 0.36; case "llm05": return 0.5; case "gemma1b": return 1.0; case "llm15": return 1.5;
-            case "gemma3n_e2b": return 2.0; case "hermes3_3b": return 3.0; case "qwen3_4b": case "glmedge_4b": case "gemma3n_e4b": return 4.0;
+            case "gemma3n_e2b": case "gemma4_e2b": return 2.0; case "hermes3_3b": return 3.0; case "qwen3_4b": case "glmedge_4b": case "gemma3n_e4b": case "gemma4_e4b": return 4.0;
             case "qwen3_8b": case "hermes3_8b": return 8.0; case "glm4_9b": return 9.0; case "qwen3_14b": case "hermes4_14b": return 14.0; case "moonlight16": return 16.0;
             default: return 0;
         }
