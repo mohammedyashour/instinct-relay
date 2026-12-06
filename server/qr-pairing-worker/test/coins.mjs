@@ -1,0 +1,12 @@
+import { mergeCoins } from "../src/coins.js";
+let f = 0; const ok = (c, m) => { console.log(c ? "PASS" : "FAIL", m); if (!c) f++; };
+let s = { earned: 0, spent: 0 };
+let m = mergeCoins(s, { earned: 50, spent: 0 }); ok(m.earned === 50 && m.total === 50 && !m.clamped, "earn 50");
+s = m; m = mergeCoins(s, { earned: 50, spent: 20 }); ok(m.spent === 20 && m.total === 30, "spend 20 sticks");
+s = m; m = mergeCoins(s, { earned: 50, spent: 0 }); ok(m.spent === 20 && m.total === 30, "stale phone cannot undo spend");
+s = m; m = mergeCoins(s, { earned: 9e8, spent: 0 }); ok(m.earned === 50 + 2000 && m.clamped, "huge earn clamped to cap");
+s = m; m = mergeCoins(s, { earned: 9e8, spent: 0 }, 2000); ok(m.earned === 4050, "next sync adds the next cap step");
+m = mergeCoins({ earned: 100, spent: 0 }, { earned: 100, spent: 5000 }); ok(m.spent === 100 && m.total === 0, "spent capped at earned");
+m = mergeCoins(undefined, { earned: 10, spent: 0 }); ok(m.earned === 10, "fresh ledger");
+m = mergeCoins({ earned: 10, spent: 0 }, { earned: 5, spent: 0 }); ok(m.earned === 10, "lower earned ignored");
+process.exit(f ? 1 : 0);
