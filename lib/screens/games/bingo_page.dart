@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../services/game_points.dart';
 import '../../services/games/bingo_logic.dart';
 import '../../services/games/games_voice.dart';
@@ -31,7 +33,11 @@ const _letterColors = {
 };
 
 class _BingoPageState extends State<BingoPage> {
+  static const _paceKey = 'bingo_call_pace_ms';
+  static const _paces = {'بطيء': 4500, 'عادي': 3500, 'سريع': 2200};
+
   int _aiCount = 1;
+  int _paceMs = 3500;
   BingoGame? _game;
   Timer? _caller;
   String _status = '';
@@ -39,7 +45,24 @@ class _BingoPageState extends State<BingoPage> {
   late final GamesVoice _voice = widget.voice ?? GamesVoice();
 
   static const _aiNames = ['فنك ١', 'فنك ٢', 'فنك ٣'];
-  static const _callPace = Duration(milliseconds: 2200);
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      final v = p.getInt(_paceKey);
+      if (v != null && mounted && _paces.values.contains(v)) {
+        setState(() => _paceMs = v);
+      }
+    });
+  }
+
+  Future<void> _setPace(int ms) async {
+    setState(() => _paceMs = ms);
+    final p = await SharedPreferences.getInstance();
+    await p.setInt(_paceKey, ms);
+    if (_game != null) _drawLoop(); // apply live
+  }
 
   @override
   void dispose() {
@@ -60,7 +83,7 @@ class _BingoPageState extends State<BingoPage> {
 
   void _drawLoop() {
     _caller?.cancel();
-    _caller = Timer.periodic(_callPace, (_) => _draw());
+    _caller = Timer.periodic(Duration(milliseconds: _paceMs), (_) => _draw());
     _draw(); // first call right away
   }
 
@@ -185,6 +208,28 @@ class _BingoPageState extends State<BingoPage> {
               ),
           ],
         ),
+        const SizedBox(height: 12),
+        const Text(
+          'سرعة النداء:',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white, fontSize: 14),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final e in _paces.entries)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ChoiceChip(
+                  key: Key('bingo_pace_${e.value}'),
+                  label: Text(e.key),
+                  selected: _paceMs == e.value,
+                  onSelected: (_) => _setPace(e.value),
+                ),
+              ),
+          ],
+        ),
         const SizedBox(height: 16),
         Center(
           child: FilledButton.icon(
@@ -261,68 +306,71 @@ class _BingoPageState extends State<BingoPage> {
         ),
         const SizedBox(height: 10),
         // user card
-        Container(
-          key: const Key('bingo_card'),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF6C9),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFFFD94A), width: 3),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black26,
-                blurRadius: 12,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  for (final l in ['B', 'I', 'N', 'G', 'O'])
-                    Expanded(
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 2),
-                        decoration: BoxDecoration(
-                          color: _letterColors[l],
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Text(
-                          l,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              for (var r = 0; r < 5; r++)
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Container(
+            key: const Key('bingo_card'),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF6C9),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFFFD94A), width: 3),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black26,
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              children: [
                 Row(
                   children: [
-                    for (var c = 0; c < 5; c++)
+                    for (final l in ['B', 'I', 'N', 'G', 'O'])
                       Expanded(
-                        child: _Cell(
-                          key: Key('bingo_cell_${r}_$c'),
-                          n: user.cells[r][c],
-                          free: r == 2 && c == 2,
-                          daubed: user.struck[r][c],
-                          justCalled: g.currentCall == user.cells[r][c],
-                          canDaub:
-                              !user.struck[r][c] &&
-                              called.contains(user.cells[r][c]),
-                          onTap: () => _daub(user.cells[r][c]),
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          decoration: BoxDecoration(
+                            color: _letterColors[l],
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Text(
+                            l,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                            ),
+                          ),
                         ),
                       ),
                   ],
                 ),
-            ],
+                const SizedBox(height: 6),
+                for (var r = 0; r < 5; r++)
+                  Row(
+                    children: [
+                      for (var c = 0; c < 5; c++)
+                        Expanded(
+                          child: _Cell(
+                            key: Key('bingo_cell_${r}_$c'),
+                            n: user.cells[r][c],
+                            free: r == 2 && c == 2,
+                            daubed: user.struck[r][c],
+                            justCalled: g.currentCall == user.cells[r][c],
+                            canDaub:
+                                !user.struck[r][c] &&
+                                called.contains(user.cells[r][c]),
+                            onTap: () => _daub(user.cells[r][c]),
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 10),

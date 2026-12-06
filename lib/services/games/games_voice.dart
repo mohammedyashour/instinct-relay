@@ -11,12 +11,16 @@ class GamesVoice {
 
   bool enabled;
 
-  /// Speak [text] as the game caller. Returns true if the native side
-  /// accepted it.
-  Future<bool> say(String text) async {
+  /// Speak [text] as the game caller, in the requested [locale]
+  /// (Bingo numbers are called in English). Returns true if the native
+  /// side accepted it.
+  Future<bool> say(String text, {String locale = 'en-US'}) async {
     if (!enabled) return false;
     try {
-      await _channel.invokeMethod<void>('speakText', {'text': text});
+      await _channel.invokeMethod<void>('speakText', {
+        'text': text,
+        'locale': locale,
+      });
       return true;
     } on MissingPluginException {
       return false; // older native build without speakText: play mute

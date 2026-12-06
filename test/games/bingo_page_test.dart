@@ -9,8 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 class RecordingVoice extends GamesVoice {
   final List<String> said = [];
   @override
-  Future<bool> say(String text) async {
-    said.add(text);
+  Future<bool> say(String text, {String locale = 'en-US'}) async {
+    said.add('$locale:$text');
     return true;
   }
 }
@@ -33,6 +33,9 @@ void main() {
       ),
     );
     expect(find.byKey(const Key('bingo_honesty')), findsOneWidget);
+    expect(find.text('بطيء'), findsOneWidget);
+    expect(find.text('عادي'), findsOneWidget);
+    expect(find.text('سريع'), findsOneWidget);
     expect(find.textContaining('فينكس ينادي'), findsWidgets);
     await t.tap(find.byKey(const Key('bingo_start')));
     await t.pump();
@@ -40,7 +43,7 @@ void main() {
     expect(find.byKey(const Key('bingo_card')), findsOneWidget);
     // the caller announced the first number
     expect(voice.said, isNotEmpty);
-    expect(voice.said.first, matches(RegExp(r'^[BINGO] \d+$')));
+    expect(voice.said.first, matches(RegExp(r'^en-US:[BINGO] \d+$')));
     await t.tap(find.byKey(const Key('bingo_quit')));
     await t.pump();
   });
@@ -56,8 +59,8 @@ void main() {
     );
     await t.tap(find.byKey(const Key('bingo_start')));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 2300));
-    await t.pump(const Duration(milliseconds: 2300));
+    await t.pump(const Duration(milliseconds: 3600));
+    await t.pump(const Duration(milliseconds: 3600));
     expect(voice.said.length, greaterThanOrEqualTo(3));
     await t.drag(find.byType(ListView).last, const Offset(0, -400));
     await t.pump();

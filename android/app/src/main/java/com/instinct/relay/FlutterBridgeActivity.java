@@ -230,12 +230,14 @@ public class FlutterBridgeActivity extends FlutterActivity {
                     if (say != null && say.trim().length() > 0) {
                         final android.content.Context sctx = getApplicationContext();
                         final String st = say.length() > 300 ? say.substring(0, 300) : say;
-                        if (OfflineVoice.ready(sctx)) OfflineVoice.speak(sctx, st, null, new Runnable() { @Override public void run() { PollService.executeSaySystem(sctx, st); } });
+                        final String loc = stringArg(call, "locale");
+                        if (loc != null && loc.toLowerCase(java.util.Locale.ROOT).startsWith("en")) { gameSpeakEnglish(sctx, st); }
+                        else if (OfflineVoice.ready(sctx)) OfflineVoice.speak(sctx, st, null, new Runnable() { @Override public void run() { PollService.executeSaySystem(sctx, st); } });
                         else PollService.executeSaySystem(sctx, st);
                     }
                     result.success(true); break;
                 }
-                case "stopSpeech": Orus.stop(); result.success(true); break;
+                case "stopSpeech": Orus.stop(); try { if (gameTts != null) gameTts.stop(); } catch (Throwable ignored) {} result.success(true); break;
                 case "openModels": startActivity(new Intent(this, ModelsActivity.class)); result.success(true); break;
                 case "openOfflineChat": startActivity(new Intent(this, OfflineChatActivity.class)); result.success(true); break;
                 // Phoenix Siri-like Assistant
@@ -1061,6 +1063,30 @@ public class FlutterBridgeActivity extends FlutterActivity {
         Intent i = new Intent(this, PhoenixService.class);
         if (ask) i.setAction(PhoenixService.ACT_ASK);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+    }
+
+    private android.speech.tts.TextToSpeech gameTts;
+    private boolean gameTtsReady;
+    private final java.util.ArrayList<String> gameTtsQueue = new java.util.ArrayList<>();
+
+    /** English call-outs for the games caller: the phone's own (local) text-to-speech engine set to US English. Never online. */
+    private void gameSpeakEnglish(final android.content.Context ctx, final String text) {
+        synchronized (gameTtsQueue) {
+            if (gameTts != null && gameTtsReady) { gameTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "game-" + System.nanoTime()); return; }
+            gameTtsQueue.clear(); gameTtsQueue.add(text);
+            if (gameTts != null) return;
+            gameTts = new android.speech.tts.TextToSpeech(ctx, new android.speech.tts.TextToSpeech.OnInitListener() {
+                @Override public void onInit(int status) {
+                    synchronized (gameTtsQueue) {
+                        if (status != android.speech.tts.TextToSpeech.SUCCESS) { gameTts = null; gameTtsQueue.clear(); return; }
+                        gameTts.setLanguage(java.util.Locale.US);
+                        gameTtsReady = true;
+                        for (String t : gameTtsQueue) gameTts.speak(t, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "game-" + System.nanoTime());
+                        gameTtsQueue.clear();
+                    }
+                }
+            });
+        }
     }
 
     private void phoenixAskVoice(MethodChannel.Result result) {
