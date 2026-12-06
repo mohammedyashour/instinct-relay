@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../services/game_points.dart';
+import '../../services/sfx.dart';
+import 'widgets/game_result_dialog.dart';
 import '../../services/games/memory_logic.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui_kit.dart';
@@ -35,6 +37,11 @@ class _MemoryPageState extends State<MemoryPage> {
     final r = _g.flip(i);
     if (r == 'ignore') return;
     setState(() {});
+    Sfx.instance.play(switch (r) {
+      'match' => 'mem_match',
+      'miss' => 'mem_mismatch',
+      _ => 'mem_flip',
+    });
     if (r == 'miss') {
       _busy = true;
       _peek = i;
@@ -50,6 +57,19 @@ class _MemoryPageState extends State<MemoryPage> {
       _awarded = true;
       await widget.points.award(kMemoryWinPoints, 'memory');
       setState(() {});
+      final stars = _g.moves <= 12 ? 3 : (_g.moves <= 20 ? 2 : 1);
+      Sfx.instance.play('win');
+      Future<void>.delayed(const Duration(milliseconds: 650), () {
+        if (!mounted) return;
+        showGameResult(
+          context,
+          outcome: GameOutcome.win,
+          stars: stars,
+          points: kMemoryWinPoints,
+          gameEmoji: '🃏',
+          onRematch: _newRound,
+        );
+      });
     }
   }
 

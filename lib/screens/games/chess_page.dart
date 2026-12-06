@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/game_points.dart';
+import '../../services/sfx.dart';
+import 'widgets/game_result_dialog.dart';
 import '../../services/games/chess_engine.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui_kit.dart';
@@ -114,6 +116,7 @@ class _ChessPageState extends State<ChessPage> {
 
   Future<void> _playUser(String from, String to, {bool promote = false}) async {
     try {
+      final isCapture = _g.get(to) != null;
       setState(() {
         _g.move({
           'from': from,
@@ -126,6 +129,7 @@ class _ChessPageState extends State<ChessPage> {
         _movesForSelected = const [];
         _note = '';
       });
+      Sfx.instance.play(isCapture ? 'chess_capture' : 'chess_move');
       await _finishIfOver();
       if (!_g.game_over) await _engineMove();
     } catch (e) {
@@ -141,13 +145,36 @@ class _ChessPageState extends State<ChessPage> {
         final pts = kChessWinPoints[_diffKey] ?? 30;
         await widget.points.award(pts, 'chess:$_diffKey');
         setState(() => _note = 'كش مات، ربحت! +$pts نقطة');
+        _showResult(GameOutcome.win, _diff.index + 1, pts);
       } else {
         setState(() => _note = 'كش مات عليك. خسرت هالجولة');
+        _showResult(GameOutcome.loss, 0, 0);
       }
     } else {
       await widget.points.award(kChessDrawPoints, 'chess:draw');
       setState(() => _note = 'تعادل. +$kChessDrawPoints نقاط');
+      _showResult(GameOutcome.draw, 1, kChessDrawPoints);
     }
+  }
+
+  void _showResult(GameOutcome outcome, int stars, int pts) {
+    Sfx.instance.play(switch (outcome) {
+      GameOutcome.win => 'win',
+      GameOutcome.draw => 'draw',
+      GameOutcome.loss => 'loss',
+    });
+    // A short beat so the mate is visible before the celebration.
+    Future<void>.delayed(const Duration(milliseconds: 650), () {
+      if (!mounted) return;
+      showGameResult(
+        context,
+        outcome: outcome,
+        stars: stars,
+        points: pts,
+        gameEmoji: '♟️',
+        onRematch: _newRound,
+      );
+    });
   }
 
   Future<void> _engineMove() async {
@@ -161,6 +188,7 @@ class _ChessPageState extends State<ChessPage> {
       });
       if (!mounted) return;
       if (san != null && _g.move(san)) {
+        Sfx.instance.play(san.contains('x') ? 'chess_capture' : 'chess_move');
         final last = _g.history.last.move;
         setState(() {
           _lastFrom = last.fromAlgebraic;

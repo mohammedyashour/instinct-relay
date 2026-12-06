@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../services/game_points.dart';
+import '../../services/sfx.dart';
+import 'widgets/game_result_dialog.dart';
 import '../../services/games/xo_logic.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui_kit.dart';
@@ -50,6 +52,7 @@ class _XoPageState extends State<XoPage> {
       _g.play(i, 'X');
       _note = '';
     });
+    Sfx.instance.play('xo_tap');
     await _finishIfOver();
     if (_g.winner == XoWinner.none) await _aiMove();
   }
@@ -62,12 +65,35 @@ class _XoPageState extends State<XoPage> {
       final pts = kXoWinPoints[_diffKey] ?? 10;
       await widget.points.award(pts, 'xo:$_diffKey');
       setState(() => _note = 'ربحت! +$pts نقطة');
+      _showResult(GameOutcome.win, _diff.index + 1, pts);
     } else if (w == XoWinner.draw) {
       await widget.points.award(kXoDrawPoints, 'xo:draw');
       setState(() => _note = 'تعادل. +$kXoDrawPoints نقاط');
+      _showResult(GameOutcome.draw, 1, kXoDrawPoints);
     } else {
       setState(() => _note = 'خسرت هالجولة. جرّب مرة ثانية');
+      _showResult(GameOutcome.loss, 0, 0);
     }
+  }
+
+  void _showResult(GameOutcome outcome, int stars, int pts) {
+    Sfx.instance.play(switch (outcome) {
+      GameOutcome.win => 'win',
+      GameOutcome.draw => 'draw',
+      GameOutcome.loss => 'loss',
+    });
+    // A short beat so the winning line is visible before the celebration.
+    Future<void>.delayed(const Duration(milliseconds: 650), () {
+      if (!mounted) return;
+      showGameResult(
+        context,
+        outcome: outcome,
+        stars: stars,
+        points: pts,
+        gameEmoji: '⭕',
+        onRematch: _newRound,
+      );
+    });
   }
 
   Future<void> _aiMove() async {
@@ -82,6 +108,7 @@ class _XoPageState extends State<XoPage> {
         XoDifficulty.hard => xoBestMove(_g, 'O'),
       };
       setState(() => _g.play(move, 'O'));
+      Sfx.instance.play('xo_tap');
     } finally {
       if (mounted) setState(() => _thinking = false);
     }

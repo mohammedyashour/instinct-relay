@@ -1,0 +1,48 @@
+import 'package:audioplayers/audioplayers.dart';
+
+/// Short game sound effects, one identity per game. All assets are tiny WAVs
+/// synthesized offline (no downloads, no cost) under assets/sounds/.
+/// Fire-and-forget with full error swallowing: sound is purely additive and
+/// must never break a game (plugin-less tests included).
+class Sfx {
+  Sfx._();
+  static final Sfx instance = Sfx._();
+
+  /// Sound key → asset path (relative to assets/).
+  static const Map<String, String> assets = {
+    // Shared result stingers.
+    'win': 'sounds/sfx_win.wav',
+    'loss': 'sounds/sfx_loss.wav',
+    'draw': 'sounds/sfx_draw.wav',
+    // XO.
+    'xo_tap': 'sounds/sfx_xo_tap.wav',
+    // Chess.
+    'chess_move': 'sounds/sfx_chess_move.wav',
+    'chess_capture': 'sounds/sfx_chess_capture.wav',
+    // Bingo.
+    'bingo_daub': 'sounds/sfx_bingo_daub.wav',
+    'bingo_line': 'sounds/sfx_bingo_line.wav',
+    // Memory.
+    'mem_flip': 'sounds/sfx_mem_flip.wav',
+    'mem_match': 'sounds/sfx_mem_match.wav',
+    'mem_mismatch': 'sounds/sfx_mem_mismatch.wav',
+  };
+
+  final AudioPlayer _player = AudioPlayer()
+    ..setPlayerMode(PlayerMode.lowLatency);
+
+  /// Master toggle; when false every [play] is a no-op.
+  bool enabled = true;
+
+  static bool hasSound(String key) => assets.containsKey(key);
+
+  /// Plays [key] once, interrupting the previous effect. Unknown keys and
+  /// plugin-less environments stay silent.
+  void play(String key) {
+    if (!enabled) return;
+    final asset = assets[key];
+    if (asset == null) return;
+    _player.stop().catchError((_) {});
+    _player.play(AssetSource(asset)).catchError((_) {});
+  }
+}

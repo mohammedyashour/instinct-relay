@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../widgets/fanak_mascot.dart';
 
 import '../../services/game_points.dart';
+import '../../services/sfx.dart';
+import 'widgets/game_result_dialog.dart';
 import '../../services/games/bingo_logic.dart';
 import '../../services/games/games_voice.dart';
 
@@ -121,15 +123,35 @@ class _BingoPageState extends State<BingoPage> {
       final pts = kBingoWinPoints(_aiCount);
       await widget.points.award(pts, 'bingo:$_aiCount');
       setState(() => _status = 'بينغو! ربحت +$pts نقطة');
+      _showResult(GameOutcome.win, _aiCount.clamp(1, 3), pts);
     } else {
       setState(() => _status = 'بينغو لـ $who! جرّب مرة ثانية');
+      _showResult(GameOutcome.loss, 0, 0);
     }
+  }
+
+  void _showResult(GameOutcome outcome, int stars, int pts) {
+    Sfx.instance.play(outcome == GameOutcome.win ? 'win' : 'loss');
+    Future<void>.delayed(const Duration(milliseconds: 650), () {
+      if (!mounted) return;
+      showGameResult(
+        context,
+        outcome: outcome,
+        stars: stars,
+        points: pts,
+        gameEmoji: '🎯',
+        onRematch: _start,
+      );
+    });
   }
 
   void _daub(int cardIndex, int n) {
     final g = _game;
     if (g == null || g.winner != null) return;
-    if (g.userDaub(cardIndex, n)) setState(() {});
+    if (g.userDaub(cardIndex, n)) {
+      Sfx.instance.play('bingo_daub');
+      setState(() {});
+    }
   }
 
   Future<void> _claim() async {

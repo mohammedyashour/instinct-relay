@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../services/game_points.dart';
+import '../../services/sfx.dart';
+import 'widgets/game_result_dialog.dart';
 import '../../services/games/nearby_connections_transport.dart';
 import '../../services/games/nearby_transport.dart';
 import '../../services/games/xo_logic.dart';
@@ -129,14 +131,37 @@ class _XoNearbyPageState extends State<XoNearbyPage> {
           (w == XoWinner.x && me == 'X') || (w == XoWinner.o && me == 'O');
       if (iWon) {
         widget.points.award(15, 'xo:nearby');
+        _showResult(GameOutcome.win, 2, 15);
       } else if (w == XoWinner.draw) {
         widget.points.award(5, 'xo:nearby:draw');
+        _showResult(GameOutcome.draw, 1, 5);
+      } else {
+        _showResult(GameOutcome.loss, 0, 0);
       }
     }
     if (s.game.winner == XoWinner.none && s.game.board.every((c) => c == '')) {
       _awarded = false;
     }
     if (mounted) setState(() {});
+  }
+
+  void _showResult(GameOutcome outcome, int stars, int pts) {
+    Sfx.instance.play(switch (outcome) {
+      GameOutcome.win => 'win',
+      GameOutcome.draw => 'draw',
+      GameOutcome.loss => 'loss',
+    });
+    Future<void>.delayed(const Duration(milliseconds: 650), () {
+      if (!mounted) return;
+      // No rematch shortcut here: rematching needs the peer handshake.
+      showGameResult(
+        context,
+        outcome: outcome,
+        stars: stars,
+        points: pts,
+        gameEmoji: '⭕',
+      );
+    });
   }
 
   Future<void> _leave() async {
@@ -339,7 +364,10 @@ class _XoNearbyPageState extends State<XoNearbyPage> {
                 return GestureDetector(
                   key: Key('nearby_cell_$i'),
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => s.playLocal(i),
+                  onTap: () {
+                    Sfx.instance.play('xo_tap');
+                    s.playLocal(i);
+                  },
                   child: Container(
                     margin: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
