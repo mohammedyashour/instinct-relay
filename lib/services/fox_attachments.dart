@@ -13,6 +13,7 @@ class FoxAttachment {
     this.scale = 1.0,
     this.idleClip,
     this.jumpClip,
+    this.syncWithFoxClip = false,
   });
 
   /// Stable item id (shop / wardrobe id).
@@ -27,6 +28,10 @@ class FoxAttachment {
   /// Optional cloth clips synced with the fox clip.
   final String? idleClip;
   final String? jumpClip;
+
+  /// Item carries clips named like the fox clips (batch 1 cape/scarf): play
+  /// the same-named clip, falling back to idle.
+  final bool syncWithFoxClip;
 
   vm.Vector3 get offsetVector => offset == null
       ? vm.Vector3.zero()
@@ -49,13 +54,13 @@ abstract final class FoxAttachments {
       id: 'cape_hero',
       asset: 'assets/models/item_cape_hero_blockout.glb',
       sockets: ['socket_back', 'socket_neck'],
-      idleClip: 'cloth_idle',
-      jumpClip: 'cloth_jump',
+      syncWithFoxClip: true,
     ),
     'scarf_striped': FoxAttachment(
       id: 'scarf_striped',
       asset: 'assets/models/item_scarf_striped_blockout.glb',
       sockets: ['socket_neck'],
+      syncWithFoxClip: true,
     ),
   };
 

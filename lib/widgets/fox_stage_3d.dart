@@ -165,8 +165,14 @@ class _FoxStage3DState extends State<FoxStage3D> {
     final jump = _clipName == 'jump' || _clipName == 'jump_land';
     _mounted.forEach((id, node) {
       final spec = FoxAttachments.byId(id);
-      final want = jump ? spec?.jumpClip : spec?.idleClip;
-      if (spec == null || want == null) return;
+      if (spec == null) return;
+      String? want = jump ? spec.jumpClip : spec.idleClip;
+      if (spec.syncWithFoxClip) {
+        want = node.findAnimationByName(_clipName ?? 'idle') != null
+            ? _clipName
+            : 'idle';
+      }
+      if (want == null) return;
       final map = _cloth.putIfAbsent(id, () => {});
       var c = map[want];
       if (c == null) {
