@@ -45,6 +45,15 @@ class GamePoints extends ChangeNotifier {
       wins[e.substring(0, i)] = int.tryParse(e.substring(i + 1)) ?? 0;
     }
     _loaded = true;
+    // TEST BUILD ONLY (spike v180): one-time 5000-coin test grant the user
+    // asked for to try the dance coin unlock. Not for main/release.
+    if (!(p.getBool('test_grant_5000_v180') ?? false)) {
+      total += 5000;
+      lifetime += 5000;
+      await p.setBool('test_grant_5000_v180', true);
+      await _save();
+      onWalletChanged?.call();
+    }
     notifyListeners();
   }
 
