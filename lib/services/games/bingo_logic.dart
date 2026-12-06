@@ -1,162 +1,157 @@
 import 'dart:math';
 
-/// Pure Bingo logic (5x5 card, numbers 1-25). No UI, no model calls.
-/// Players take turns calling a number; every card strikes it. Completed
-/// lines (rows/columns/diagonals) spell B-I-N-G-O; 5 lines win.
+/// Caller-based Bingo (Bingo Blitz style), pure logic, no UI, no model:
+/// 75-ball cards (B 1-15, I 16-30, N 31-45 free center, G 46-60, O 61-75).
+/// The caller draws numbers one at a time; the user daubs by tapping, AI
+/// seats auto-daub. First player to complete a line (row, column or
+/// diagonal) wins.
 const kBingoSize = 5;
-const kBingoMax = 25;
-const kBingoWinLines = 5;
+const kBingoMax = 75;
+
+String bingoLetter(int n) => n <= 15
+    ? 'B'
+    : n <= 30
+    ? 'I'
+    : n <= 45
+    ? 'N'
+    : n <= 60
+    ? 'G'
+    : 'O';
 
 class BingoCard {
-  BingoCard(List<int> numbers)
-    : assert(numbers.length == kBingoMax),
-      cells = List.of(numbers),
-      struck = List.filled(kBingoMax, false);
+  BingoCard._(this.cells, this.struck);
 
-  /// Shuffled 1-25 card.
-  factory BingoCard.shuffled(Random rng) =>
-      BingoCard(List.generate(kBingoMax, (i) => i + 1)..shuffle(rng));
+  /// cells[r][c], row-major. Center (2,2) is the free space (0, pre-struck).
+  final List<List<int>> cells;
+  final List<List<bool>> struck;
 
-  /// numbers in row-major order.
-  final List<int> cells;
-  final List<bool> struck;
-
-  int get size => kBingoSize;
-
-  /// Strike [n] if present. True when it was newly struck.
-  bool strike(int n) {
-    final i = cells.indexOf(n);
-    if (i < 0 || struck[i]) return false;
-    struck[i] = true;
-    return true;
+  factory BingoCard.random(Random rng) {
+    List<int> col(int lo) =>
+        (List.generate(15, (i) => lo + i)..shuffle(rng)).take(5).toList();
+    final b = col(1), i = col(16), n = col(31), g = col(46), o = col(61);
+    final cells = List.generate(5, (r) => [b[r], i[r], n[r], g[r], o[r]]);
+    cells[2][2] = 0; // free
+    final struck = List.generate(5, (_) => List.filled(5, false));
+    struck[2][2] = true;
+    return BingoCard._(cells, struck);
   }
 
-  bool isStruckNumber(int n) {
-    final i = cells.indexOf(n);
-    return i >= 0 && struck[i];
+  bool has(int n) {
+    for (var r = 0; r < 5; r++) {
+      for (var c = 0; c < 5; c++) {
+        if (cells[r][c] == n) return true;
+      }
+    }
+    return false;
   }
 
-  static const _lines = [
-    [0, 1, 2, 3, 4],
-    [5, 6, 7, 8, 9],
-    [10, 11, 12, 13, 14],
-    [15, 16, 17, 18, 19],
-    [20, 21, 22, 23, 24],
-    [0, 5, 10, 15, 20],
-    [1, 6, 11, 16, 21],
-    [2, 7, 12, 17, 22],
-    [3, 8, 13, 18, 23],
-    [4, 9, 14, 19, 24],
-    [0, 6, 12, 18, 24],
-    [4, 8, 12, 16, 20],
-  ];
+  /// Daub [n] if present and not already daubed. True when newly daubed.
+  bool daub(int n) {
+    for (var r = 0; r < 5; r++) {
+      for (var c = 0; c < 5; c++) {
+        if (cells[r][c] == n && !struck[r][c]) {
+          struck[r][c] = true;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 
-  int get lineCount =>
-      _lines.where((l) => l.every((i) => struck[i])).length;
+  bool get hasLine {
+    for (var r = 0; r < 5; r++) {
+      if (struck[r].every((v) => v)) return true;
+    }
+    for (var c = 0; c < 5; c++) {
+      var ok = true;
+      for (var r = 0; r < 5; r++) {
+        ok = ok && struck[r][c];
+      }
+      if (ok) return true;
+    }
+    var d1 = true, d2 = true;
+    for (var k = 0; k < 5; k++) {
+      d1 = d1 && struck[k][k];
+      d2 = d2 && struck[k][4 - k];
+    }
+    return d1 || d2;
+  }
 
-  bool get bingo => lineCount >= kBingoWinLines;
-
-  /// The line indexes (into _lines) completed, newest last is not tracked.
-  List<int> get completedLines => [
-    for (var i = 0; i < _lines.length; i++)
-      if (_lines[i].every((c) => struck[c])) i,
-  ];
+  /// Numbers on this card already called but not yet daubed (missed daubs).
+  bool missedAny(Set<int> called) {
+    for (var r = 0; r < 5; r++) {
+      for (var c = 0; c < 5; c++) {
+        if (!struck[r][c] && called.contains(cells[r][c])) return true;
+      }
+    }
+    return false;
+  }
 }
 
 class BingoPlayer {
-  BingoPlayer(this.name, this.card, {this.isUser = false, this.modelKey});
+  BingoPlayer(this.name, this.card, {this.isUser = false});
   final String name;
   final BingoCard card;
   final bool isUser;
-
-  /// Installed model key playing this seat (null for the user).
-  final String? modelKey;
-  int get lines => card.lineCount;
 }
 
 class BingoGame {
-  BingoGame(this.players, {Random? rng})
-    : _rng = rng ?? Random();
+  BingoGame._(this.players, this._deck, this._rng);
+
+  final List<BingoPlayer> players;
+  final List<int> _deck;
+  final Random _rng;
+
+  /// Numbers drawn so far, in order (last = current call).
+  final List<int> calls = [];
+
+  /// Index into players of the winner, or null.
+  BingoPlayer? winner;
+
+  Set<int> get calledSet => calls.toSet();
+  int? get currentCall => calls.isEmpty ? null : calls.last;
+  int get remaining => _deck.length;
 
   factory BingoGame.start(int aiCount, List<String> aiNames, {Random? rng}) {
     final r = rng ?? Random();
-    return BingoGame([
-      BingoPlayer('أنت', BingoCard.shuffled(r), isUser: true),
-      for (final n in aiNames) BingoPlayer(n, BingoCard.shuffled(r)),
-    ], rng: r);
+    final players = <BingoPlayer>[
+      BingoPlayer('أنت', BingoCard.random(r), isUser: true),
+      for (var i = 0; i < aiCount; i++)
+        BingoPlayer(aiNames[i], BingoCard.random(r)),
+    ];
+    final deck = List.generate(kBingoMax, (i) => i + 1)..shuffle(r);
+    return BingoGame._(players, deck, r);
   }
 
-  final List<BingoPlayer> players;
-  final Random _rng;
-  final called = <int>[];
-  int turn = 0;
-  BingoPlayer? winner;
-
-  List<int> get remaining => [
-    for (var n = 1; n <= kBingoMax; n++)
-      if (!called.contains(n)) n,
-  ];
-
-  BingoPlayer get current => players[turn % players.length];
-
-  /// Call [n] for the current player: strikes every card, advances the
-  /// turn, sets [winner] when someone reaches BINGO. False if illegal.
-  bool call(int n) {
-    if (winner != null || n < 1 || n > kBingoMax || called.contains(n)) {
-      return false;
-    }
-    called.add(n);
+  /// Caller draws the next number. AI seats daub it automatically; the user
+  /// must daub by tapping. Returns the drawn number, or null when the deck
+  /// is empty. A seat that completes a line wins immediately (AI seats
+  /// claim on their own; the user must press BINGO to claim).
+  int? drawNext() {
+    if (winner != null || _deck.isEmpty) return null;
+    final n = _deck.removeLast();
+    calls.add(n);
     for (final p in players) {
-      p.card.strike(n);
+      if (p.isUser) continue;
+      p.card.daub(n);
+      if (p.card.hasLine) winner = p;
     }
-    for (final p in players) {
-      if (p.card.bingo) {
-        winner = p;
-        break;
-      }
-    }
-    turn++;
+    return n;
+  }
+
+  /// User daubs [n] (only legal when it was called and is on their card).
+  bool userDaub(int n) {
+    if (winner != null || !calledSet.contains(n)) return false;
+    return players[0].card.daub(n);
+  }
+
+  /// User claims bingo. Valid only with a real completed line.
+  bool claimBingo() {
+    if (winner != null) return false;
+    if (!players[0].card.hasLine) return false;
+    winner = players[0];
     return true;
   }
 
-  /// Heuristic call for a stuck AI: the remaining number that completes the
-  /// most of its own nearly-done lines. Honest fallback, never a bad move.
-  int heuristicCall(BingoPlayer p) {
-    final left = remaining;
-    if (left.isEmpty) return 1;
-    var best = left.first;
-    var bestScore = -1;
-    for (final n in left) {
-      final i = p.card.cells.indexOf(n);
-      var s = 0;
-      for (final l in BingoCard._lines) {
-        if (!l.contains(i)) continue;
-        final struck = l.where((c) => p.card.struck[c]).length;
-        if (struck > s) s = struck;
-      }
-      if (s > bestScore) {
-        bestScore = s;
-        best = n;
-      }
-    }
-    return best;
-  }
-
-  int randomCall() => remaining[_rng.nextInt(remaining.length)];
-
-  /// Renders [p]'s card for the model prompt.
-  String cardForPrompt(BingoPlayer p) {
-    final rows = <String>[];
-    for (var r = 0; r < kBingoSize; r++) {
-      final cells = <String>[];
-      for (var c = 0; c < kBingoSize; c++) {
-        final i = r * kBingoSize + c;
-        cells.add(
-          p.card.struck[i] ? '[${p.card.cells[i]}]' : '${p.card.cells[i]}',
-        );
-      }
-      rows.add(cells.join(' '));
-    }
-    return rows.join('\n');
-  }
+  bool get userHasLine => players[0].card.hasLine;
 }

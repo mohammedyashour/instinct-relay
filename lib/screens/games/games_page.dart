@@ -101,13 +101,7 @@ class GamesPage extends StatelessWidget {
           key: const Key('games_bingo'),
           margin: const EdgeInsets.only(bottom: 10),
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => BingoPage(
-                points: points,
-                makeBrain: makeBrain,
-                installed: installed,
-              ),
-            ),
+            MaterialPageRoute<void>(builder: (_) => BingoPage(points: points)),
           ),
           child: Row(
             children: [
@@ -126,7 +120,7 @@ class GamesPage extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'ضد 1-3 لاعبين · الفوز حتى 75 نقطة',
+                      'فينكس ينادي وأنت تشطب · ستايل Bingo Blitz',
                       style: TextStyle(color: p.muted, fontSize: 12),
                     ),
                   ],

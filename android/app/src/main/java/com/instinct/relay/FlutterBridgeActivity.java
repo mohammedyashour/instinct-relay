@@ -225,6 +225,17 @@ public class FlutterBridgeActivity extends FlutterActivity {
                 case "setVisionMode": getSharedPreferences("settings", MODE_PRIVATE).edit().putString("vision_mode", "online".equals(stringArg(call, "mode")) ? "online" : "offline").apply(); result.success(true); break;
                 case "visionCancel": VisionAi.cancelRun(); result.success(true); break;
                 case "modelAction": modelAction(call, result); break;
+                case "speakText": { // games caller voice: the chosen offline voice first, then the system voice. Never the online voice.
+                    final String say = stringArg(call, "text");
+                    if (say != null && say.trim().length() > 0) {
+                        final android.content.Context sctx = getApplicationContext();
+                        final String st = say.length() > 300 ? say.substring(0, 300) : say;
+                        if (OfflineVoice.ready(sctx)) OfflineVoice.speak(sctx, st, null, new Runnable() { @Override public void run() { PollService.executeSaySystem(sctx, st); } });
+                        else PollService.executeSaySystem(sctx, st);
+                    }
+                    result.success(true); break;
+                }
+                case "stopSpeech": Orus.stop(); result.success(true); break;
                 case "openModels": startActivity(new Intent(this, ModelsActivity.class)); result.success(true); break;
                 case "openOfflineChat": startActivity(new Intent(this, OfflineChatActivity.class)); result.success(true); break;
                 // Phoenix Siri-like Assistant

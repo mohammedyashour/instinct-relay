@@ -1,210 +1,130 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../../services/agent_model_pick.dart';
 import '../../services/game_points.dart';
 import '../../services/games/bingo_logic.dart';
-import '../../services/games/game_brain.dart';
-import '../../services/games/move_parse.dart';
-import '../../theme/app_theme.dart';
-import '../../widgets/ui_kit.dart';
+import '../../services/games/games_voice.dart';
+import '../../widgets/fanak_mascot.dart';
 
-/// Bingo (5x5) against 1-3 AI players, all on-device. One shared model can
-/// play every AI seat (fast, one engine load) or each seat uses a different
-/// installed model (the engine reloads between turns - slow, shown honestly).
+/// Bingo Blitz-style caller bingo: the mascot calls drawn numbers out loud
+/// (offline voice when the native build supports it), the user taps to daub,
+/// AI seats auto-daub. First completed line wins. Fully local and instant.
 class BingoPage extends StatefulWidget {
-  const BingoPage({
-    super.key,
-    required this.points,
-    required this.makeBrain,
-    this.installed = const [],
-  });
+  const BingoPage({super.key, required this.points, this.voice});
 
   final GamePoints points;
-  final GameBrain Function({String? modelKey, double temp}) makeBrain;
 
-  /// Installed on-device models, for the per-seat choices.
-  final List<InstalledLlm> installed;
+  /// Caller voice; injectable in tests. Defaults to the native voice chain.
+  final GamesVoice? voice;
 
   @override
   State<BingoPage> createState() => _BingoPageState();
 }
 
-class _BingoPageState extends State<BingoPage> {
-  // setup
-  int _aiCount = 1;
-  bool _perModel = false;
-  final List<String?> _seatModels = [null, null, null];
+/// Letter colors, Blitz style.
+const _letterColors = {
+  'B': Color(0xFFE84A6F),
+  'I': Color(0xFFFF9F45),
+  'N': Color(0xFFF7C948),
+  'G': Color(0xFF4CAF50),
+  'O': Color(0xFF7B61FF),
+};
 
-  // game
+class _BingoPageState extends State<BingoPage> {
+  int _aiCount = 1;
   BingoGame? _game;
-  bool _busy = false;
+  Timer? _caller;
   String _status = '';
-  String _note = '';
-  String? _engineError;
   bool _awarded = false;
-  GameBrain? _active;
-  String? _loadedKey; // last modelKey we asked for (for the loading state)
+  late final GamesVoice _voice = widget.voice ?? GamesVoice();
 
   static const _aiNames = ['فنك ١', 'فنك ٢', 'فنك ٣'];
+  static const _callPace = Duration(milliseconds: 2200);
 
   @override
   void dispose() {
-    _active?.cancel();
+    _caller?.cancel();
     super.dispose();
   }
 
-  String _labelOf(String? key) {
-    if (key == null) return 'الموديل الافتراضي';
-    for (final m in widget.installed) {
-      if (m.key == key) return m.label;
-    }
-    return key;
-  }
-
-  String? _seatKey(int seat) => _perModel ? _seatModels[seat] : _seatModels[0];
-
   void _start() {
+    _caller?.cancel();
     final g = BingoGame.start(_aiCount, _aiNames.take(_aiCount).toList());
-    for (var i = 0; i < _aiCount; i++) {
-      g.players[i + 1] = BingoPlayer(
-        _aiNames[i],
-        g.players[i + 1].card,
-        modelKey: _seatKey(i),
-      );
-    }
     setState(() {
       _game = g;
-      _busy = false;
-      _status = 'دورك: نادِ رقماً';
-      _note = '';
-      _engineError = null;
+      _status = 'فينكس ينادي…';
       _awarded = false;
-      _loadedKey = null;
     });
+    _drawLoop();
   }
 
-  void _quit() {
-    _active?.cancel();
-    setState(() {
-      _game = null;
-      _engineError = null;
-      _busy = false;
-    });
+  void _drawLoop() {
+    _caller?.cancel();
+    _caller = Timer.periodic(_callPace, (_) => _draw());
+    _draw(); // first call right away
   }
 
-  Future<void> _userCall(int n) async {
+  Future<void> _draw() async {
     final g = _game;
-    if (g == null || _busy || g.winner != null || g.current.isUser != true) {
+    if (g == null || !mounted) return;
+    final n = g.drawNext();
+    if (n == null) {
+      _caller?.cancel();
+      if (g.winner == null) {
+        setState(() => _status = 'خلصت الأرقام بدون بينغو. تعادل!');
+      }
       return;
     }
-    setState(() {
-      g.call(n);
-      _note = '';
-    });
-    await _afterCall();
+    setState(() {});
+    await _voice.say('${bingoLetter(n)} $n');
+    if (g.winner != null) {
+      _caller?.cancel();
+      await _finish(won: false, who: g.winner!.name);
+    }
   }
 
-  Future<void> _afterCall() async {
-    final g = _game!;
-    await _checkEnd();
-    if (g.winner == null) await _aiTurns();
-  }
-
-  Future<void> _checkEnd() async {
-    final g = _game!;
-    final w = g.winner;
-    if (w == null || _awarded) return;
+  Future<void> _finish({required bool won, String? who}) async {
+    if (_awarded) return;
     _awarded = true;
-    if (w.isUser) {
+    _caller?.cancel();
+    if (won) {
       final pts = kBingoWinPoints(_aiCount);
       await widget.points.award(pts, 'bingo:$_aiCount');
       setState(() => _status = 'بينغو! ربحت +$pts نقطة');
     } else {
-      setState(() => _status = 'بينغو لـ ${w.name}. جرّب مرة ثانية');
+      setState(() => _status = 'بينغو لـ $who! جرّب مرة ثانية');
     }
   }
 
-  /// AI seats play in order, strictly sequential (the engine runs one
-  /// generation at a time). Never two calls in parallel.
-  Future<void> _aiTurns() async {
-    final g = _game!;
-    setState(() => _busy = true);
-    try {
-      while (mounted && g.winner == null && !g.current.isUser) {
-        final player = g.current;
-        final key = player.modelKey;
-        if (key != _loadedKey) {
-          setState(() => _status = 'يُحمّل موديل ${_labelOf(key)}…');
-          _loadedKey = key;
-          // The native side reloads on model change; give the state a beat.
-          await Future<void>.delayed(const Duration(milliseconds: 150));
-          if (!mounted) return;
-        }
-        setState(() => _status = 'دور ${player.name} — يفكّر…');
-        final pick = await _modelPick(player);
-        if (!mounted || _engineError != null) return;
-        setState(() => g.call(pick));
-        await _checkEnd();
-      }
-      if (mounted && g.winner == null) {
-        setState(() => _status = 'دورك: نادِ رقماً');
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
+  void _daub(int n) {
+    final g = _game;
+    if (g == null || g.winner != null) return;
+    if (g.userDaub(n)) setState(() {});
+  }
+
+  Future<void> _claim() async {
+    final g = _game;
+    if (g == null) return;
+    if (g.claimBingo()) {
+      await _finish(won: true);
     }
   }
 
-  /// Two tries at most; a parse failure falls back to the heuristic call
-  /// (announced). An engine failure is shown as an error, never silently
-  /// swapped to another model.
-  Future<int> _modelPick(BingoPlayer player) async {
-    final g = _game!;
-    const system =
-        'You are playing Bingo. It is your turn to call a number. Reply with '
-        'EXACTLY one tag: <<pick n>> where n is one of the remaining numbers. '
-        'No other words.';
-    final prompt =
-        'Your card ([n] means already struck):\n${g.cardForPrompt(player)}\n'
-        'Remaining numbers: ${g.remaining.join(', ')}\nYour call.';
-    final brain = widget.makeBrain(modelKey: player.modelKey, temp: 0.4);
-    _active = brain;
-    for (var attempt = 0; attempt < 2; attempt++) {
-      final r = await brain.complete(
-        system,
-        attempt == 0
-            ? prompt
-            : '$prompt\nYour last reply was unreadable. Reply with ONLY <<pick n>>.',
-      );
-      if (!r.ok) {
-        if (attempt == 1) {
-          setState(() {
-            _engineError = r.error ?? 'تعذّر تشغيل النموذج';
-            _status = 'توقفت الجولة';
-          });
-          return 0;
-        }
-        continue;
-      }
-      final n = parseBingoPick(r.text!, kBingoMax);
-      if (n != null && g.remaining.contains(n)) return n;
-    }
-    _note = '${player.name} ما قدر ينادي، ناديت عنه بأفضل رقم';
-    return g.heuristicCall(player);
-  }
-
-  Future<void> _retryEngine() async {
-    setState(() => _engineError = null);
-    await _aiTurns();
+  void _quit() {
+    _caller?.cancel();
+    setState(() => _game = null);
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     return Scaffold(
-      backgroundColor: p.canvas,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        backgroundColor: p.canvas,
-        title: const Text('بينغو'),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: const Text('بينغو', style: TextStyle(color: Colors.white)),
+        iconTheme: const IconThemeData(color: Colors.white),
         actions: [
           if (_game != null)
             IconButton(
@@ -215,290 +135,243 @@ class _BingoPageState extends State<BingoPage> {
             ),
         ],
       ),
-      body: _game == null ? _setup(p) : _play(p),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF4AA3DF), Color(0xFF9FD8F6), Color(0xFFDFF3FF)],
+          ),
+        ),
+        child: SafeArea(
+          child: Stack(
+            children: [const _Clouds(), _game == null ? _setup() : _play()],
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _setup(RelayPalette p) {
+  Widget _setup() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
       children: [
-        Text(
-          'أنت ضد 1-3 لاعبين من موديلات جهازك · أوفلاين',
-          style: TextStyle(color: p.muted, fontSize: 12.5),
-        ),
-        const SizedBox(height: 14),
-        Text('عدد لاعبي الذكاء:', style: TextStyle(color: p.ink, fontSize: 14)),
+        const Center(child: FanakMascot(size: 90)),
         const SizedBox(height: 6),
+        const Text(
+          'فينكس ينادي الأرقام بصوته، وأنت اشطب على بطاقتك!\nخصوم محليون سريعون · أوفلاين',
+          key: Key('bingo_honesty'),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white, fontSize: 13.5, height: 1.4),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'عدد الخصوم:',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white, fontSize: 14),
+        ),
+        const SizedBox(height: 8),
         Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            for (var n = 1; n <= 3; n++) ...[
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: ChoiceChip(
-                    key: Key('bingo_count_$n'),
-                    label: Text('$n'),
-                    selected: _aiCount == n,
-                    onSelected: (_) => setState(() => _aiCount = n),
-                  ),
+            for (var n = 1; n <= 3; n++)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ChoiceChip(
+                  key: Key('bingo_count_$n'),
+                  label: Text('$n'),
+                  selected: _aiCount == n,
+                  onSelected: (_) => setState(() => _aiCount = n),
                 ),
               ),
-            ],
           ],
         ),
-        const SizedBox(height: 14),
-        if (_aiCount > 1) ...[
-          Text(
-            'من يلعب المقاعد؟',
-            style: TextStyle(color: p.ink, fontSize: 14),
-          ),
-          const SizedBox(height: 6),
-          RadioListTile<bool>(
-            key: const Key('bingo_mode_shared'),
-            value: false,
-            groupValue: _perModel,
-            onChanged: (_) => setState(() => _perModel = false),
-            title: const Text('نفس الموديل للكل'),
-            subtitle: const Text('أسرع: تحميل واحد'),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-          ),
-          RadioListTile<bool>(
-            key: const Key('bingo_mode_per'),
-            value: true,
-            groupValue: _perModel,
-            onChanged: (_) => setState(() => _perModel = true),
-            title: const Text('موديل مختلف لكل لاعب'),
-            subtitle: const Text('كل تبديل موديل بياخد ثواني وبسخّن الجهاز'),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-          ),
-        ],
-        const SizedBox(height: 6),
-        for (var s = 0; s < (_perModel ? _aiCount : 1); s++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _perModel ? '${_aiNames[s]}:' : 'الموديل:',
-                    style: TextStyle(color: p.ink, fontSize: 13.5),
-                  ),
-                ),
-                DropdownButton<String?>(
-                  key: Key('bingo_model_$s'),
-                  value: (_perModel ? _seatModels[s] : _seatModels[0]),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('الموديل الافتراضي'),
-                    ),
-                    for (final m in widget.installed)
-                      DropdownMenuItem<String?>(
-                        value: m.key,
-                        child: Text(m.label),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() {
-                    if (_perModel) {
-                      _seatModels[s] = v;
-                    } else {
-                      _seatModels[0] = v;
-                    }
-                  }),
-                ),
-              ],
-            ),
-          ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 16),
         Center(
           child: FilledButton.icon(
             key: const Key('bingo_start'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF4CAF50),
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+            ),
             onPressed: _start,
-            icon: const Icon(Icons.play_arrow_rounded, size: 18),
-            label: const Text('ابدأ الجولة'),
+            icon: const Icon(Icons.play_arrow_rounded, size: 20),
+            label: const Text('ابدأ!', style: TextStyle(fontSize: 16)),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Center(
           child: Text(
             'الفوز: ${kBingoWinPoints(_aiCount)} نقطة · رصيدك: ${widget.points.total}',
             key: const Key('bingo_setup_balance'),
-            style: TextStyle(color: p.muted, fontSize: 12),
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),
         ),
       ],
     );
   }
 
-  Widget _play(RelayPalette p) {
+  Widget _play() {
     final g = _game!;
+    final user = g.players[0].card;
+    final called = g.calledSet;
+    final recent = g.calls.length <= 6
+        ? g.calls
+        : g.calls.sublist(g.calls.length - 6);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
       children: [
+        // caller row: mascot + current ball + recent balls
         Row(
           children: [
-            for (final pl in g.players)
-              Expanded(
-                child: SurfaceCard(
-                  key: Key('bingo_seat_${g.players.indexOf(pl)}'),
-                  padding: const EdgeInsets.all(8),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  borderColor: pl == g.winner
-                      ? p.emerald
-                      : (pl == g.current && g.winner == null ? p.amber : null),
-                  child: Column(
-                    children: [
-                      Text(
-                        pl.name,
-                        style: TextStyle(color: p.ink, fontSize: 12),
-                        overflow: TextOverflow.ellipsis,
+            const FanakMascot(size: 56),
+            const SizedBox(width: 6),
+            if (g.currentCall != null) _Ball(g.currentCall!, big: true),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SizedBox(
+                height: 40,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  reverse: true,
+                  children: [
+                    for (final n in recent.reversed.skip(1))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: _Ball(n),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'BINGO',
-                        style: TextStyle(
-                          color: p.muted,
-                          fontSize: 11,
-                          letterSpacing: 2,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        '${pl.lines}/5 خطوط',
-                        style: TextStyle(color: p.muted, fontSize: 10.5),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
+            ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Center(
           child: Text(
             _status,
             key: const Key('bingo_status'),
             textAlign: TextAlign.center,
-            style: TextStyle(color: p.ink, fontSize: 13.5),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              shadows: [Shadow(color: Colors.black26, blurRadius: 4)],
+            ),
           ),
         ),
-        if (_busy && _engineError == null)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Center(
-              child: SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
+        const SizedBox(height: 10),
+        // user card
+        Container(
+          key: const Key('bingo_card'),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF6C9),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFFFD94A), width: 3),
+            boxShadow: const [
+              BoxShadow(
+                color: Colors.black26,
+                blurRadius: 12,
+                offset: Offset(0, 4),
               ),
-            ),
+            ],
           ),
-        if (_note.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Center(
-              child: Text(
-                _note,
-                key: const Key('bingo_note'),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: p.amber, fontSize: 12),
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  for (final l in ['B', 'I', 'N', 'G', 'O'])
+                    Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        decoration: BoxDecoration(
+                          color: _letterColors[l],
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Text(
+                          l,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            ),
-          ),
-        if (_engineError != null)
-          SurfaceCard(
-            key: const Key('bingo_engine_error'),
-            margin: const EdgeInsets.only(top: 8),
-            padding: const EdgeInsets.all(10),
-            borderColor: p.danger,
-            child: Column(
-              children: [
-                Text(
-                  _engineError!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: p.ink, fontSize: 13),
-                ),
-                const SizedBox(height: 8),
+              const SizedBox(height: 6),
+              for (var r = 0; r < 5; r++)
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    FilledButton(
-                      key: const Key('bingo_retry_engine'),
-                      onPressed: _retryEngine,
-                      child: const Text('حاول مرة أخرى'),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      key: const Key('bingo_abort'),
-                      onPressed: _quit,
-                      child: const Text('إنهاء الجولة'),
-                    ),
+                    for (var c = 0; c < 5; c++)
+                      Expanded(
+                        child: _Cell(
+                          key: Key('bingo_cell_${r}_$c'),
+                          n: user.cells[r][c],
+                          free: r == 2 && c == 2,
+                          daubed: user.struck[r][c],
+                          justCalled: g.currentCall == user.cells[r][c],
+                          canDaub:
+                              !user.struck[r][c] &&
+                              called.contains(user.cells[r][c]),
+                          onTap: () => _daub(user.cells[r][c]),
+                        ),
+                      ),
                   ],
                 ),
-              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Center(
+          child: FilledButton.icon(
+            key: const Key('bingo_claim'),
+            style: FilledButton.styleFrom(
+              backgroundColor: g.userHasLine
+                  ? const Color(0xFF2196F3)
+                  : const Color(0xFF90CAF9),
+              padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+            ),
+            onPressed: g.userHasLine ? _claim : null,
+            icon: const Icon(Icons.campaign_rounded),
+            label: const Text(
+              'BINGO!',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 2,
+              ),
             ),
           ),
-        const SizedBox(height: 12),
-        Text('بطاقتك:', style: TextStyle(color: p.ink, fontSize: 13.5)),
-        const SizedBox(height: 6),
-        GridView.count(
-          crossAxisCount: kBingoSize,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 6,
-          crossAxisSpacing: 6,
-          childAspectRatio: 1.4,
+        ),
+        const SizedBox(height: 10),
+        // AI seats
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            for (var i = 0; i < kBingoMax; i++)
-              Container(
-                key: Key('bingo_cell_$i'),
-                decoration: BoxDecoration(
-                  color: g.players[0].card.struck[i]
-                      ? p.emerald.withValues(alpha: 0.25)
-                      : p.surface,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: p.line),
-                ),
-                child: Center(
-                  child: Text(
-                    '${g.players[0].card.cells[i]}',
-                    style: TextStyle(
-                      color: g.players[0].card.struck[i] ? p.emerald : p.ink,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      decoration: g.players[0].card.struck[i]
-                          ? TextDecoration.lineThrough
-                          : null,
-                    ),
+            for (var i = 1; i < g.players.length; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Chip(
+                  key: Key('bingo_seat_$i'),
+                  backgroundColor: Colors.white.withValues(alpha: 0.85),
+                  label: Text(
+                    g.players[i].name,
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 12),
-        if (g.winner == null && g.current.isUser && !_busy) ...[
-          Text(
-            'نادِ رقماً (الكل يشطبه):',
-            style: TextStyle(color: p.ink, fontSize: 13.5),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final n in g.remaining)
-                ActionChip(
-                  key: Key('bingo_call_$n'),
-                  label: Text('$n'),
-                  onPressed: () => _userCall(n),
-                ),
-            ],
-          ),
-        ],
         if (g.winner != null) ...[
+          const SizedBox(height: 10),
           Center(
             child: FilledButton.icon(
               key: const Key('bingo_again'),
@@ -508,14 +381,136 @@ class _BingoPageState extends State<BingoPage> {
             ),
           ),
         ],
-        const SizedBox(height: 10),
-        Center(
-          child: Text(
-            'رصيدك: ${widget.points.total} نقطة',
-            key: const Key('bingo_balance'),
-            style: TextStyle(color: p.muted, fontSize: 12),
+      ],
+    );
+  }
+}
+
+class _Ball extends StatelessWidget {
+  const _Ball(this.n, {this.big = false});
+  final int n;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _letterColors[bingoLetter(n)]!;
+    final size = big ? 52.0 : 32.0;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
+        border: Border.all(color: Colors.white, width: 2.5),
+        boxShadow: const [
+          BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2)),
+        ],
+      ),
+      child: Center(
+        child: Text(
+          '$n',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w900,
+            fontSize: big ? 20 : 13,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Cell extends StatelessWidget {
+  const _Cell({
+    super.key,
+    required this.n,
+    required this.free,
+    required this.daubed,
+    required this.justCalled,
+    required this.canDaub,
+    required this.onTap,
+  });
+
+  final int n;
+  final bool free;
+  final bool daubed;
+  final bool justCalled;
+  final bool canDaub;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: canDaub ? onTap : null,
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: Container(
+          margin: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: justCalled && !daubed
+                ? const Color(0xFFFFF1A8)
+                : Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: canDaub ? const Color(0xFFFF9F45) : Colors.black12,
+              width: canDaub ? 2 : 1,
+            ),
+          ),
+          child: Center(
+            child: daubed
+                ? const Icon(
+                    Icons.star_rounded,
+                    color: Color(0xFFE53935),
+                    size: 26,
+                  )
+                : free
+                ? const Icon(
+                    Icons.star_border_rounded,
+                    color: Color(0xFFE53935),
+                    size: 22,
+                  )
+                : Text(
+                    '$n',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF3A3A3A),
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Clouds extends StatelessWidget {
+  const _Clouds();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget cloud(double top, double left, double w, double opacity) =>
+        Positioned(
+          top: top,
+          left: left,
+          child: Opacity(
+            opacity: opacity,
+            child: Container(
+              width: w,
+              height: w * 0.35,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(w * 0.2),
+              ),
+            ),
+          ),
+        );
+    return Stack(
+      children: [
+        cloud(30, -40, 180, 0.7),
+        cloud(90, 220, 220, 0.5),
+        cloud(180, -60, 240, 0.4),
+        cloud(300, 250, 170, 0.35),
       ],
     );
   }
