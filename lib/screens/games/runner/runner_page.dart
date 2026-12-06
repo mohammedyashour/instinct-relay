@@ -146,7 +146,6 @@ class _RunnerPageState extends State<RunnerPage> {
 
   /// Device checks, flippable from the pause menu in case the first run on
   /// the phone shows them reversed.
-  bool _flipFox = false;
   bool _flipSwipe = false;
 
   late PhysicallyBasedMaterial _groundM, _trackM, _edgeM, _leafM, _trunkM;
@@ -450,7 +449,9 @@ class _RunnerPageState extends State<RunnerPage> {
     // Fox.
     final x = g.lanePos * tune.laneWidth;
     final sideLean = (g.targetLane - g.lanePos) * 0.25;
-    final yaw = _flipFox ? 0.0 : math.pi;
+    // Verified on device: the fox GLB already faces away from the chase
+    // camera at yaw 0 (the old default of pi made him run facing it).
+    const yaw = 0.0;
     fox.localTransform =
         vm.Matrix4.translation(vm.Vector3(x, g.y, 0)) *
         vm.Matrix4.rotationY(yaw + sideLean) *
@@ -784,12 +785,6 @@ class _RunnerPageState extends State<RunnerPage> {
           child: Text(
             _flipSwipe ? 'السحب معكوس (اضغط للتصحيح)' : 'اعكس اتجاه السحب',
           ),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton(
-          key: const Key('runner_flip_fox'),
-          onPressed: () => setState(() => _flipFox = !_flipFox),
-          child: const Text('اقلب اتجاه الثعلب'),
         ),
         const SizedBox(height: 10),
         OutlinedButton(
