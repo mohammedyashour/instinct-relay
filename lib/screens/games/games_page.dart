@@ -67,13 +67,7 @@ class GamesPage extends StatelessWidget {
           key: const Key('games_xo'),
           margin: const EdgeInsets.only(bottom: 10),
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => XoPage(
-                points: points,
-                makeBrain: makeBrain,
-                modelLabel: modelLabel,
-              ),
-            ),
+            MaterialPageRoute<void>(builder: (_) => XoPage(points: points)),
           ),
           child: Row(
             children: [

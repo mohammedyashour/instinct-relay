@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../services/game_points.dart';
-import '../../services/games/game_brain.dart';
-import '../../services/games/move_parse.dart';
 import '../../services/games/xo_logic.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui_kit.dart';
@@ -11,28 +9,18 @@ enum XoDifficulty { easy, medium, hard }
 
 const _diffKeys = {'easy': 'سهل', 'medium': 'متوسط', 'hard': 'صعب'};
 const _diffNotes = {
-  'easy': 'الموديل يلعب، وبديل عشوائي إذا تعذّر',
-  'medium': 'الموديل يلعب، وبديل ذكي إذا تعذّر',
+  'easy': 'حركات عشوائية محلية — خفيفة وسريعة',
+  'medium': 'قواعد بسيطة محلية: يكسب إذا قدر ويسدّ عليك',
   'hard': 'أفضل حركة محلياً (minimax) — لا يُهزم، يُلعب على الجهاز',
 };
 
-/// Tic-tac-toe against the installed on-device model (easy/medium) or local
-/// best-move (hard). Offline only. The user is X and always starts.
+/// Tic-tac-toe against a fast local engine on every difficulty (random,
+/// heuristics, minimax). No model inference at all, so turns are instant.
+/// Offline only. The user is X and always starts.
 class XoPage extends StatefulWidget {
-  const XoPage({
-    super.key,
-    required this.points,
-    required this.makeBrain,
-    this.modelLabel,
-  });
+  const XoPage({super.key, required this.points});
 
   final GamePoints points;
-
-  /// Builds a brain for one model call (injected in tests).
-  final GameBrain Function({String? modelKey, double temp}) makeBrain;
-
-  /// Name of the installed model playing, shown honestly in the header.
-  final String? modelLabel;
 
   @override
   State<XoPage> createState() => _XoPageState();
@@ -44,18 +32,10 @@ class _XoPageState extends State<XoPage> {
   bool _thinking = false;
   String _note = '';
   bool _awarded = false;
-  GameBrain? _active;
 
   String get _diffKey => _diff.name;
 
-  @override
-  void dispose() {
-    _active?.cancel();
-    super.dispose();
-  }
-
   void _newRound() {
-    _active?.cancel();
     setState(() {
       _g = XoGame();
       _thinking = false;
@@ -93,57 +73,19 @@ class _XoPageState extends State<XoPage> {
   Future<void> _aiMove() async {
     setState(() => _thinking = true);
     try {
-      if (_diff == XoDifficulty.hard) {
-        // Honest hard mode: local best move, no model involved.
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-        if (!mounted) return;
-        setState(() => _g.play(xoBestMove(_g, 'O'), 'O'));
-      } else {
-        final move = await _modelMove();
-        if (!mounted) return;
-        setState(() => _g.play(move, 'O'));
-      }
+      // short beat so the turn is visible; the engine itself is instant
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      if (!mounted) return;
+      final move = switch (_diff) {
+        XoDifficulty.easy => xoRandomMove(_g),
+        XoDifficulty.medium => xoHeuristicMove(_g, 'O'),
+        XoDifficulty.hard => xoBestMove(_g, 'O'),
+      };
+      setState(() => _g.play(move, 'O'));
     } finally {
       if (mounted) setState(() => _thinking = false);
     }
     await _finishIfOver();
-  }
-
-  /// Asks the model twice at most; then an announced honest fallback.
-  Future<int> _modelMove() async {
-    const system =
-        'You are playing tic-tac-toe as O. The board cells are numbered 1-9 '
-        'left to right, top to bottom. Reply with EXACTLY one tag: <<move n>> '
-        'where n is a free cell number. No other words.';
-    final prompt =
-        'Board (numbers are free cells):\n${xoBoardForPrompt(_g)}\nYour move as O.';
-    final brain = widget.makeBrain(
-      temp: _diff == XoDifficulty.easy ? 0.9 : 0.3,
-    );
-    _active = brain;
-    for (var attempt = 0; attempt < 2; attempt++) {
-      final r = await brain.complete(
-        system,
-        attempt == 0
-            ? prompt
-            : '$prompt\nYour last reply was unreadable. Reply with ONLY <<move n>>.',
-      );
-      final m = r.ok ? parseXoMove(r.text!) : null;
-      if (m != null && _g.board[m] == '') return m;
-      if (!mounted) return _fallbackMove();
-    }
-    return _fallbackMove(announce: true);
-  }
-
-  int _fallbackMove({bool announce = false}) {
-    if (announce) {
-      _note = _diff == XoDifficulty.easy
-          ? 'الموديل ما قدر يلعب، لعبت عنه حركة عشوائية'
-          : 'الموديل ما قدر يلعب، لعبت عنه أفضل حركة بسيطة';
-    }
-    return _diff == XoDifficulty.easy
-        ? xoRandomMove(_g)
-        : xoHeuristicMove(_g, 'O');
   }
 
   @override
@@ -169,9 +111,7 @@ class _XoPageState extends State<XoPage> {
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
         children: [
           Text(
-            widget.modelLabel == null
-                ? 'ضد الموديل المنزّل على جهازك'
-                : 'الخصم: ${widget.modelLabel} · أوفلاين',
+            'الخصم: محرّك محلي سريع · أوفلاين بدون موديل',
             key: const Key('xo_opponent'),
             style: TextStyle(color: p.muted, fontSize: 12.5),
           ),
