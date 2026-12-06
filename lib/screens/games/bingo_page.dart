@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../services/game_points.dart';
 import '../../services/games/bingo_logic.dart';
 import '../../services/games/games_voice.dart';
-import '../../widgets/fanak_mascot.dart';
 
 /// Bingo Blitz-style caller bingo: the mascot calls drawn numbers out loud
 /// (offline voice when the native build supports it), the user taps to daub,
@@ -156,7 +155,7 @@ class _BingoPageState extends State<BingoPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
       children: [
-        const Center(child: FanakMascot(size: 90)),
+        const Center(child: _PhoenixCaller(size: 64)),
         const SizedBox(height: 6),
         const Text(
           'فينكس ينادي الأرقام بصوته، وأنت اشطب على بطاقتك!\nخصوم محليون سريعون · أوفلاين',
@@ -224,7 +223,7 @@ class _BingoPageState extends State<BingoPage> {
         // caller row: mascot + current ball + recent balls
         Row(
           children: [
-            const FanakMascot(size: 56),
+            const _PhoenixCaller(size: 44),
             const SizedBox(width: 6),
             if (g.currentCall != null) _Ball(g.currentCall!, big: true),
             const SizedBox(width: 8),
@@ -381,6 +380,32 @@ class _BingoPageState extends State<BingoPage> {
             ),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// Phoenix, the caller. Emoji glyph with a fire fallback when the bird-fire
+/// emoji is unsupported on the device font.
+class _PhoenixCaller extends StatelessWidget {
+  const _PhoenixCaller({this.size = 56});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('🐦‍🔥', style: TextStyle(fontSize: size)),
+        const Text(
+          'فينكس المتصل',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            shadows: [Shadow(color: Colors.black26, blurRadius: 3)],
+          ),
+        ),
       ],
     );
   }
