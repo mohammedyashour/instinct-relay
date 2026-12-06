@@ -145,4 +145,18 @@ void main() {
     }
     expect(g.alive, isFalse);
   });
+
+  test('a slide started 0.8m to 7.5m before a bar clears it', () {
+    for (final d in [0.8, 3.0, 5.0, 7.5]) {
+      final g = RunnerGame();
+      g.obstacles.clear();
+      g.coinList.clear();
+      g.obstacles.add(RunnerObstacle(ObstacleKind.high, 0, g.distance + d));
+      g.slide();
+      for (var i = 0; i < 200; i++) {
+        g.update(1 / 120);
+      }
+      expect(g.alive, isTrue, reason: 'slide at $d m');
+    }
+  });
 }
