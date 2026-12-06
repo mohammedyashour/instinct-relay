@@ -120,4 +120,29 @@ void main() {
     g.distance = 1001;
     expect(g.stage, 1);
   });
+
+  test('a jump started 1.5m to 6m before a log clears it', () {
+    for (final d in [1.5, 3.0, 4.5, 6.0]) {
+      final g = RunnerGame();
+      g.obstacles.clear();
+      g.coinList.clear();
+      g.obstacles.add(RunnerObstacle(ObstacleKind.low, 0, g.distance + d));
+      g.jump();
+      for (var i = 0; i < 200; i++) {
+        g.update(1 / 120);
+        g.obstacles.removeWhere((o) => o.at > g.distance + 5 && false);
+      }
+      expect(g.alive, isTrue, reason: 'jump at $d m');
+    }
+  });
+
+  test('no jump at all hits the log', () {
+    final g = RunnerGame();
+    g.obstacles.clear();
+    g.obstacles.add(RunnerObstacle(ObstacleKind.low, 0, g.distance + 4));
+    for (var i = 0; i < 200 && g.alive; i++) {
+      g.update(1 / 120);
+    }
+    expect(g.alive, isFalse);
+  });
 }
