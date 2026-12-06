@@ -16,7 +16,8 @@ class Spike3dPage extends StatefulWidget {
 }
 
 class _Spike3dPageState extends State<Spike3dPage> {
-  static const foxAsset = 'assets/models/phoenix_fox_v0.glb';
+  static const foxAsset = 'assets/models/phoenix_fox_hunyuan_rigged_v1.glb';
+  static const foxFallbackAsset = 'assets/models/phoenix_fox_v0.glb';
   static const capAsset = 'assets/models/item_cap_blue_star_blockout.glb';
   static const glassesAsset =
       'assets/models/item_sunglasses_aviator_blockout.glb';
@@ -62,10 +63,20 @@ class _Spike3dPageState extends State<Spike3dPage> {
       await Scene.initializeStaticResources();
       _note('محرك الـGPU: تم تهيئة الموارد');
       final scene = Scene();
-      final fox = await Node.fromGlbAsset(
-        foxAsset,
-        onWarning: (w) => _note('تحذير glTF: $w'),
-      );
+      Node fox;
+      try {
+        fox = await Node.fromGlbAsset(
+          foxAsset,
+          onWarning: (w) => _note('تحذير glTF: $w'),
+        );
+        _note('الثعلب: Hunyuan المرقّع v1');
+      } catch (e) {
+        _note('فشل Hunyuan ($e)، أستخدم النسخة المؤقتة v0');
+        fox = await Node.fromGlbAsset(
+          foxFallbackAsset,
+          onWarning: (w) => _note('تحذير glTF: $w'),
+        );
+      }
       scene.add(fox);
       final names = [for (final a in fox.parsedAnimations) a.name];
       _note('الموديل تحمّل: ${names.length} كليب');
