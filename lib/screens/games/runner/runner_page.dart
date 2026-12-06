@@ -384,14 +384,14 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
     math.pow(c.b, 2.2).toDouble(),
   );
 
-  void _play(String name) {
+  void _play(String name, {bool loop = true}) {
     final fox = _fox;
     if (fox == null || _clipName == name) return;
     var clip = _clips[name];
     if (clip == null) {
       final a = fox.findAnimationByName(name);
       if (a == null) return;
-      clip = fox.createAnimationClip(a)..loop = true;
+      clip = fox.createAnimationClip(a)..loop = loop;
       _clips[name] = clip;
     }
     // The player blends EVERY created clip (playing or not) by weight, so a
@@ -401,6 +401,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
       c.stop();
       c.weight = 0;
     }
+    clip.loop = loop;
     clip.weight = 1;
     clip.playbackTime = 0;
     clip.play();
@@ -478,11 +479,13 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
     // camera at yaw 0 (the old default of pi made him run facing it).
     const yaw = 0.0;
     fox.localTransform =
-        vm.Matrix4.translation(vm.Vector3(x, g.y, 0)) *
+        vm.Matrix4.translation(vm.Vector3(x, g.y, -g.crashBack)) *
         vm.Matrix4.rotationY(yaw + sideLean) *
         vm.Matrix4.diagonal3Values(1, g.sliding ? 0.9 : 1, 1);
     if (!g.alive) {
-      _play('hit');
+      // Ground crash: tumble (stumble clip). Air crash: bounce off, fall
+      // (hit clip). Both play once and hold the last frame on the ground.
+      _play(g.crashInAir ? 'hit' : 'stumble', loop: false);
     } else if (g.jumping) {
       _play('jump');
     } else if (g.sliding) {
@@ -567,7 +570,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
     if (!g.alive && !_over) {
       _over = true;
       _music.pause();
-      Future<void>.delayed(const Duration(milliseconds: 900), _finish);
+      Future<void>.delayed(const Duration(milliseconds: 1400), _finish);
     }
     // HUD refresh a few times per second only.
     _frame++;
