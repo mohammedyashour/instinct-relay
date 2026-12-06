@@ -340,6 +340,27 @@ class _ShopPageState extends State<ShopPage> {
     ),
   );
 
+  Widget _rarityBadge(ItemRarity r, String id) {
+    final c = switch (r) {
+      ItemRarity.common => const Color(0xFF78909C),
+      ItemRarity.rare => const Color(0xFF1E88E5),
+      ItemRarity.legendary => const Color(0xFFF59E0B),
+    };
+    return Container(
+      key: Key('shop_rarity_$id'),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.withValues(alpha: 0.6)),
+      ),
+      child: Text(
+        rarityLabelAr(r),
+        style: TextStyle(color: c, fontSize: 10.5, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+
   Widget _itemCard(ShopStore shop, ShopItem item) {
     final owned = shop.isOwned(item.id);
     final wornOn = shop.worn.contains(item.id);
@@ -367,13 +388,23 @@ class _ShopPageState extends State<ShopPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        item.name,
-                        style: const TextStyle(
-                          color: _ink,
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              item.name,
+                              style: const TextStyle(
+                                color: _ink,
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          if (item.kind == ShopKind.accessory) ...[
+                            const SizedBox(width: 6),
+                            _rarityBadge(item.rarity, item.id),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       if (owned)

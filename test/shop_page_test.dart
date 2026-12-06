@@ -29,6 +29,8 @@ void main() {
     }
 
     expect(find.byKey(const Key('shop_balance')), findsOneWidget);
+    expect(find.byKey(const Key('shop_rarity_acc_cap')), findsOneWidget);
+    expect(find.byKey(const Key('shop_rarity_game_memory')), findsNothing);
     expect(find.byKey(const Key('shop_chest_chest_surprise')), findsOneWidget);
     expect(find.byKey(const Key('shop_chest_chest_treasure')), findsOneWidget);
     // odds are shown on the card
