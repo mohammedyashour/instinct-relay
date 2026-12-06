@@ -58,6 +58,7 @@
             </intent-filter>
         </activity>
         <meta-data android:name="flutterEmbedding" android:value="2" />
+        <meta-data android:name="io.flutter.embedding.android.EnableFlutterGPU" android:value="true" />
         <activity android:name=".AlarmActivity" android:exported="false" android:launchMode="singleTask" android:showOnLockScreen="true" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@style/AppTheme" />
         <activity android:name=".AdhanActivity" android:exported="false" android:launchMode="singleTask" android:showOnLockScreen="true" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@style/AppTheme" />
         <service android:name=".PollService" android:exported="false" android:foregroundServiceType="specialUse">
