@@ -223,6 +223,7 @@ final class Adhan {
         if (autoStop != null) { H.removeCallbacks(autoStop); autoStop = null; }
         fajrActive = false;
         adhanActive = false;
+        if (c != null) { try { PollService.restoreAlarmVol(c); } catch (Throwable ignored) {} }
         adhanName = "";
         adhanIdx = -1;
         try { if (c != null) ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NOTE_ID); } catch (Throwable ignored) {}
@@ -310,14 +311,64 @@ final class Adhan {
         try { PollService.kick(c, false); } catch (Throwable ignored) {}
         if (muted) return;
         release();
+        liftAlarmVolume(c);
         try {
             mp = open(c, voice(c), false, AudioAttributes.USAGE_ALARM);
             mp.setOnCompletionListener(m -> stop(c));
             mp.start();
+            s(c).edit().putString("adhan_last_err", "").apply();
             startFlip(c);
             autoStop = () -> stop(c);
             H.postDelayed(autoStop, 5 * 60000L);
-        } catch (Throwable e) { release(); }
+        } catch (Throwable e) {
+            release();
+            s(c).edit().putString("adhan_last_err", String.valueOf(e)).apply();
+            // chosen sound failed to open or start: try the phone's default alarm sound so the adhan is never silent
+            try {
+                mp = new MediaPlayer();
+                mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+                mp.setDataSource(c, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM));
+                mp.prepare();
+                mp.start();
+                autoStop = () -> stop(c);
+                H.postDelayed(autoStop, 60000L);
+            } catch (Throwable e2) { release(); }
+        }
+    }
+
+    /** The adhan plays on the alarm stream. If the user left that stream low or at zero it is inaudible, so raise it for the adhan and put it back on stop. */
+    private static void liftAlarmVolume(Context c) {
+        try {
+            AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+            int want = Math.max(1, (int) Math.ceil(max * 0.7));
+            if (am.getStreamVolume(AudioManager.STREAM_ALARM) < want) {
+                PollService.saveAlarmVol(c, am);
+                am.setStreamVolume(AudioManager.STREAM_ALARM, want, 0);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /** Facts about why the adhan may be silent or the full screen missing, for the settings page. */
+    static java.util.Map<String, Object> diagnose(Context c) {
+        java.util.Map<String, Object> o = new java.util.HashMap<>();
+        try {
+            AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            o.put("alarmVol", am.getStreamVolume(AudioManager.STREAM_ALARM));
+            o.put("alarmMax", am.getStreamMaxVolume(AudioManager.STREAM_ALARM));
+            o.put("ringerMode", am.getRingerMode());
+        } catch (Throwable ignored) {}
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            o.put("dndFilter", nm.getCurrentInterruptionFilter());
+            o.put("notificationsEnabled", nm.areNotificationsEnabled());
+        } catch (Throwable ignored) {}
+        o.put("respectDnd", PollService.settings(c).getBoolean("respect_dnd", false));
+        o.put("voice", voice(c));
+        o.put("lastError", s(c).getString("adhan_last_err", ""));
+        try { open(c, voice(c), false, AudioAttributes.USAGE_MEDIA).release(); o.put("assetOk", true); } catch (Throwable e) { o.put("assetOk", false); o.put("assetErr", String.valueOf(e)); }
+        o.putAll(AlarmScreenFix.state(c));
+        return o;
     }
 
     /** The Fajr wake-up alarm: loud, vibrates, full-screen page, optional challenge to stop it. */

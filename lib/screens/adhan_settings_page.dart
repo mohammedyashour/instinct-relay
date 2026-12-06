@@ -55,6 +55,8 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
   String? _nextAlarm;
   String? _previewing;
   String? _note;
+  Map<String, dynamic> _screen = {};
+  String? _diag;
 
   @override
   void initState() {
@@ -113,6 +115,10 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
   }
 
   Future<void> _loadExtra() async {
+    try {
+      final sc = await RelayApi.alarmScreenState();
+      if (mounted) setState(() => _screen = sc);
+    } catch (_) {}
     try {
       final st = await RelayApi.exactAlarmStatus();
       if (mounted) setState(() => _exactAllowed = (st as Map?)?['allowed'] != false);
@@ -181,6 +187,66 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
     }
   }
 
+  Future<void> _fixScreen() async {
+    await RelayApi.alarmScreenFix();
+    await Future<void>.delayed(const Duration(seconds: 1));
+    _loadExtra();
+  }
+
+  Future<void> _runDiag() async {
+    try {
+      final d = await RelayApi.adhanDiagnose();
+      final vol = '${d['alarmVol']}/${d['alarmMax']}';
+      final lines = <String>[
+        'صوت المنبه: $vol${(d['alarmVol'] ?? 0) == 0 ? ' (صفر! سيُرفع تلقائياً وقت الأذان)' : ''}',
+        'ملف الصوت: ${d['assetOk'] == true ? 'يفتح' : 'لا يفتح ${d['assetErr'] ?? ''}'}',
+        if (d['respectDnd'] == true && d['dndFilter'] != null && d['dndFilter'] != 1) 'عدم الإزعاج شغّال وإعداد احترامه مفعّل: الأذان سيبقى صامتاً',
+        if (d['notificationsEnabled'] == false) 'الإشعارات مغلقة للتطبيق',
+        'الشاشة الكاملة: ${d['fullScreenIntent'] == true ? 'مسموحة' : 'غير مسموحة'}',
+        'النوافذ فوق التطبيقات: ${d['overlays'] == true ? 'مسموحة' : 'غير مسموحة'}',
+        if ('${d['lastError'] ?? ''}'.isNotEmpty) 'آخر خطأ: ${d['lastError']}',
+      ];
+      if (mounted) setState(() => _diag = lines.join('\n'));
+    } catch (e) {
+      if (mounted) setState(() => _diag = 'تعذّر الفحص');
+    }
+  }
+
+  Widget _screenCard(RelayPalette p) {
+    final ok = _screen['ok'] == true;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SurfaceCard(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(ok ? Icons.check_circle_rounded : Icons.warning_amber_rounded, color: ok ? p.emerald : p.amber),
+                const SizedBox(width: 8),
+                Expanded(child: Text(ok ? 'شاشة الأذان الكاملة مفعّلة' : 'شاشة الأذان الكاملة تحتاج إذن', style: _t(p, 14, FontWeight.w800))),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (!ok) FilledButton(onPressed: _fixScreen, child: const Text('فتح إعدادات الإذن')),
+                OutlinedButton(onPressed: _runDiag, child: const Text('فحص الصوت والإذن')),
+              ],
+            ),
+            if (_diag != null) ...[
+              const SizedBox(height: 8),
+              Text(_diag!, style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.6)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _fixExact() async {
     await RelayApi.requestExactAlarm();
     await Future<void>.delayed(const Duration(seconds: 1));
@@ -205,6 +271,7 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
                 padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
                 children: [
                   if (_exactAllowed == false) _exactWarning(p),
+                  _screenCard(p),
                   if (_nextAlarm != null) _nextAlarmCard(p),
                   _label(p, 'الأذان'),
                   SurfaceCard(

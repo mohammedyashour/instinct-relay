@@ -130,6 +130,9 @@ public class FlutterBridgeActivity extends FlutterActivity {
                     } catch (Exception ignored) {}
                     result.success(true); break;
                 }
+                case "adhanDiagnose": result.success(Adhan.diagnose(this)); break;
+                case "alarmScreenState": result.success(AlarmScreenFix.state(this)); break;
+                case "alarmScreenFix": result.success(AlarmScreenFix.openFix(this)); break;
                 case "adhanStopPreview": Adhan.stop(this); result.success(true); break;
                 case "modelExport": {
                     OfflineAi.M mm = ModelBackup.fromKey(stringArg(call, "key"));

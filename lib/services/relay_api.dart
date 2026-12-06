@@ -335,6 +335,24 @@ class RelayApi {
     return r is Map ? Map<String, dynamic>.from(r) : {};
   }
 
+  /// Why the adhan may be silent or the full screen missing (volume, DND, asset, overlay, full-screen intent).
+  static Future<Map<String, dynamic>> adhanDiagnose() async {
+    final r = await _channel.invokeMethod<Object?>('adhanDiagnose');
+    return r is Map ? Map<String, dynamic>.from(r) : {};
+  }
+
+  /// {fullScreenIntent, overlays, xiaomi, ok}
+  static Future<Map<String, dynamic>> alarmScreenState() async {
+    final r = await _channel.invokeMethod<Object?>('alarmScreenState');
+    return r is Map ? Map<String, dynamic>.from(r) : {};
+  }
+
+  /// Opens the settings screen that grants full-screen / overlay for the alarm screen.
+  static Future<Map<String, dynamic>> alarmScreenFix() async {
+    final r = await _channel.invokeMethod<Object?>('alarmScreenFix');
+    return r is Map ? Map<String, dynamic>.from(r) : {};
+  }
+
   static Future<void> requestExactAlarm() =>
       _channel.invokeMethod<void>('requestExactAlarm');
   static Future<Map<String, dynamic>> nextAlarms() async {
