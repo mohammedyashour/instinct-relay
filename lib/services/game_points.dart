@@ -70,3 +70,7 @@ const kRpsMatchPoints = 5;
 
 /// ضاما points by difficulty (local alpha-beta engine, depth 1/3/5).
 const kDamaWinPoints = {'easy': 20, 'medium': 40, 'hard': 70};
+
+/// Chess points by difficulty (local alpha-beta engine, depth 1/3/5).
+const kChessWinPoints = {'easy': 30, 'medium': 60, 'hard': 100};
+const kChessDrawPoints = 15;

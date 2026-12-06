@@ -1,0 +1,321 @@
+import 'package:chess/chess.dart' as ch;
+import 'package:flutter/material.dart';
+
+import '../../services/game_points.dart';
+import '../../services/games/chess_engine.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/ui_kit.dart';
+
+enum ChessDifficulty { easy, medium, hard }
+
+const _diffKeys = {'easy': 'سهل', 'medium': 'متوسط', 'hard': 'صعب'};
+const _diffDepth = {'easy': 1, 'medium': 3, 'hard': 5};
+
+/// Chess against a local hand-written engine (alpha-beta over the chess
+/// package's legal moves). No model involved; the license of the rules
+/// library is shown in-app below the board.
+class ChessPage extends StatefulWidget {
+  const ChessPage({super.key, required this.points});
+
+  final GamePoints points;
+
+  @override
+  State<ChessPage> createState() => _ChessPageState();
+}
+
+class _ChessPageState extends State<ChessPage> {
+  ch.Chess _g = ch.Chess();
+  ChessDifficulty _diff = ChessDifficulty.easy;
+  bool _thinking = false;
+  String _note = '';
+  bool _awarded = false;
+  String? _selected;
+  List<ch.Move> _movesForSelected = const [];
+  String? _lastFrom;
+  String? _lastTo;
+
+  String get _diffKey => _diff.name;
+
+  void _newRound() {
+    setState(() {
+      _g = ch.Chess();
+      _thinking = false;
+      _note = '';
+      _awarded = false;
+      _selected = null;
+      _movesForSelected = const [];
+      _lastFrom = null;
+      _lastTo = null;
+    });
+  }
+
+  List<ch.Move> _verboseMoves() => [
+    for (final m in _g.moves({'verbose': true})) m as ch.Move,
+  ];
+
+  void _tap(String sq) {
+    if (_thinking || _g.game_over || _g.turn != ch.Chess.WHITE) return;
+    if (_selected != null) {
+      final cand = _movesForSelected.where((m) => m.toAlgebraic == sq);
+      if (cand.isNotEmpty) {
+        // promotion: auto-queen (pick the queen promotion if offered)
+        final m = cand.firstWhere(
+          (m) => m.promotion == ch.Chess.QUEEN,
+          orElse: () => cand.first,
+        );
+        _playUser(m);
+        return;
+      }
+    }
+    final p = _g.get(sq);
+    if (p != null && p.color == ch.Chess.WHITE) {
+      final all = _verboseMoves();
+      setState(() {
+        _selected = sq;
+        _movesForSelected = [
+          for (final m in all)
+            if (m.fromAlgebraic == sq) m,
+        ];
+      });
+    } else {
+      setState(() {
+        _selected = null;
+        _movesForSelected = const [];
+      });
+    }
+  }
+
+  Future<void> _playUser(ch.Move m) async {
+    setState(() {
+      _g.move({
+        'from': m.fromAlgebraic,
+        'to': m.toAlgebraic,
+        if (m.promotion != null) 'promotion': 'q',
+      });
+      _lastFrom = m.fromAlgebraic;
+      _lastTo = m.toAlgebraic;
+      _selected = null;
+      _movesForSelected = const [];
+      _note = '';
+    });
+    await _finishIfOver();
+    if (!_g.game_over) await _engineMove();
+  }
+
+  Future<void> _finishIfOver() async {
+    if (!_g.game_over || _awarded) return;
+    _awarded = true;
+    if (_g.in_checkmate) {
+      if (_g.turn == ch.Chess.BLACK) {
+        final pts = kChessWinPoints[_diffKey] ?? 30;
+        await widget.points.award(pts, 'chess:$_diffKey');
+        setState(() => _note = 'كش مات، ربحت! +$pts نقطة');
+      } else {
+        setState(() => _note = 'كش مات عليك. خسرت هالجولة');
+      }
+    } else {
+      await widget.points.award(kChessDrawPoints, 'chess:draw');
+      setState(() => _note = 'تعادل. +$kChessDrawPoints نقاط');
+    }
+  }
+
+  Future<void> _engineMove() async {
+    setState(() => _thinking = true);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (!mounted) return;
+      final san = chessBestMove(_g, _diffDepth[_diffKey] ?? 1);
+      if (san != null && _g.move(san)) {
+        final last = _g.history.last.move;
+        setState(() {
+          _lastFrom = last.fromAlgebraic;
+          _lastTo = last.toAlgebraic;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _thinking = false);
+    }
+    await _finishIfOver();
+  }
+
+  static const _glyphs = {
+    'p': '♟',
+    'n': '♞',
+    'b': '♝',
+    'r': '♜',
+    'q': '♛',
+    'k': '♚',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Scaffold(
+      backgroundColor: p.canvas,
+      appBar: AppBar(
+        backgroundColor: p.canvas,
+        title: const Text('شطرنج'),
+        actions: [
+          IconButton(
+            key: const Key('chess_new'),
+            tooltip: 'جولة جديدة',
+            onPressed: _newRound,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            SurfaceCard(
+              child: Row(
+                children: [
+                  Icon(Icons.memory_rounded, color: p.emerald, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'محرّك شطرنج محلي (قواعد كاملة + بحث ألفا-بيتا). '
+                      'يشتغل على جهازك بدون موديل وبدون إنترنت.',
+                      key: const Key('chess_honesty'),
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                for (final d in ChessDifficulty.values)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: ChoiceChip(
+                        key: Key('chess_diff_${d.name}'),
+                        label: Text(_diffKeys[d.name]!),
+                        selected: _diff == d,
+                        onSelected: _thinking
+                            ? null
+                            : (_) {
+                                setState(() => _diff = d);
+                                _newRound();
+                              },
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SurfaceCard(
+              child: Text(
+                _g.game_over
+                    ? 'انتهت الجولة'
+                    : (_g.turn == ch.Chess.WHITE
+                          ? (_g.in_check
+                                ? 'دورك (الأبيض) — كش!'
+                                : 'دورك (الأبيض)')
+                          : 'دور المحرّك...'),
+                key: const Key('chess_turn'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.ink, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(height: 10),
+            AspectRatio(
+              aspectRatio: 1,
+              child: SurfaceCard(
+                padding: const EdgeInsets.all(6),
+                child: GridView.builder(
+                  key: const Key('chess_board'),
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 8,
+                  ),
+                  itemCount: 64,
+                  itemBuilder: (context, i) {
+                    final file = i % 8;
+                    final rank = 8 - (i ~/ 8);
+                    final sq = '${String.fromCharCode(97 + file)}$rank';
+                    final piece = _g.get(sq);
+                    final light = (file + rank) % 2 == 1;
+                    final isTarget = _movesForSelected.any(
+                      (m) => m.toAlgebraic == sq,
+                    );
+                    final isSel = _selected == sq;
+                    final isLast = _lastFrom == sq || _lastTo == sq;
+                    return GestureDetector(
+                      key: Key('chess_cell_$sq'),
+                      onTap: () => _tap(sq),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: isSel
+                              ? p.emerald.withValues(alpha: 0.45)
+                              : isTarget
+                              ? p.amber.withValues(alpha: 0.35)
+                              : isLast
+                              ? p.indigo.withValues(alpha: 0.25)
+                              : light
+                              ? p.surfaceAlt
+                              : p.surface,
+                          border: Border.all(color: p.line, width: 0.5),
+                        ),
+                        child: Center(
+                          child: piece == null
+                              ? (isTarget
+                                    ? Icon(
+                                        Icons.circle,
+                                        size: 10,
+                                        color: p.amber,
+                                      )
+                                    : null)
+                              : Text(
+                                  _glyphs[piece.type == ch.Chess.PAWN
+                                      ? 'p'
+                                      : piece.type == ch.Chess.KNIGHT
+                                      ? 'n'
+                                      : piece.type == ch.Chess.BISHOP
+                                      ? 'b'
+                                      : piece.type == ch.Chess.ROOK
+                                      ? 'r'
+                                      : piece.type == ch.Chess.QUEEN
+                                      ? 'q'
+                                      : 'k']!,
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    color: piece.color == ch.Chess.WHITE
+                                        ? p.emerald
+                                        : p.ink,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (_note.isNotEmpty)
+              SurfaceCard(
+                child: Text(
+                  _note,
+                  key: const Key('chess_note'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: p.ink, fontSize: 14),
+                ),
+              ),
+            const SizedBox(height: 6),
+            Text(
+              'الترقية بتصير وزير تلقائياً. القواعد من مكتبة chess (رخصة MIT) '
+              'والذكاء محلي بالكامل.',
+              key: const Key('chess_license'),
+              style: TextStyle(color: p.muted, fontSize: 11.5),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

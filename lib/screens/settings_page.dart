@@ -760,8 +760,8 @@ class _SettingsSectionPageState extends State<_SettingsSectionPage> {
                 Expanded(
                   child: Text(
                     ((data['appVersion'] ?? data['version'])?.toString() ?? '').isNotEmpty
-                        ? 'الإصدار ${data['appVersion'] ?? data['version']}\nجميع بياناتك المحلية محفوظة على جهازك فقط.'
-                        : 'جميع بياناتك المحلية محفوظة على جهازك فقط.',
+                        ? 'الإصدار ${data['appVersion'] ?? data['version']}\nجميع بياناتك المحلية محفوظة على جهازك فقط.\nلعبة الشطرنج تستخدم مكتبة chess (رخصة MIT، Copyright (c) 2014 David Kopec).'
+                        : 'جميع بياناتك المحلية محفوظة على جهازك فقط.\nلعبة الشطرنج تستخدم مكتبة chess (رخصة MIT، Copyright (c) 2014 David Kopec).',
                     style: TextStyle(
                       color: p.muted,
                       fontSize: 12.5,
