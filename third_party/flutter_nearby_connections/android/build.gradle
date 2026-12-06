@@ -1,0 +1,31 @@
+group 'com.nankai.flutter_nearby_connections'
+version '1.0-SNAPSHOT'
+
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace 'com.nankai.flutter_nearby_connections'
+    compileSdk 34
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+    defaultConfig {
+        minSdk 21
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lintOptions {
+        disable 'InvalidPackage'
+    }
+}
+
+dependencies {
+    api 'com.google.android.gms:play-services-nearby:17.0.0'
+    implementation 'com.google.code.gson:gson:2.10.1'
+    implementation 'com.google.android.gms:play-services-location:17.1.0'
+    implementation 'androidx.core:core-ktx:1.9.0'
+}
