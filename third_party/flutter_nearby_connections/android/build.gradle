@@ -1,9 +1,9 @@
-group 'com.nankai.flutter_nearby_connections'
-version '1.0-SNAPSHOT'
-
 plugins {
     id 'com.android.library'
 }
+
+group 'com.nankai.flutter_nearby_connections'
+version '1.0-SNAPSHOT'
 
 android {
     namespace 'com.nankai.flutter_nearby_connections'
