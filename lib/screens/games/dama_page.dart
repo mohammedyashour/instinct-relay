@@ -3,27 +3,33 @@ import 'package:flutter/material.dart';
 import '../../services/game_points.dart';
 import '../../services/games/dama_logic.dart';
 import '../../theme/app_theme.dart';
+import '../../services/sfx.dart';
 import '../../widgets/ui_kit.dart';
+import 'widgets/game_result_dialog.dart';
 
 enum DamaDifficulty { easy, medium, hard }
 
 const _diffKeys = {'easy': 'سهل', 'medium': 'متوسط', 'hard': 'صعب'};
 const _diffDepth = {'easy': 1, 'medium': 3, 'hard': 5};
+const _diffStars = {'easy': 1, 'medium': 2, 'hard': 3};
 
 /// ضاما (Arab/Turkish-style draughts) against a local hand-written engine.
 /// Full rules: orthogonal moves, mandatory maximum captures, flying kings.
 /// Honest labeling: no model involved; difficulty is alpha-beta depth.
 class DamaPage extends StatefulWidget {
-  const DamaPage({super.key, required this.points});
+  const DamaPage({super.key, required this.points, this.initialGame});
 
   final GamePoints points;
+
+  /// Test seam: start from a prepared position.
+  final DamaGame? initialGame;
 
   @override
   State<DamaPage> createState() => _DamaPageState();
 }
 
 class _DamaPageState extends State<DamaPage> {
-  DamaGame _g = DamaGame();
+  late DamaGame _g = widget.initialGame ?? DamaGame();
   DamaDifficulty _diff = DamaDifficulty.easy;
   bool _thinking = false;
   String _note = '';
@@ -46,6 +52,15 @@ class _DamaPageState extends State<DamaPage> {
     });
   }
 
+  /// Squares of white pieces that MUST move now because a capture exists
+  /// (mandatory capture: no other piece may move, kings included).
+  Set<int> get _mustCapture {
+    if (_g.winner != 0 || _g.turn != 1) return const {};
+    final legal = _g.legalMoves(1);
+    if (!legal.any((m) => m.isCapture)) return const {};
+    return {for (final m in legal) m.from};
+  }
+
   void _tap(int i) {
     if (_thinking || _g.winner != 0 || _g.turn != 1) return;
     final p = _g.board[i];
@@ -61,12 +76,22 @@ class _DamaPageState extends State<DamaPage> {
     }
     if (p > 0) {
       final legal = _g.legalMoves(1);
+      final mine = [
+        for (final m in legal)
+          if (m.from == i) m,
+      ];
+      final forced = legal.any((m) => m.isCapture);
       setState(() {
         _selected = i;
-        _movesForSelected = [
-          for (final m in legal)
-            if (m.from == i) m,
-        ];
+        _movesForSelected = mine;
+        if (mine.isEmpty) {
+          _note = forced
+              ? 'الأكل إجباري: لازم تاكل بالقطعة اللي حولها إطار ذهبي، '
+                    'وما بتقدر تحرّك غيرها (حتى القلاع)'
+              : 'هالقطعة ما إلها حركة الآن';
+        } else {
+          _note = '';
+        }
       });
     } else {
       setState(() {
@@ -96,9 +121,26 @@ class _DamaPageState extends State<DamaPage> {
       final pts = kDamaWinPoints[_diffKey] ?? 20;
       await widget.points.award(pts, 'dama:$_diffKey');
       setState(() => _note = 'ربحت! +$pts نقطة');
+      _showResult(GameOutcome.win, _diffStars[_diffKey] ?? 1, pts);
     } else {
-      setState(() => _note = 'خسر المحرّك المحلي هالجولة. جرّب مرة ثانية');
+      setState(() => _note = 'خسرت هالجولة. جرّب مرة ثانية');
+      _showResult(GameOutcome.loss, 0, 0);
     }
+  }
+
+  void _showResult(GameOutcome outcome, int stars, int pts) {
+    Sfx.instance.play(outcome == GameOutcome.win ? 'win' : 'loss');
+    Future<void>.delayed(const Duration(milliseconds: 650), () {
+      if (!mounted) return;
+      showGameResult(
+        context,
+        outcome: outcome,
+        stars: stars,
+        points: pts,
+        theme: ResultTheme.fox,
+        onRematch: _newRound,
+      );
+    });
   }
 
   Future<void> _engineMove() async {
@@ -124,6 +166,7 @@ class _DamaPageState extends State<DamaPage> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final w = _g.winner;
+    final mustCapture = _mustCapture;
     return Scaffold(
       backgroundColor: p.canvas,
       appBar: AppBar(
@@ -217,6 +260,7 @@ class _DamaPageState extends State<DamaPage> {
                     final light = (DamaGame.row(i) + DamaGame.col(i)) % 2 == 0;
                     final isTarget = _movesForSelected.any((m) => m.to == i);
                     final isSel = _selected == i;
+                    final must = mustCapture.contains(i);
                     final isLast =
                         _lastMove != null &&
                         (_lastMove!.from == i || _lastMove!.to == i);
@@ -234,7 +278,9 @@ class _DamaPageState extends State<DamaPage> {
                               : light
                               ? p.surfaceAlt
                               : p.surface,
-                          border: Border.all(color: p.line, width: 0.5),
+                          border: must
+                              ? Border.all(color: p.amber, width: 2.5)
+                              : Border.all(color: p.line, width: 0.5),
                         ),
                         child: Center(
                           child: piece == 0
@@ -254,10 +300,12 @@ class _DamaPageState extends State<DamaPage> {
               ),
             ),
             const SizedBox(height: 10),
-            if (_note.isNotEmpty)
+            if (_note.isNotEmpty || mustCapture.isNotEmpty)
               SurfaceCard(
                 child: Text(
-                  _note,
+                  _note.isNotEmpty
+                      ? _note
+                      : 'الأكل إجباري: لازم تاكل بالقطعة اللي حولها إطار ذهبي',
                   key: const Key('dama_note'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: p.ink, fontSize: 14),

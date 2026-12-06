@@ -103,4 +103,28 @@ void main() {
     final m = damaBestMove(g, -1, 3, rng: Random(1))!;
     expect(m.isCapture, isTrue);
   });
+
+  test('mandatory capture elsewhere leaves a king with no legal moves', () {
+    final b = List<int>.filled(64, 0);
+    b[2] = 2; // white king, row 0
+    b[4 * 8] = -1; // black man
+    b[5 * 8] = 1; // white man that must capture it
+    b[7 * 8 + 7] = -1;
+    final g = DamaGame.of(b);
+    final moves = g.legalMoves(1);
+    expect(moves.every((m) => m.isCapture), isTrue);
+    expect(moves.where((m) => m.from == 2), isEmpty);
+    expect(moves.where((m) => m.from == 5 * 8), isNotEmpty);
+  });
+
+  test('without a capture a king flies along open lines', () {
+    final b = List<int>.filled(64, 0);
+    b[2] = 2;
+    b[7 * 8 + 7] = -1;
+    final g = DamaGame.of(b);
+    final moves = g.legalMoves(1).where((m) => m.from == 2).toList();
+    expect(moves, isNotEmpty);
+    expect(moves.any((m) => m.to == 7 * 8 + 2), isTrue);
+    expect(moves.any((m) => m.to == 7), isTrue);
+  });
 }
