@@ -556,7 +556,7 @@ class _RunnerPageState extends State<RunnerPage> {
       outcome: g.stars >= 1 ? GameOutcome.win : GameOutcome.loss,
       stars: g.stars,
       points: pts,
-      theme: g.stars >= 3 ? ResultTheme.champion : ResultTheme.party,
+      theme: ResultTheme.fox,
       onRematch: _restart,
     );
     if (mounted && _over && _resultShown) {
