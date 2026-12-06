@@ -254,77 +254,84 @@ class _ChessPageState extends State<ChessPage> {
               ),
             ),
             const SizedBox(height: 10),
-            AspectRatio(
-              aspectRatio: 1,
-              child: SurfaceCard(
-                padding: const EdgeInsets.all(6),
-                child: GridView.builder(
-                  key: const Key('chess_board'),
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 8,
-                  ),
-                  itemCount: 64,
-                  itemBuilder: (context, i) {
-                    final file = i % 8;
-                    final rank = 8 - (i ~/ 8);
-                    final sq = '${String.fromCharCode(97 + file)}$rank';
-                    final piece = _g.get(sq);
-                    final light = (file + rank) % 2 == 1;
-                    final isTarget = _movesForSelected.any(
-                      (m) => m.toAlgebraic == sq,
-                    );
-                    final isSel = _selected == sq;
-                    final isLast = _lastFrom == sq || _lastTo == sq;
-                    return GestureDetector(
-                      key: Key('chess_cell_$sq'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _tap(sq),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: isSel
-                              ? p.emerald.withValues(alpha: 0.45)
-                              : isTarget
-                              ? p.amber.withValues(alpha: 0.35)
-                              : isLast
-                              ? p.indigo.withValues(alpha: 0.25)
-                              : light
-                              ? p.surfaceAlt
-                              : p.surface,
-                          border: Border.all(color: p.line, width: 0.5),
+            // Chess boards have a fixed orientation: force LTR so the app's
+            // RTL direction does not mirror the files (a1 must be bottom-left
+            // from White's side).
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: SurfaceCard(
+                  padding: const EdgeInsets.all(6),
+                  child: GridView.builder(
+                    key: const Key('chess_board'),
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 8,
                         ),
-                        child: Center(
-                          child: piece == null
-                              ? (isTarget
-                                    ? Icon(
-                                        Icons.circle,
-                                        size: 10,
-                                        color: p.amber,
-                                      )
-                                    : null)
-                              : Text(
-                                  _glyphs[piece.type == ch.Chess.PAWN
-                                      ? 'p'
-                                      : piece.type == ch.Chess.KNIGHT
-                                      ? 'n'
-                                      : piece.type == ch.Chess.BISHOP
-                                      ? 'b'
-                                      : piece.type == ch.Chess.ROOK
-                                      ? 'r'
-                                      : piece.type == ch.Chess.QUEEN
-                                      ? 'q'
-                                      : 'k']!,
-                                  style: TextStyle(
-                                    fontSize: 24,
-                                    color: piece.color == ch.Chess.WHITE
-                                        ? p.emerald
-                                        : p.ink,
+                    itemCount: 64,
+                    itemBuilder: (context, i) {
+                      final file = i % 8;
+                      final rank = 8 - (i ~/ 8);
+                      final sq = '${String.fromCharCode(97 + file)}$rank';
+                      final piece = _g.get(sq);
+                      final light = (file + rank) % 2 == 1;
+                      final isTarget = _movesForSelected.any(
+                        (m) => m.toAlgebraic == sq,
+                      );
+                      final isSel = _selected == sq;
+                      final isLast = _lastFrom == sq || _lastTo == sq;
+                      return GestureDetector(
+                        key: Key('chess_cell_$sq'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _tap(sq),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: isSel
+                                ? p.emerald.withValues(alpha: 0.45)
+                                : isTarget
+                                ? p.amber.withValues(alpha: 0.35)
+                                : isLast
+                                ? p.indigo.withValues(alpha: 0.25)
+                                : light
+                                ? p.surfaceAlt
+                                : p.surface,
+                            border: Border.all(color: p.line, width: 0.5),
+                          ),
+                          child: Center(
+                            child: piece == null
+                                ? (isTarget
+                                      ? Icon(
+                                          Icons.circle,
+                                          size: 10,
+                                          color: p.amber,
+                                        )
+                                      : null)
+                                : Text(
+                                    _glyphs[piece.type == ch.Chess.PAWN
+                                        ? 'p'
+                                        : piece.type == ch.Chess.KNIGHT
+                                        ? 'n'
+                                        : piece.type == ch.Chess.BISHOP
+                                        ? 'b'
+                                        : piece.type == ch.Chess.ROOK
+                                        ? 'r'
+                                        : piece.type == ch.Chess.QUEEN
+                                        ? 'q'
+                                        : 'k']!,
+                                    style: TextStyle(
+                                      fontSize: 24,
+                                      color: piece.color == ch.Chess.WHITE
+                                          ? p.emerald
+                                          : p.ink,
+                                    ),
                                   ),
-                                ),
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
