@@ -36,6 +36,13 @@ class Sfx {
     'tr_dig': 'sounds/tr_dig.wav',
     'tr_jingle': 'sounds/tr_jingle.wav',
     'tr_squeak': 'sounds/tr_squeak.wav',
+    // Ship battle
+    'sb_cannon': 'sounds/sb_cannon.wav',
+    'sb_splash': 'sounds/sb_splash.wav',
+    'sb_woodcrack': 'sounds/sb_woodcrack.wav',
+    'sb_creak': 'sounds/sb_creak.wav',
+    'sb_victory': 'sounds/sb_victory.wav',
+    'sb_ocean_loop': 'sounds/sb_ocean_loop.wav',
   };
 
   final AudioPlayer _player = AudioPlayer()
