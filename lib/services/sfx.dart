@@ -42,6 +42,7 @@ class Sfx {
     'nv_hit': 'sounds/sb_woodcrack.wav',
     'nv_creak': 'sounds/sb_creak.wav',
     'nv_ambience': 'sounds/sb_ocean_loop.wav',
+    'nv_sink': 'sounds/nv_sink.wav',
   };
 
   final AudioPlayer _player = AudioPlayer()
