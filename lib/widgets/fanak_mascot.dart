@@ -1144,6 +1144,11 @@ class _FanakPainter extends CustomPainter {
           const Rect.fromLTRB(62, 162, 138, 170),
           fill(const Color(0xFFC62828)),
         );
+      case FanakCostume.chef:
+      case FanakCostume.construction:
+      case FanakCostume.sailor:
+      case FanakCostume.graduation:
+        return; // 3D-only outfits: the 2D mascot keeps the original look
       case FanakCostume.astronaut:
         canvas.drawRRect(
           RRect.fromRectAndRadius(
@@ -1200,6 +1205,10 @@ class _FanakPainter extends CustomPainter {
       FanakCostume.knight => const Color(0xFF90A4AE),
       FanakCostume.ninja => const Color(0xFF263238),
       FanakCostume.astronaut => const Color(0xFFF1F5F9),
+      FanakCostume.chef ||
+      FanakCostume.construction ||
+      FanakCostume.sailor ||
+      FanakCostume.graduation ||
       FanakCostume.none => orange,
     };
 

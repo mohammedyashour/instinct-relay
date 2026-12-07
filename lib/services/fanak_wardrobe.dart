@@ -27,6 +27,10 @@ enum FanakCostume {
   knight,
   ninja,
   astronaut,
+  chef,
+  construction,
+  sailor,
+  graduation,
 }
 
 /// Backdrop themes for the Fanak showcase stage.
@@ -284,6 +288,44 @@ const kFanakCostumes = <FanakCostumeMeta>[
     accent: Color(0xFF2F80ED),
     unlockLevel: 6,
     pointsCost: 300,
+  ),
+  // 3D-only outfits (shells inside the fox GLB; the 2D mascot shows the
+  // original look). Names, levels and prices are proposals, see QA notes.
+  FanakCostumeMeta(
+    costume: FanakCostume.chef,
+    name: 'زي الشيف',
+    subtitle: 'قبعة شيف وسترة بيضاء للمطبخ',
+    emoji: '👨‍🍳',
+    accent: Color(0xFFF5F5F0),
+    unlockLevel: 3,
+    pointsCost: 350,
+  ),
+  FanakCostumeMeta(
+    costume: FanakCostume.construction,
+    name: 'زي العمار',
+    subtitle: 'خوذة وسترة عاكسة لورشة البناء',
+    emoji: '👷',
+    accent: Color(0xFFF59E0B),
+    unlockLevel: 4,
+    pointsCost: 350,
+  ),
+  FanakCostumeMeta(
+    costume: FanakCostume.sailor,
+    name: 'زي البحّار',
+    subtitle: 'قميص بحّار بخطوط وقبعة',
+    emoji: '⚓',
+    accent: Color(0xFF1E5AA8),
+    unlockLevel: 5,
+    pointsCost: 400,
+  ),
+  FanakCostumeMeta(
+    costume: FanakCostume.graduation,
+    name: 'ثوب التخرّج',
+    subtitle: 'ثوب وقبعة التخرّج',
+    emoji: '🎓',
+    accent: Color(0xFF263238),
+    unlockLevel: 6,
+    pointsCost: 600,
   ),
 ];
 
