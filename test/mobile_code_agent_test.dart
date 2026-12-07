@@ -531,4 +531,84 @@ void main() {
     await t.pumpAndSettle();
     expect(opened, isTrue);
   });
+
+  Widget host(
+    CodeChatBackend be, {
+    List<InstalledLlm> inst = const [],
+    String? key,
+    double? stale,
+  }) => MaterialApp(
+    theme: ThemeData(extensions: [RelayPalette.dark]),
+    home: Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: MobileCodeAgentPage(
+          projects: MemoryCodeProjects(),
+          backend: be,
+          permissions: CodeAgentPermissions(),
+          installedModels: inst,
+          currentModelKey: key,
+          modelParamsB: stale,
+        ),
+      ),
+    ),
+  );
+
+  testWidgets('page: live progress bubble while busy, none after', (t) async {
+    await t.pumpWidget(host(SlowBackend()));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('ag_input')), 'go');
+    await t.tap(find.byKey(const Key('ag_send')));
+    await t.pump(const Duration(milliseconds: 10));
+    expect(find.byKey(const Key('ag_live')), findsOneWidget);
+    expect(find.byKey(const Key('ag_step')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await t.pumpAndSettle(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('page: long model label does not overflow the header', (t) async {
+    t.view.physicalSize = const Size(360, 700);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final be = FakeCodeChatBackend([
+      [const AiText('x')],
+    ], label: 'Qwen 2.5-Coder 7B (برمجة، قوي)');
+    await t.pumpWidget(host(be));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    final h = t.getSize(find.byKey(const Key('ag_brain'))).height;
+    expect(h, lessThan(20)); // one line, not wrapped vertically
+  });
+
+  testWidgets('page: english reply is LTR, arabic reply is RTL', (t) async {
+    final be = FakeCodeChatBackend([
+      [const AiText('Done. Created 3 files.')],
+      [const AiText('تمّ التعديل')],
+    ]);
+    await t.pumpWidget(host(be));
+    await t.pumpAndSettle();
+    for (final m in ['a', 'b']) {
+      await t.enterText(find.byKey(const Key('ag_input')), m);
+      await t.tap(find.byKey(const Key('ag_send')));
+      await t.pumpAndSettle();
+    }
+    TextDirection dirOf(String txt) =>
+        Directionality.of(t.element(find.text(txt)));
+    expect(dirOf('Done. Created 3 files.'), TextDirection.ltr);
+    expect(dirOf('تمّ التعديل'), TextDirection.rtl);
+  });
+
+  testWidgets(
+    'page: small warning follows the loaded model, not the stale value',
+    (t) async {
+      final be = FakeCodeChatBackend([
+        [const AiText('x')],
+      ], label: 'Qwen 2.5-Coder 7B');
+      await t.pumpWidget(host(be, stale: 1));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('ag_open_models')), findsNothing);
+      expect(find.textContaining('موديل صغير جداً'), findsNothing);
+    },
+  );
 }

@@ -276,10 +276,7 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
           ),
         ),
         _bar(p, r),
-        if (tooSmallForAgent(
-          widget.modelParamsB ?? paramsFromLabel(widget.backend.label),
-        ))
-          _smallWarning(p),
+        if (tooSmallForAgent(_currentParamsB())) _smallWarning(p),
         Expanded(
           child: r == null
               ? Center(
@@ -325,72 +322,89 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
     final cloud = widget.backend.isCloud;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(
-            cloud ? Icons.cloud_outlined : Icons.memory_rounded,
-            color: p.emerald,
-            size: 18,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              r != null && r.blocked
-                  ? 'هذا النموذج سحابي وما فعّلته.'
-                  : '${widget.backend.label} · ${cloud ? 'يحتاج إنترنت' : 'على الجهاز'}',
-              key: const Key('ag_brain'),
-              style: TextStyle(
-                color: r != null && r.blocked ? p.danger : p.muted,
-                fontSize: 12,
+          Row(
+            children: [
+              Icon(
+                cloud ? Icons.cloud_outlined : Icons.memory_rounded,
+                color: p.emerald,
+                size: 18,
               ),
-            ),
-          ),
-          if (r != null) ...[
-            FilterChip(
-              key: const Key('ag_auto'),
-              label: Text(r.autoApply ? 'تلقائي' : 'اسألني'),
-              selected: r.autoApply,
-              onSelected: (v) => setState(() => r.autoApply = v),
-            ),
-            const SizedBox(width: 4),
-            FilterChip(
-              key: const Key('ag_project'),
-              label: const Text('مشروع'),
-              selected: r.projectOverride == true,
-              onSelected: (v) =>
-                  setState(() => r.projectOverride = v ? true : null),
-            ),
-            const SizedBox(width: 4),
-            FilterChip(
-              key: const Key('ag_plan'),
-              label: const Text('خطة'),
-              selected: r.plan,
-              onSelected: (v) => setState(() => r.plan = v),
-            ),
-          ],
-          IconButton(
-            key: const Key('ag_perms'),
-            tooltip: 'الصلاحيات',
-            icon: Icon(Icons.shield_outlined, color: p.muted),
-            onPressed: () => showModalBottomSheet<void>(
-              context: context,
-              builder: (c) => SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: CodeAgentPermissionsCard(
-                    permissions: widget.permissions,
+              const SizedBox(width: 6),
+              Expanded(
+                child: Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: Text(
+                    r != null && r.blocked
+                        ? 'هذا النموذج سحابي وما فعّلته.'
+                        : '${widget.backend.label} · ${cloud ? 'يحتاج إنترنت' : 'على الجهاز'}',
+                    key: const Key('ag_brain'),
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: r != null && r.blocked ? p.danger : p.muted,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ),
-            ),
+              IconButton(
+                key: const Key('ag_perms'),
+                tooltip: 'الصلاحيات',
+                icon: Icon(Icons.shield_outlined, color: p.muted),
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  builder: (c) => SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: CodeAgentPermissionsCard(
+                        permissions: widget.permissions,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
+          if (r != null)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  FilterChip(
+                    key: const Key('ag_auto'),
+                    label: Text(r.autoApply ? 'تلقائي' : 'اسألني'),
+                    selected: r.autoApply,
+                    onSelected: (v) => setState(() => r.autoApply = v),
+                  ),
+                  const SizedBox(width: 4),
+                  FilterChip(
+                    key: const Key('ag_project'),
+                    label: const Text('مشروع'),
+                    selected: r.projectOverride == true,
+                    onSelected: (v) =>
+                        setState(() => r.projectOverride = v ? true : null),
+                  ),
+                  const SizedBox(width: 4),
+                  FilterChip(
+                    key: const Key('ag_plan'),
+                    label: const Text('خطة'),
+                    selected: r.plan,
+                    onSelected: (v) => setState(() => r.plan = v),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 
   Widget _feed(RelayPalette p, CodeAgentRunner r) {
-    if (r.activities.isEmpty) return _welcome(p);
+    if (r.activities.isEmpty && !r.busy) return _welcome(p);
     final items = <Widget>[];
     for (var i = 0; i < r.activities.length; i++) {
       final a = r.activities[i];
@@ -404,6 +418,7 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
         if (!live && run.changes.isNotEmpty) items.add(_summary(p, r, run));
       }
     }
+    if (r.busy) items.add(_liveBubble(p, r));
     return ListView(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -447,6 +462,72 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
     ],
   );
 
+  /// Params of the model that is loaded NOW. The constructor value is set at
+  /// page open and goes stale after a model switch, so it is only the last
+  /// fallback.
+  double? _currentParamsB() {
+    final k = widget.currentModelKey;
+    if (k != null) {
+      for (final m in widget.installedModels) {
+        if (m.key == k && m.paramsB > 0) return m.paramsB;
+      }
+    }
+    return paramsFromLabel(widget.backend.label) ?? widget.modelParamsB;
+  }
+
+  /// Text direction from the content: Arabic first letter -> RTL, Latin first
+  /// letter -> LTR, otherwise RTL (the app default).
+  static TextDirection _dirFor(String t) {
+    for (final u in t.runes) {
+      if ((u >= 0x0600 && u <= 0x06FF) ||
+          (u >= 0x0750 && u <= 0x077F) ||
+          (u >= 0xFB50 && u <= 0xFEFF)) {
+        return TextDirection.rtl;
+      }
+      if ((u >= 0x41 && u <= 0x5A) || (u >= 0x61 && u <= 0x7A)) {
+        return TextDirection.ltr;
+      }
+    }
+    return TextDirection.rtl;
+  }
+
+  Widget _bidiText(String t, TextStyle st, {Key? key}) => Directionality(
+    textDirection: _dirFor(t),
+    child: Text(t, key: key, style: st, textAlign: TextAlign.start),
+  );
+
+  Widget _liveBubble(RelayPalette p, CodeAgentRunner r) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: Container(
+      key: const Key('ag_live'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(strokeWidth: 2, color: p.emerald),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: _bidiText(
+              _stepText(r),
+              TextStyle(color: p.muted, fontSize: 13),
+              key: const Key('ag_step'),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _row(RelayPalette p, CodeAgentRunner r, Activity a) {
     switch (a.kind) {
       case ActKind.user:
@@ -459,7 +540,7 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
               color: p.mintSoft,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Text(a.text, style: TextStyle(color: p.ink)),
+            child: _bidiText(a.text, TextStyle(color: p.ink)),
           ),
         );
       case ActKind.say:
@@ -473,7 +554,7 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: p.line),
             ),
-            child: Text(a.text, style: TextStyle(color: p.ink)),
+            child: _bidiText(a.text, TextStyle(color: p.ink)),
           ),
         );
       case ActKind.retry:
@@ -1008,15 +1089,6 @@ class _MobileCodeAgentPageState extends State<MobileCodeAgentPage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (busy)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                _stepText(r!),
-                key: const Key('ag_step'),
-                style: TextStyle(color: p.muted, fontSize: 12),
-              ),
-            ),
           Row(
             children: [
               Expanded(
