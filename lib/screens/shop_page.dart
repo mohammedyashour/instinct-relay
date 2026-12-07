@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/box_sequence.dart';
 import '../services/game_coins.dart';
 import '../services/game_points.dart';
 import '../services/shop.dart';
+import '../widgets/chest_open_sequence.dart';
 import '../widgets/fanak_mascot.dart';
 import '../widgets/shop_item_icon.dart';
 import 'games/memory_page.dart';
@@ -58,6 +60,13 @@ class _ShopPageState extends State<ShopPage> {
     setState(() => _note = '');
     await showDialog<void>(
       context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black87,
+      builder: (context) => ChestOpenSequence(tier: tier, reward: reward),
+    );
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
       builder: (context) => _ChestRewardDialog(tier: tier, reward: reward),
     );
   }
@@ -88,7 +97,10 @@ class _ShopPageState extends State<ShopPage> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('متجر العملات', style: TextStyle(color: Colors.white)),
+        title: const Text(
+          'متجر العملات',
+          style: TextStyle(color: Colors.white),
+        ),
         iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: Container(
@@ -104,7 +116,11 @@ class _ShopPageState extends State<ShopPage> {
             children: [
               const _Clouds(),
               AnimatedBuilder(
-                animation: Listenable.merge([shop, widget.points, GameCoins.shared]),
+                animation: Listenable.merge([
+                  shop,
+                  widget.points,
+                  GameCoins.shared,
+                ]),
                 builder: (context, _) => ListView(
                   padding: const EdgeInsets.fromLTRB(14, 4, 14, 28),
                   children: [
@@ -631,6 +647,34 @@ class _ItemPreviewDialog extends StatelessWidget {
   }
 }
 
+/// Rarity chip on the reward card (common / rare / legendary).
+class _RewardRarityChip extends StatelessWidget {
+  const _RewardRarityChip({required this.rarity});
+  final ItemRarity rarity;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = switch (rarity) {
+      ItemRarity.common => const Color(0xFF78909C),
+      ItemRarity.rare => const Color(0xFF1E88E5),
+      ItemRarity.legendary => const Color(0xFFF59E0B),
+    };
+    return Container(
+      key: Key('chest_reward_rarity_${rarity.name}'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c, width: 1.5),
+      ),
+      child: Text(
+        rarityLabelAr(rarity),
+        style: TextStyle(color: c, fontSize: 14, fontWeight: FontWeight.w900),
+      ),
+    );
+  }
+}
+
 /// Reward reveal after a chest opens.
 class _ChestRewardDialog extends StatelessWidget {
   const _ChestRewardDialog({required this.tier, required this.reward});
@@ -745,7 +789,9 @@ class _ChestRewardDialog extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
+                      _RewardRarityChip(rarity: rewardRarity(reward)),
+                      const SizedBox(height: 6),
                       Text(
                         text,
                         key: const Key('chest_reward_text'),
