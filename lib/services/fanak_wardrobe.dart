@@ -298,16 +298,16 @@ const kFanakCostumes = <FanakCostumeMeta>[
     emoji: '👨‍🍳',
     accent: Color(0xFFF5F5F0),
     unlockLevel: 3,
-    pointsCost: 350,
+    pointsCost: 320,
   ),
   FanakCostumeMeta(
     costume: FanakCostume.construction,
-    name: 'زي العمار',
+    name: 'زي عامل البناء',
     subtitle: 'خوذة وسترة عاكسة لورشة البناء',
     emoji: '👷',
     accent: Color(0xFFF59E0B),
     unlockLevel: 4,
-    pointsCost: 350,
+    pointsCost: 340,
   ),
   FanakCostumeMeta(
     costume: FanakCostume.sailor,
@@ -316,7 +316,7 @@ const kFanakCostumes = <FanakCostumeMeta>[
     emoji: '⚓',
     accent: Color(0xFF1E5AA8),
     unlockLevel: 5,
-    pointsCost: 400,
+    pointsCost: 420,
   ),
   FanakCostumeMeta(
     costume: FanakCostume.graduation,
