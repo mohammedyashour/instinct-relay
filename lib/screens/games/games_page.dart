@@ -19,6 +19,7 @@ import 'trivia_page.dart';
 import 'twenty_q_page.dart';
 import 'word_chain_page.dart';
 import 'penalty_page.dart';
+import 'treasure_page.dart';
 import 'xo_nearby_page.dart';
 import 'xo_page.dart';
 import '../sound_check_page.dart';
@@ -109,6 +110,39 @@ class GamesPage extends StatelessWidget {
                     ),
                     Text(
                       '5 ركلات ضد فنك · 3 مستويات · الفوز حتى 50 عملة',
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_left_rounded, color: p.muted),
+            ],
+          ),
+        ),
+        SurfaceCard(
+          key: const Key('games_treasure'),
+          margin: const EdgeInsets.only(bottom: 10),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const TreasurePage()),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.diamond_rounded, color: p.emerald, size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'جزيرة الكنز',
+                      style: TextStyle(
+                        color: p.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '3 حفرات كل يوم · عملات وجواهر وصندوق كنز',
                       style: TextStyle(color: p.muted, fontSize: 12),
                     ),
                   ],
