@@ -215,6 +215,8 @@ class ShopStore extends ChangeNotifier {
   static const _key = 'shop_owned_v1';
   static const _wornKey = 'shop_worn_v1';
   static const _discountKey = 'shop_discount_v1';
+  static const _shipSkinsKey = 'shop_ship_skins_v1';
+  static const _shipSkinKey = 'shop_ship_skin_v1';
 
   final Set<String> owned = {};
   final Set<String> worn = {
@@ -224,6 +226,11 @@ class ShopStore extends ChangeNotifier {
     'acc_headphones',
     'acc_backpack',
   };
+
+  /// Ship skins unlocked by naval win streaks (cosmetic, synced with the
+  /// wardrobe) and the one in use. 'ship_default' is always available.
+  final Set<String> shipSkins = {'ship_default'};
+  String shipSkin = 'ship_default';
 
   /// Percent off the next catalog purchase, won from a chest. Not for chests.
   int discountPct = 0;
@@ -253,6 +260,12 @@ class ShopStore extends ChangeNotifier {
       ..clear()
       ..addAll(p.getStringList(_wornKey) ?? const []);
     discountPct = p.getInt(_discountKey) ?? 0;
+    shipSkins
+      ..clear()
+      ..add('ship_default')
+      ..addAll(p.getStringList(_shipSkinsKey) ?? const []);
+    shipSkin = p.getString(_shipSkinKey) ?? 'ship_default';
+    if (!shipSkins.contains(shipSkin)) shipSkin = 'ship_default';
     _loaded = true;
     notifyListeners();
   }
@@ -262,6 +275,24 @@ class ShopStore extends ChangeNotifier {
     await p.setStringList(_key, owned.toList());
     await p.setStringList(_wornKey, worn.toList());
     await p.setInt(_discountKey, discountPct);
+    await p.setStringList(_shipSkinsKey, shipSkins.toList());
+    await p.setString(_shipSkinKey, shipSkin);
+  }
+
+  Future<void> unlockShipSkin(String id) async {
+    await load();
+    if (shipSkins.add(id)) {
+      notifyListeners();
+      await _save();
+    }
+  }
+
+  Future<void> selectShipSkin(String id) async {
+    await load();
+    if (!shipSkins.contains(id)) return;
+    shipSkin = id;
+    notifyListeners();
+    await _save();
   }
 
   /// Buy [item] with game points, applying any active chest discount.
