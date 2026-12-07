@@ -704,6 +704,7 @@ class _PetPageState extends State<PetPage> {
                       mood: mood,
                       animate: _animateStage,
                       attachmentIds: activeExtras,
+                      outfit: activeCostume.name,
                       fallback: FanakMascot(
                         points: points,
                         mood: mood,

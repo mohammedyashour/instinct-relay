@@ -54,4 +54,39 @@ void main() {
     await t.pump();
     expect(find.textContaining('القلاع'), findsNothing);
   });
+
+  testWidgets('gold frame sits on the capturing piece only', (t) async {
+    t.view.physicalSize = const Size(900, 2400);
+    t.view.devicePixelRatio = 2.0;
+    addTearDown(t.view.reset);
+    final b = List<int>.filled(64, 0);
+    b[2] = 2;
+    b[3] = 2;
+    b[4 * 8] = -1;
+    b[5 * 8] = 1;
+    b[6 * 8 + 4] = 1;
+    b[1 * 8 + 4] = -1;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: [RelayPalette.dark]),
+        home: DamaPage(points: GamePoints(), initialGame: DamaGame.of(b)),
+      ),
+    );
+    Border? borderOf(int i) {
+      final c = t.widget<Container>(
+        find.descendant(
+          of: find.byKey(Key('dama_cell_$i')),
+          matching: find.byType(Container),
+        ).first,
+      );
+      return (c.decoration as BoxDecoration).border as Border?;
+    }
+
+    final gold = borderOf(40)!;
+    expect(gold.top.width, 2.5);
+    expect(gold.top.color, RelayPalette.dark.amber);
+    for (final i in [2, 3, 52, 12]) {
+      expect(borderOf(i)!.top.width, 0.5, reason: 'cell $i has no gold frame');
+    }
+  });
 }
