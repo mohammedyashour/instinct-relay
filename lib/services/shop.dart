@@ -312,6 +312,36 @@ class ShopStore extends ChangeNotifier {
     return reward;
   }
 
+  /// Applies a chest prize WITHOUT charging (golden-match / treasure-island
+  /// drops). The prize is rolled and saved here, so it survives an app close
+  /// before the opening animation plays: award first, animate second.
+  Future<ChestReward> grantChest(ChestTier tier, {Random? random}) async {
+    await load();
+    final r = random ?? Random();
+    final unowned = kShopCatalog
+        .where((i) => i.kind == ShopKind.accessory && !owned.contains(i.id))
+        .toList();
+    final reward = rollChest(
+      tier,
+      unowned,
+      r.nextDouble(),
+      r.nextDouble(),
+      r.nextDouble(),
+    );
+    switch (reward.kind) {
+      case ChestRewardKind.outfit:
+        owned.add(reward.item!.id);
+        worn.add(reward.item!.id);
+      case ChestRewardKind.points:
+        await GameCoins.shared.grant(reward.points);
+      case ChestRewardKind.discount:
+        if (reward.discountPct > discountPct) discountPct = reward.discountPct;
+    }
+    notifyListeners();
+    await _save();
+    return reward;
+  }
+
   Future<void> toggleWorn(String id) async {
     await load();
     if (!owned.contains(id)) return;

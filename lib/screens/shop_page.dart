@@ -58,17 +58,7 @@ class _ShopPageState extends State<ShopPage> {
       return;
     }
     setState(() => _note = '');
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: Colors.black87,
-      builder: (context) => ChestOpenSequence(tier: tier, reward: reward),
-    );
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (context) => _ChestRewardDialog(tier: tier, reward: reward),
-    );
+    await showChestReveal(context, tier, reward);
   }
 
   Future<void> _preview(ShopStore shop, ShopItem item) async {
@@ -645,6 +635,26 @@ class _ItemPreviewDialog extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Box opening sequence, then the reward card. Used by the shop and by games
+/// that drop a box (the prize must already be granted before calling this).
+Future<void> showChestReveal(
+  BuildContext context,
+  ChestTier tier,
+  ChestReward reward,
+) async {
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    barrierColor: Colors.black87,
+    builder: (context) => ChestOpenSequence(tier: tier, reward: reward),
+  );
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (context) => _ChestRewardDialog(tier: tier, reward: reward),
+  );
 }
 
 /// Rarity chip on the reward card (common / rare / legendary).
