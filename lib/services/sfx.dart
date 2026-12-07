@@ -37,12 +37,11 @@ class Sfx {
     'tr_jingle': 'sounds/tr_jingle.wav',
     'tr_squeak': 'sounds/tr_squeak.wav',
     // Ship battle
-    'sb_cannon': 'sounds/sb_cannon.wav',
-    'sb_splash': 'sounds/sb_splash.wav',
-    'sb_woodcrack': 'sounds/sb_woodcrack.wav',
-    'sb_creak': 'sounds/sb_creak.wav',
-    'sb_victory': 'sounds/sb_victory.wav',
-    'sb_ocean_loop': 'sounds/sb_ocean_loop.wav',
+    'nv_cannon': 'sounds/sb_cannon.wav',
+    'nv_splash': 'sounds/sb_splash.wav',
+    'nv_hit': 'sounds/sb_woodcrack.wav',
+    'nv_creak': 'sounds/sb_creak.wav',
+    'nv_ambience': 'sounds/sb_ocean_loop.wav',
   };
 
   final AudioPlayer _player = AudioPlayer()
