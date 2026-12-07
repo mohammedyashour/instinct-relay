@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:instinct_relay/main.dart';
 
 void main() {
@@ -38,6 +39,7 @@ void main() {
   }
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     serviceEnabled = true;
     signedIn = true;
     profileDone = true;
@@ -402,6 +404,11 @@ void main() {
     await tester.tap(find.text('تسجيل الدخول وحسابي'));
     await pumpUi(tester);
     await tester.pump(const Duration(milliseconds: 300));
+    await tester.scrollUntilVisible(
+      find.text('تبديل الحساب / تسجيل الدخول'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('تبديل الحساب / تسجيل الدخول'));
     await pumpUi(tester);
     expect(find.text('الدخول بحساب Google'), findsOneWidget);

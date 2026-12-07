@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:instinct_relay/services/game_coins.dart';
 import 'package:instinct_relay/services/game_points.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,16 +37,23 @@ void main() {
     final w = GamePoints();
     await w.load();
     await w.adoptRemotePoints(30);
-    await w.award(10, 'xo:easy'); // game win
-    expect(w.total, 40);
+    final coinsBefore = GameCoins.shared.earned;
+    await w.award(10, 'xo:easy'); // game win pays COINS, not points
+    expect(w.total, 30, reason: 'points come only from walking and habits');
+    expect(GameCoins.shared.earned, coinsBefore + 10);
+    expect(w.wins['xo:easy'], 1);
 
-    // Simulate an app restart: same prefs, fresh instance.
+    // Simulate an app restart: same prefs, fresh instances.
     final w2 = GamePoints();
     await w2.load();
-    expect(w2.total, 40);
-    expect(w2.lifetime, 40);
+    expect(w2.total, 30);
+    expect(w2.lifetime, 30);
+    expect(w2.wins['xo:easy'], 1);
+    final c2 = GameCoins();
+    await c2.load();
+    expect(c2.earned, coinsBefore + 10);
     await w2.adoptRemotePoints(30); // dashboard still says 30
-    expect(w2.total, 40, reason: 'remote points must not be granted twice');
+    expect(w2.total, 30, reason: 'remote points must not be granted twice');
   });
 
   test('spending never lowers lifetime (level basis)', () async {
