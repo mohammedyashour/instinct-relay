@@ -26,6 +26,12 @@ class Sfx {
     'mem_flip': 'sounds/sfx_mem_flip.wav',
     'mem_match': 'sounds/sfx_mem_match.wav',
     'mem_mismatch': 'sounds/sfx_mem_mismatch.wav',
+    // Penalty shootout
+    'pen_kick': 'sounds/pen_kick.wav',
+    'pen_swish': 'sounds/pen_swish.wav',
+    'pen_aww': 'sounds/pen_aww.wav',
+    'pen_cheer': 'sounds/pen_cheer.wav',
+    'pen_whistle': 'sounds/pen_whistle.wav',
   };
 
   final AudioPlayer _player = AudioPlayer()
