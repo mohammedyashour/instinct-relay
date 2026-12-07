@@ -32,6 +32,10 @@ class Sfx {
     'pen_aww': 'sounds/pen_aww.wav',
     'pen_cheer': 'sounds/pen_cheer.wav',
     'pen_whistle': 'sounds/pen_whistle.wav',
+    // Treasure island
+    'tr_dig': 'sounds/tr_dig.wav',
+    'tr_jingle': 'sounds/tr_jingle.wav',
+    'tr_squeak': 'sounds/tr_squeak.wav',
   };
 
   final AudioPlayer _player = AudioPlayer()
