@@ -1,0 +1,14 @@
+import { mergeWardrobe, okWardrobe } from "../src/wardrobe.js";
+let f = 0; const ok = (c, m) => { console.log(c ? "PASS" : "FAIL", m); if (!c) f++; };
+const A = { owned: ["acc_cap"], worn: ["acc_cap"], skins: ["ship_default"], skin: "ship_default", discount: 0, at: 100 };
+ok(okWardrobe(A), "valid block");
+ok(!okWardrobe({ ...A, owned: "x" }) && !okWardrobe({ ...A, discount: 99 }) && !okWardrobe({ ...A, skin: "Bad Id" }), "bad blocks rejected");
+let m = mergeWardrobe(null, A); ok(m.owned.length === 1 && m.at === 100, "first push stored");
+m = mergeWardrobe(m, { ...A, owned: ["acc_hat"], worn: ["acc_hat"], at: 50 });
+ok(m.owned.includes("acc_cap") && m.owned.includes("acc_hat"), "owned union even when stale");
+ok(m.worn[0] === "acc_cap" && m.at === 100, "stale worn ignored");
+m = mergeWardrobe(m, { ...A, owned: [], worn: ["acc_hat"], skins: ["ship_default", "ship_gold"], skin: "ship_gold", discount: 20, at: 200 });
+ok(m.worn[0] === "acc_hat" && m.skin === "ship_gold" && m.discount === 20 && m.owned.length === 2, "newer worn/skin/discount win, owned kept");
+m = mergeWardrobe(m, { ...A, owned: [], worn: [], skins: [], skin: "ship_default", discount: 0, at: 0 });
+ok(m.owned.length === 2 && m.skins.includes("ship_gold") && m.skin === "ship_gold", "fresh install cannot wipe the account");
+process.exit(f ? 1 : 0);

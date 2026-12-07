@@ -93,9 +93,12 @@ final class PairApi {
     static Result recover(String idToken) throws Exception { return call("POST", "/account/recover", new JSONObject().put("id_token", idToken).toString(), true); }
     /** Points wallet sync: server max-merges total and lifetime per account. 200 {ok,total,lifetime,updatedAt}; 403 account_required; 404 on an older server. */
     static Result wallet(long total, long lifetime, long updatedAt) throws Exception { return wallet(total, lifetime, updatedAt, -1, -1); }
-    static Result wallet(long total, long lifetime, long updatedAt, long coinsEarned, long coinsSpent) throws Exception {
+    static Result wallet(long total, long lifetime, long updatedAt, long coinsEarned, long coinsSpent) throws Exception { return wallet(total, lifetime, updatedAt, coinsEarned, coinsSpent, null); }
+    /** w1 = wardrobe block as a JSON string (owned/skins union, worn/skin/discount last-write-wins), or null. */
+    static Result wallet(long total, long lifetime, long updatedAt, long coinsEarned, long coinsSpent, String w1) throws Exception {
         JSONObject b = new JSONObject().put("total", total).put("lifetime", lifetime).put("updatedAt", updatedAt);
         if (coinsEarned >= 0 && coinsSpent >= 0) b.put("coins", new JSONObject().put("earned", coinsEarned).put("spent", coinsSpent));
+        if (w1 != null && w1.length() > 0 && w1.length() < 12000) b.put("w1", new JSONObject(w1));
         return call("POST", "/account/wallet", b.toString(), true);
     }
     static Result boxAck(long upto) throws Exception { return call("POST", "/box/me/ack", new JSONObject().put("upto", upto).toString(), true); }

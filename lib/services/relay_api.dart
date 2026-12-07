@@ -191,6 +191,7 @@ class RelayApi {
     int updatedAt, {
     int? coinsEarned,
     int? coinsSpent,
+    String? wardrobe,
   }) async {
     try {
       return _map(
@@ -200,6 +201,7 @@ class RelayApi {
           'updatedAt': updatedAt,
           if (coinsEarned != null) 'coinsEarned': coinsEarned,
           if (coinsSpent != null) 'coinsSpent': coinsSpent,
+          if (wardrobe != null) 'wardrobe': wardrobe,
         }),
       );
     } catch (_) {

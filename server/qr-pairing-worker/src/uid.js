@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { json, E404, E400 } from "./util.js";
 import { mergeCoins, okCoinInt } from "./coins.js";
+import { mergeWardrobe, okWardrobe } from "./wardrobe.js";
 
 // One DO per Firebase uid: which phone_ids are bound to this account. Max 5 devices per uid.
 // Internal only: every call must carry x-internal: 1 from the worker.
@@ -26,7 +27,13 @@ export class UidIndex extends DurableObject {
         coins = { earned: m.earned, spent: m.spent, total: m.total, clamped: m.clamped };
         if (m.earned !== curC.earned || m.spent !== curC.spent) await this.ctx.storage.put("c1", { earned: m.earned, spent: m.spent });
       } else coins = { earned: curC.earned, spent: curC.spent, total: curC.earned - curC.spent, clamped: false };
-      return json({ ok: true, total: next.lifetime - next.spent, lifetime: next.lifetime, updatedAt: next.updatedAt, coins });
+      let w1 = (await this.ctx.storage.get("w1")) || null; // wardrobe block: additive, old clients omit it
+      if (b.w1 !== undefined && okWardrobe(b.w1)) {
+        const m = mergeWardrobe(w1, b.w1);
+        if (JSON.stringify(m) !== JSON.stringify(w1)) await this.ctx.storage.put("w1", m);
+        w1 = m;
+      }
+      return json({ ok: true, total: next.lifetime - next.spent, lifetime: next.lifetime, updatedAt: next.updatedAt, coins, ...(w1 ? { w1 } : {}) });
     }
     let rec = (await this.ctx.storage.get("r")) || { email: "", phones: [] };
     if (req.method === "GET") return json(rec);

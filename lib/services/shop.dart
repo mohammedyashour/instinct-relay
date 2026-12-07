@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -217,6 +218,10 @@ class ShopStore extends ChangeNotifier {
   static const _discountKey = 'shop_discount_v1';
   static const _shipSkinsKey = 'shop_ship_skins_v1';
   static const _shipSkinKey = 'shop_ship_skin_v1';
+  static const _atKey = 'shop_w_at_v1';
+
+  /// Time (ms) of the last local change to worn / skin / discount. Server keeps the newest.
+  int changedAt = 0;
 
   final Set<String> owned = {};
   final Set<String> worn = {
@@ -266,17 +271,69 @@ class ShopStore extends ChangeNotifier {
       ..addAll(p.getStringList(_shipSkinsKey) ?? const []);
     shipSkin = p.getString(_shipSkinKey) ?? 'ship_default';
     if (!shipSkins.contains(shipSkin)) shipSkin = 'ship_default';
+    changedAt = p.getInt(_atKey) ?? 0;
     _loaded = true;
     notifyListeners();
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool stamp = true}) async {
     final p = await SharedPreferences.getInstance();
+    if (stamp) changedAt = DateTime.now().millisecondsSinceEpoch;
+    await p.setInt(_atKey, changedAt);
     await p.setStringList(_key, owned.toList());
     await p.setStringList(_wornKey, worn.toList());
     await p.setInt(_discountKey, discountPct);
     await p.setStringList(_shipSkinsKey, shipSkins.toList());
     await p.setString(_shipSkinKey, shipSkin);
+  }
+
+  static final _idRe = RegExp(r'^[a-z0-9_]{1,48}$');
+
+  /// Wardrobe block for the account sync (JSON). Null until the store has loaded.
+  String? toSyncJson() {
+    if (!_loaded) return null;
+    return jsonEncode({
+      'owned': owned.where(_idRe.hasMatch).toList(),
+      'worn': worn.where(_idRe.hasMatch).toList(),
+      'skins': shipSkins.where(_idRe.hasMatch).toList(),
+      'skin': shipSkin,
+      'discount': discountPct.clamp(0, 90),
+      'at': changedAt,
+    });
+  }
+
+  /// Adopts the server's merged wardrobe: owned and skins only grow, worn / skin /
+  /// discount follow whichever side changed last.
+  Future<void> adoptSyncJson(String? json) async {
+    if (json == null || !_loaded) return;
+    try {
+      final m = jsonDecode(json);
+      if (m is! Map) return;
+      List<String> ids(Object? v) => [
+        for (final x in (v is List ? v : const []))
+          if (x is String && _idRe.hasMatch(x)) x,
+      ];
+      final before = toSyncJson();
+      owned.addAll(ids(m['owned']));
+      shipSkins
+        ..add('ship_default')
+        ..addAll(ids(m['skins']));
+      final at = (m['at'] is num) ? (m['at'] as num).toInt() : 0;
+      if (at > changedAt) {
+        worn
+          ..clear()
+          ..addAll(ids(m['worn']));
+        final sk = m['skin'];
+        if (sk is String && shipSkins.contains(sk)) shipSkin = sk;
+        final d = m['discount'];
+        if (d is num) discountPct = d.toInt().clamp(0, 90);
+        changedAt = at;
+      }
+      if (toSyncJson() != before) {
+        notifyListeners();
+        await _save(stamp: false);
+      }
+    } catch (_) {}
   }
 
   Future<void> unlockShipSkin(String id) async {

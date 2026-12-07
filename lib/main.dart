@@ -10,6 +10,7 @@ import 'widgets/app_poller.dart';
 import 'widgets/fanak_mascot.dart';
 import 'services/fanak_wardrobe.dart';
 import 'services/game_coins.dart';
+import 'services/shop.dart';
 import 'services/wallet_sync.dart';
 import 'screens/account_page.dart';
 import 'screens/auth_page.dart';
@@ -71,8 +72,11 @@ void main() {
           DateTime.now().millisecondsSinceEpoch,
           coinsEarned: snap['coinsEarned'],
           coinsSpent: snap['coinsSpent'],
+          wardrobe: ShopStore.instance.toSyncJson(),
         );
         if (r['ok'] != true) return null;
+        final w = r['wardrobe'];
+        if (w is String) await ShopStore.instance.adoptSyncJson(w);
         final t = r['total'], l = r['lifetime'];
         if (t is! num || l is! num) return null;
         final c = r['coins'];
@@ -86,7 +90,10 @@ void main() {
         };
       },
     );
-    WalletSyncBridge.instance.syncNow();
+    ShopStore.instance.load().then((_) {
+      WalletSyncBridge.instance.syncNow();
+      ShopStore.instance.addListener(() => WalletSyncBridge.instance.syncNow());
+    });
     Timer.periodic(
       const Duration(seconds: 60),
       (_) => WalletSyncBridge.instance.syncNow(),

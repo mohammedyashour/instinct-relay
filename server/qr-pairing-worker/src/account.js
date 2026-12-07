@@ -71,13 +71,13 @@ export class PhoneAccount extends DurableObject {
   // Points wallet sync (Dec 6): one wallet per Firebase uid, kept in the uid's UidIndex DO so it follows
   // the account across its phones. Body {total, lifetime, updatedAt}; both counters max-merge.
   async wallet(req) {
-    let b; try { b = JSON.parse(await readText(req, 1024)); } catch { return E400(); }
+    let b; try { b = JSON.parse(await readText(req, 16384)); } catch { return E400(); }
     const okInt = (n) => Number.isInteger(n) && n >= 0 && n <= 1e9;
     if (!b || !okInt(b.total) || !okInt(b.lifetime)) return E400();
     const at = Number.isFinite(b.updatedAt) && b.updatedAt >= 0 && b.updatedAt < 4e12 ? Math.floor(b.updatedAt) : Date.now();
     const bind = await this.bindRec();
     if (!bind) return json({ error: "account_required" }, 403); // no writes on the refuse path
-    const r = await this.uidStub(bind.uid).fetch("https://u/wallet", { method: "POST", headers: { "x-internal": "1" }, body: JSON.stringify({ total: b.total, lifetime: b.lifetime, updatedAt: at, coins: b.coins }) });
+    const r = await this.uidStub(bind.uid).fetch("https://u/wallet", { method: "POST", headers: { "x-internal": "1" }, body: JSON.stringify({ total: b.total, lifetime: b.lifetime, updatedAt: at, coins: b.coins, w1: b.w1 }) });
     return r;
   }
 

@@ -1176,16 +1176,19 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private void pointsWalletSync(MethodCall call, MethodChannel.Result result) {
         final Number t = call.argument("total"), l = call.argument("lifetime"), u = call.argument("updatedAt");
         final Number ce = call.argument("coinsEarned"), cs = call.argument("coinsSpent");
+        final String w1s = call.argument("wardrobe");
         new Thread(() -> {
             Map<String, Object> o = new HashMap<>();
             try {
                 if (t == null || l == null) { o.put("ok", false); o.put("reason", "error"); }
                 else {
-                    PairApi.Result r = PairApi.wallet(Math.max(0L, t.longValue()), Math.max(0L, l.longValue()), u == null ? System.currentTimeMillis() : u.longValue(), ce == null ? -1L : Math.max(0L, ce.longValue()), cs == null ? -1L : Math.max(0L, cs.longValue()));
+                    PairApi.Result r = PairApi.wallet(Math.max(0L, t.longValue()), Math.max(0L, l.longValue()), u == null ? System.currentTimeMillis() : u.longValue(), ce == null ? -1L : Math.max(0L, ce.longValue()), cs == null ? -1L : Math.max(0L, cs.longValue()), w1s);
                     if (r.code == 200 && r.json != null && r.json.optBoolean("ok")) {
                         o.put("ok", true); o.put("total", r.json.optLong("total")); o.put("lifetime", r.json.optLong("lifetime")); o.put("updatedAt", r.json.optLong("updatedAt"));
                         org.json.JSONObject cj = r.json.optJSONObject("coins");
                         if (cj != null) { Map<String, Object> cm = new HashMap<>(); cm.put("earned", cj.optLong("earned")); cm.put("spent", cj.optLong("spent")); cm.put("total", cj.optLong("total")); cm.put("clamped", cj.optBoolean("clamped")); o.put("coins", cm); }
+                        org.json.JSONObject wj = r.json.optJSONObject("w1");
+                        if (wj != null) o.put("wardrobe", wj.toString());
                     } else if (r.code == 403) { o.put("ok", false); o.put("reason", "account_required"); }
                     else if (r.code == 404 || r.code == 410) { o.put("ok", false); o.put("reason", "offline"); }
                     else { o.put("ok", false); o.put("reason", "error"); }
