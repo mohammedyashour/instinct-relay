@@ -135,6 +135,12 @@ class ChestTier {
   final String oddsText;
 }
 
+/// PLACEHOLDER box economy (user: tune together after the first try). Every
+/// price, weight, coin range, discount percent and the gift mix below is a
+/// placeholder. Swap values here only; the opening sequence reads nothing
+/// else. Rarity thresholds for prizes live in RewardRarityConfig
+/// (box_sequence.dart); box model per tier in kBoxAssetForTier.
+///
 /// Average accessory price is 530; both chests sit under it so opening one
 /// is a fun points gamble that is roughly fair on average.
 const kChestCatalog = <ChestTier>[
