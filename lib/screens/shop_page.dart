@@ -394,22 +394,23 @@ class _ShopPageState extends State<ShopPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      // Wrap (not Row): a long name plus the rarity badge
+                      // wraps instead of overflowing on narrow phones.
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Flexible(
-                            child: Text(
-                              item.name,
-                              style: const TextStyle(
-                                color: _ink,
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
-                              ),
+                          Text(
+                            item.name,
+                            style: const TextStyle(
+                              color: _ink,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                          if (item.kind == ShopKind.accessory) ...[
-                            const SizedBox(width: 6),
+                          if (item.kind == ShopKind.accessory)
                             _rarityBadge(item.rarity, item.id),
-                          ],
                         ],
                       ),
                       const SizedBox(height: 2),

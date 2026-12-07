@@ -106,7 +106,7 @@ class _FoxStage3DState extends State<FoxStage3D> {
           ? PerspectiveCamera.framing(
               bounds,
               direction: vm.Vector3(0, 0.15, -1),
-              margin: 1.4,
+              margin: 1.2, // was 1.4: tighter framing so the fox fills the box
             )
           : PerspectiveCamera(
               position: vm.Vector3(0, 0.5, -3),
@@ -150,8 +150,8 @@ class _FoxStage3DState extends State<FoxStage3D> {
     final name = _wantedClip;
     var clip = _clips[name];
     if (clip == null) {
-      final anim = fox.findAnimationByName(name) ??
-          fox.findAnimationByName('idle');
+      final anim =
+          fox.findAnimationByName(name) ?? fox.findAnimationByName('idle');
       if (anim == null) return;
       clip = fox.createAnimationClip(anim)..loop = true;
       _clips[name] = clip;

@@ -19,6 +19,10 @@ enum _StudioTab { dances, costumes, headAndEyes, propsAndAuras, stages }
 
 /// Fanak's interactive studio page: live preview stage, dances, outfits,
 /// accessories, props, auras, stage backdrops, and classic level wardrobe.
+/// Size of the hero fox (3D stage and its 2D fallback) on the companion
+/// screen. Was 186; the user found the fox too small on his phone.
+const double _kFoxStageSize = 250;
+
 class PetPage extends StatefulWidget {
   const PetPage({
     super.key,
@@ -699,7 +703,7 @@ class _PetPageState extends State<PetPage> {
                       });
                     },
                     child: FoxStage3D(
-                      size: 186,
+                      size: _kFoxStageSize,
                       dance: activeDance,
                       mood: mood,
                       animate: _animateStage,
@@ -708,7 +712,7 @@ class _PetPageState extends State<PetPage> {
                       fallback: FanakMascot(
                         points: points,
                         mood: mood,
-                        size: 186,
+                        size: _kFoxStageSize,
                         animate: _animateStage,
                         soundEffects: true,
                         dance: activeDance,
