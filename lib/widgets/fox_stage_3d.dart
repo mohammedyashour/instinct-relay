@@ -5,6 +5,7 @@ import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
 import '../services/fox_attachments.dart';
+import '../services/fox_outfit_nodes.dart';
 import '../services/fanak_wardrobe.dart';
 import 'fanak_mascot.dart';
 
@@ -42,6 +43,7 @@ class FoxStage3D extends StatefulWidget {
     this.dance = FanakDance.idle,
     this.mood = FanakMood.happy,
     this.attachmentIds = const {},
+    this.outfit,
     this.animate = true,
     this.size = 220,
     this.enabled = true,
@@ -54,6 +56,9 @@ class FoxStage3D extends StatefulWidget {
   final FanakDance dance;
   final FanakMood mood;
   final Set<String> attachmentIds;
+
+  /// Costume name whose `item_outfit_<name>` shell is shown (null = original).
+  final String? outfit;
   final bool animate;
   final double size;
 
@@ -94,6 +99,7 @@ class _FoxStage3DState extends State<FoxStage3D> {
       await Scene.initializeStaticResources();
       final scene = Scene();
       final fox = await _load(FoxStage3D.foxAsset);
+      applyFoxOutfit(fox, widget.outfit); // before the first frame
       scene.add(fox);
       final bounds = fox.combinedWorldBounds;
       final cam = bounds != null
@@ -130,6 +136,9 @@ class _FoxStage3DState extends State<FoxStage3D> {
       _syncClip();
     }
     if (old.attachmentIds != widget.attachmentIds) _syncAttachments();
+    if (old.outfit != widget.outfit && _fox != null) {
+      applyFoxOutfit(_fox!, widget.outfit);
+    }
   }
 
   String get _wantedClip =>

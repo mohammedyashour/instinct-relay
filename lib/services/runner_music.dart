@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Looping background music for the 3D runner, one track per stage
@@ -64,14 +65,26 @@ class RunnerMusic {
       final old = _active;
       final next = _newPlayer();
       if (next == null) return;
+      final crossfade = old != null;
+      // Only adopt the new player once play() succeeded: a failed start must
+      // not leave a dead player that later start() calls "resume" in silence.
+      try {
+        await next.play(AssetSource(want), volume: crossfade ? 0 : volume);
+      } catch (e) {
+        debugPrint('RunnerMusic: play($want) failed: $e');
+        try {
+          await next.dispose();
+        } catch (_) {}
+        return;
+      }
       _active = next;
       _track = want;
-      final crossfade = old != null;
-      await next.play(AssetSource(want), volume: crossfade ? 0 : volume);
       if (crossfade) {
         _crossfade(old, next);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('RunnerMusic: start failed: $e');
+    }
   }
 
   void _crossfade(AudioPlayer old, AudioPlayer next) {

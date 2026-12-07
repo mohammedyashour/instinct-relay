@@ -8,6 +8,7 @@ import 'package:vector_math/vector_math.dart' as vm;
 import '../../../services/game_coins.dart';
 import '../../../services/runner_music.dart';
 import '../widgets/game_result_dialog.dart';
+import '../../../services/fox_outfit_nodes.dart';
 import 'runner_intro.dart';
 import 'runner_logic.dart';
 
@@ -379,6 +380,7 @@ class _RunnerPageState extends State<RunnerPage> with WidgetsBindingObserver {
 
       // Fox.
       final fox = await Node.fromGlbAsset(_foxAsset);
+      applyFoxOutfit(fox, null); // runner shows the original fox, no shells
       scene.add(fox);
       _fox = fox;
       await _buildIntro(scene, fox);
