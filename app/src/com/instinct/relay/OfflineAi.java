@@ -66,6 +66,9 @@ public class OfflineAi {
         new M("coder15", "Qwen2.5-Coder 1.5B (برمجة، صغير)", "مختص بالبرمجة من علي بابا. رخصة Apache-2.0. صغير وسريع، يفيد في المقاطع القصيرة، لكنه ضعيف في المشاريع الكاملة.",
             "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/f86cb2c1fa58255f8052cc32aeede1b7482d4361/qwen2.5-coder-1.5b-instruct-q4_0.gguf",
             "aa8353e0d0fca3a0041828701e90db7635197400f040676d11d7798665fa316e", "gguf", 1066),
+        new M("coder3", "Qwen2.5-Coder 3B (برمجة، متوسط)", "مختص بالبرمجة من علي بابا. رخصة Qwen Research (Qwen2.5-Coder 3B ليس Apache، راجع صفحة الرخصة). متوسط الحجم، أحسن من 1.5B وأخف من 7B. بياخذ حوالي 3 جيجا رام.",
+            "https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF/resolve/f74adce6aa16316c625447af059dbebe4983757c/qwen2.5-coder-3b-instruct-q4_0.gguf",
+            "282085f05511706c7b59b32ccabfc452f214771076298c29183e595c576417e0", "gguf", 1998),
         new M("coder7", "Qwen2.5-Coder 7B (برمجة، قوي)", "أقوى نموذج برمجة يشتغل هنا. رخصة Apache-2.0. بياخذ حوالي 6 جيجا رام وبطيء. مناسب لجوال 12 جيجا.",
             "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/13fb94bfda8c8cf22497dc57b78f391a9acb426a/qwen2.5-coder-7b-instruct-q4_0.gguf",
             "8561411b4705cbf2d105cf8e2084c6d6f1bcaba415249ce65fc5f21230d4961b", "gguf", 4431),
@@ -127,6 +130,7 @@ public class OfflineAi {
             case "gemma4_e2b": return new Info("Apache-2.0", "https://ai.google.dev/gemma/docs/gemma_4_license", 6000);
             case "gemma4_e4b": return new Info("Apache-2.0", "https://ai.google.dev/gemma/docs/gemma_4_license", 8000);
             case "coder15": return new Info("Apache-2.0", "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF", 4000);
+            case "coder3": return new Info("Qwen Research License", "https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF/blob/main/LICENSE", 6000);
             case "coder7": return new Info("Apache-2.0", "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", 10000);
             case "r1qwen7": return new Info("MIT", "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B", 10000);
             case "moonlight16": return new Info("MIT", "https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct", 15000);
@@ -138,7 +142,7 @@ public class OfflineAi {
     static double paramsB(String id) {
         if (id == null) return 0;
         switch (id) {
-            case "coder15": return 1.5; case "coder7": case "r1qwen7": return 7.0; case "gemma270": return 0.27; case "smol360": return 0.36; case "llm05": return 0.5; case "gemma1b": return 1.0; case "llm15": return 1.5;
+            case "coder15": return 1.5; case "coder3": return 3.0; case "coder7": case "r1qwen7": return 7.0; case "gemma270": return 0.27; case "smol360": return 0.36; case "llm05": return 0.5; case "gemma1b": return 1.0; case "llm15": return 1.5;
             case "gemma3n_e2b": case "gemma4_e2b": return 2.0; case "hermes3_3b": return 3.0; case "qwen3_4b": case "glmedge_4b": case "gemma3n_e4b": case "gemma4_e4b": return 4.0;
             case "qwen3_8b": case "hermes3_8b": return 8.0; case "glm4_9b": return 9.0; case "qwen3_14b": case "hermes4_14b": return 14.0; case "moonlight16": return 16.0;
             default: return 0;
