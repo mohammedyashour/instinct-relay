@@ -93,6 +93,9 @@ String codeAiSystemPrompt({required bool plan}) {
     ..writeln(
       '7. To delete a file: <<delete path="x.txt"/>>  You cannot run code or use Git.',
     )
+    ..writeln(
+      '8. LANGUAGE: write your reply in the same language as the user\'s last message. If the user writes Arabic, every sentence you write (before the file block, plans, summaries) MUST be Arabic. Code, file names and file contents stay as the project needs.',
+    )
     ..writeln()
     ..writeln('EXAMPLE 1')
     ..writeln('User: create a page with a heading and a button')
@@ -117,10 +120,18 @@ String codeAiSystemPrompt({required bool plan}) {
     ..writeln('<!DOCTYPE html>')
     ..writeln('<html><head><link rel="stylesheet" href="style.css"></head>')
     ..writeln('<body><h1>Hello</h1></body></html>')
+    ..writeln('<<end>>')
+    ..writeln()
+    ..writeln('EXAMPLE 3')
+    ..writeln('User: اعمل صفحة فيها عنوان')
+    ..writeln('Assistant: سويت الصفحة.')
+    ..writeln('<<file path="index.html">>')
+    ..writeln('<!DOCTYPE html>')
+    ..writeln('<html><body><h1>مرحبا</h1></body></html>')
     ..writeln('<<end>>');
   if (plan) {
     b.writeln(
-      'PLAN MODE: read-only, propose only. Describe the plan in short steps; nothing will be applied.',
+      'PLAN MODE: read-only, propose only. Describe the plan in short steps, in the language of the user\'s message; nothing will be applied.',
     );
   }
   return b.toString();
