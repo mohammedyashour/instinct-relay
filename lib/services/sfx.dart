@@ -62,4 +62,32 @@ class Sfx {
     _player.stop().catchError((_) {});
     _player.play(AssetSource(asset)).catchError((_) {});
   }
+
+  // Dedicated looping player for ambience, so a loop is never cut by [play].
+  AudioPlayer? _loop;
+  String? _loopKey;
+
+  /// Starts [key] as a seamless loop on its own player. Calling it again with
+  /// the same key keeps the running loop; a different key replaces it.
+  void loop(String key) {
+    if (!enabled) return;
+    final asset = assets[key];
+    if (asset == null) return;
+    if (_loopKey == key && _loop != null) return;
+    try {
+      final p = _loop ??= AudioPlayer()..setReleaseMode(ReleaseMode.loop);
+      _loopKey = key;
+      p.setVolume(0.5).catchError((_) {});
+      p.stop().catchError((_) {});
+      p.play(AssetSource(asset)).catchError((_) {});
+    } catch (_) {}
+  }
+
+  /// Stops the ambience loop (call from dispose / on pause).
+  void stopLoop() {
+    _loopKey = null;
+    try {
+      _loop?.stop().catchError((_) {});
+    } catch (_) {}
+  }
 }
