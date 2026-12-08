@@ -29,18 +29,30 @@ void main() {
     }
 
     expect(find.byKey(const Key('shop_balance')), findsOneWidget);
-    expect(find.byKey(const Key('shop_rarity_acc_cap')), findsOneWidget);
-    expect(find.byKey(const Key('shop_rarity_game_memory')), findsNothing);
     expect(find.byKey(const Key('shop_chest_chest_surprise')), findsOneWidget);
     expect(find.byKey(const Key('shop_chest_chest_treasure')), findsOneWidget);
     // odds are shown on the card
     expect(find.textContaining('زي عشوائي'), findsWidgets);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -1200));
+    expect(find.byKey(const Key('shop_closet_empty')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('shop_no_money')));
+    expect(find.byKey(const Key('shop_no_money')), findsOneWidget);
+
+    // outfits tab: rarity pills, no games
+    await tester.tap(find.byKey(const Key('shop_tab_1')));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
-    expect(find.byKey(const Key('shop_no_money')), findsOneWidget);
-    await tester.drag(find.byType(ListView).first, const Offset(0, 1200));
+    expect(find.byKey(const Key('shop_rarity_acc_cap')), findsOneWidget);
+    expect(find.byKey(const Key('shop_rarity_game_memory')), findsNothing);
+    expect(find.byKey(const Key('shop_item_game_memory')), findsNothing);
+
+    // offers tab: memory game lives here
+    await tester.tap(find.byKey(const Key('shop_tab_2')));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(find.byKey(const Key('shop_item_game_memory')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('shop_tab_0')));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
@@ -73,6 +85,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 120));
     }
 
+    await tester.tap(find.byKey(const Key('shop_tab_1')));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
     await tester.tap(find.byKey(const Key('shop_item_acc_cap')));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 120));
@@ -110,6 +126,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 120));
     }
 
+    await tester.tap(find.byKey(const Key('shop_tab_1')));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
     // The button carries the price so the enabled state is unmissable.
     expect(find.text('اشتري · 400 🪙'), findsOneWidget);
     await tester.tap(find.byKey(const Key('shop_buy_acc_cap')));
