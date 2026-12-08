@@ -36,6 +36,28 @@ const kShopAccessoryPainterIds = {
   'acc_backpack': 14,
 };
 
+/// Shop accessory id -> 3D fox attachment id (see FoxAttachments). Items
+/// without an entry (headphones, backpack) keep their 2D look only.
+const kShopAttachmentIds = {
+  'acc_sunglasses': 'sunglasses_aviator',
+  'acc_cap': 'cap_blue_star',
+  'acc_scarf': 'scarf_striped',
+  'acc_wizard_hat': 'acc_wizard_hat',
+  'acc_flame_halo': 'acc_flame_halo',
+  'acc_golden_crown': 'acc_golden_crown',
+};
+
+/// Body slot of each wearable shop item: one worn item per slot, so two hats
+/// never stack. Items not listed (headphones, backpack) do not conflict.
+const kShopSlots = {
+  'acc_cap': 'head',
+  'acc_wizard_hat': 'head',
+  'acc_golden_crown': 'head',
+  'acc_flame_halo': 'halo',
+  'acc_sunglasses': 'eyes',
+  'acc_scarf': 'neck',
+};
+
 const kShopCatalog = <ShopItem>[
   ShopItem(
     id: 'acc_sunglasses',
@@ -65,6 +87,24 @@ const kShopCatalog = <ShopItem>[
     id: 'acc_backpack',
     name: 'حقيبة ظهر',
     price: 800,
+    kind: ShopKind.accessory,
+  ),
+  ShopItem(
+    id: 'acc_wizard_hat',
+    name: 'قبعة ساحر',
+    price: 900,
+    kind: ShopKind.accessory,
+  ),
+  ShopItem(
+    id: 'acc_flame_halo',
+    name: 'هالة لهب',
+    price: 1800,
+    kind: ShopKind.accessory,
+  ),
+  ShopItem(
+    id: 'acc_golden_crown',
+    name: 'تاج ذهبي',
+    price: 2500,
     kind: ShopKind.accessory,
   ),
   ShopItem(
@@ -248,6 +288,31 @@ class ShopStore extends ChangeNotifier {
   int priceFor(ShopItem item) =>
       discountPct > 0 ? (item.price * (100 - discountPct)) ~/ 100 : item.price;
 
+  /// 3D attachment ids for the worn, owned shop items, at most one per slot
+  /// (first in catalog order wins if the stored state has two).
+  Set<String> get wornAttachmentIds {
+    final usedSlots = <String>{};
+    final out = <String>{};
+    for (final item in kShopCatalog) {
+      if (!worn.contains(item.id) || !owned.contains(item.id)) continue;
+      final att = kShopAttachmentIds[item.id];
+      if (att == null) continue;
+      final slot = kShopSlots[item.id];
+      if (slot != null && !usedSlots.add(slot)) continue;
+      out.add(att);
+    }
+    return out;
+  }
+
+  /// Wear [id]; any other worn item in the same slot comes off.
+  void _wear(String id) {
+    final slot = kShopSlots[id];
+    if (slot != null) {
+      worn.removeWhere((w) => w != id && kShopSlots[w] == slot);
+    }
+    worn.add(id);
+  }
+
   /// Painter ids of the accessories currently worn.
   Set<int> get wornPainterIds => {
     for (final id in worn)
@@ -359,7 +424,7 @@ class ShopStore extends ChangeNotifier {
     if (owned.contains(item.id)) return true;
     if (!await GameCoins.shared.spend(priceFor(item))) return false;
     owned.add(item.id);
-    if (item.kind == ShopKind.accessory) worn.add(item.id);
+    if (item.kind == ShopKind.accessory) _wear(item.id);
     if (discountPct > 0) discountPct = 0;
     notifyListeners();
     await _save();
@@ -376,7 +441,7 @@ class ShopStore extends ChangeNotifier {
     final price = (item.price * (100 - pct)) ~/ 100;
     if (!await GameCoins.shared.spend(price)) return false;
     owned.add(item.id);
-    if (item.kind == ShopKind.accessory) worn.add(item.id);
+    if (item.kind == ShopKind.accessory) _wear(item.id);
     if (discountPct > 0 && discountPct >= offerPct) discountPct = 0;
     notifyListeners();
     await _save();
@@ -406,7 +471,7 @@ class ShopStore extends ChangeNotifier {
     switch (reward.kind) {
       case ChestRewardKind.outfit:
         owned.add(reward.item!.id);
-        worn.add(reward.item!.id);
+        _wear(reward.item!.id);
       case ChestRewardKind.points:
         await GameCoins.shared.grant(reward.points);
       case ChestRewardKind.discount:
@@ -436,7 +501,7 @@ class ShopStore extends ChangeNotifier {
     switch (reward.kind) {
       case ChestRewardKind.outfit:
         owned.add(reward.item!.id);
-        worn.add(reward.item!.id);
+        _wear(reward.item!.id);
       case ChestRewardKind.points:
         await GameCoins.shared.grant(reward.points);
       case ChestRewardKind.discount:
@@ -450,7 +515,7 @@ class ShopStore extends ChangeNotifier {
   Future<void> toggleWorn(String id) async {
     await load();
     if (!owned.contains(id)) return;
-    if (!worn.remove(id)) worn.add(id);
+    if (!worn.remove(id)) _wear(id);
     notifyListeners();
     await _save();
   }

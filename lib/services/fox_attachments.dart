@@ -56,6 +56,22 @@ abstract final class FoxAttachments {
       sockets: ['socket_back', 'socket_neck'],
       syncWithFoxClip: true,
     ),
+    // Shop wearables (fox v14, socket_head_top, offsets baked in the GLBs).
+    'acc_wizard_hat': FoxAttachment(
+      id: 'acc_wizard_hat',
+      asset: 'assets/models/item_wizard_hat.glb',
+      sockets: ['socket_head_top'],
+    ),
+    'acc_flame_halo': FoxAttachment(
+      id: 'acc_flame_halo',
+      asset: 'assets/models/item_flame_halo.glb',
+      sockets: ['socket_head_top'],
+    ),
+    'acc_golden_crown': FoxAttachment(
+      id: 'acc_golden_crown',
+      asset: 'assets/models/item_golden_crown.glb',
+      sockets: ['socket_head_top'],
+    ),
     'scarf_striped': FoxAttachment(
       id: 'scarf_striped',
       asset: 'assets/models/item_scarf_striped_blockout.glb',

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:instinct_relay/services/fox_attachments.dart';
 import 'package:instinct_relay/services/game_coins.dart';
 import 'package:instinct_relay/services/game_points.dart';
 import 'package:instinct_relay/services/shop.dart';
@@ -131,5 +132,54 @@ void main() {
     final scarf = kShopCatalog.firstWhere((i) => i.id == 'acc_scarf'); // 500
     expect(await shop.buy(scarf, p), isTrue);
     expect(GameCoins.shared.balance, 300);
+  });
+
+  test('new C2 items are in the catalog at the design prices', () {
+    for (final e in {
+      'acc_wizard_hat': 900,
+      'acc_flame_halo': 1800,
+      'acc_golden_crown': 2500,
+    }.entries) {
+      final i = kShopCatalog.firstWhere((x) => x.id == e.key);
+      expect(i.price, e.value);
+      expect(i.kind, ShopKind.accessory);
+      expect(kShopAttachmentIds[e.key], isNotNull);
+    }
+    expect(rarityForPrice(1800), ItemRarity.epic);
+    expect(rarityForPrice(2500), ItemRarity.legendary);
+  });
+
+  test('one worn item per slot; 3D attachment ids follow worn + owned',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    GameCoins.shared.debugReset();
+    final shop = ShopStore.instance;
+    shop.owned.clear();
+    shop.worn.clear();
+    shop.discountPct = 0;
+    final p = GamePoints();
+    await p.load();
+    await GameCoins.shared.grant(5000);
+    final cap = kShopCatalog.firstWhere((i) => i.id == 'acc_cap');
+    final hat = kShopCatalog.firstWhere((i) => i.id == 'acc_wizard_hat');
+    final halo = kShopCatalog.firstWhere((i) => i.id == 'acc_flame_halo');
+    expect(await shop.buy(cap, p), isTrue);
+    expect(shop.wornAttachmentIds, {'cap_blue_star'});
+    expect(await shop.buy(hat, p), isTrue); // replaces the cap
+    expect(shop.worn.contains('acc_cap'), isFalse);
+    expect(shop.wornAttachmentIds, {'acc_wizard_hat'});
+    expect(await shop.buy(halo, p), isTrue); // halo has its own slot
+    expect(shop.wornAttachmentIds, {'acc_wizard_hat', 'acc_flame_halo'});
+    await shop.toggleWorn('acc_cap'); // owned: swaps back, hat comes off
+    expect(shop.wornAttachmentIds, {'cap_blue_star', 'acc_flame_halo'});
+    // not owned -> never mounted, even if listed as worn
+    shop.owned.remove('acc_flame_halo');
+    expect(shop.wornAttachmentIds, {'cap_blue_star'});
+  });
+
+  test('every shop attachment id is registered with a GLB asset', () {
+    for (final id in kShopAttachmentIds.values) {
+      expect(FoxAttachments.byId(id), isNotNull, reason: id);
+    }
   });
 }

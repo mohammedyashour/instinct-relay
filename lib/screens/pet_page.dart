@@ -121,7 +121,11 @@ class _PetPageState extends State<PetPage> {
   }
 
   Set<String> _effectiveExtras(FanakWardrobe wardrobe) =>
-      _previewExtras ?? wardrobe.equippedAccessories;
+      _previewExtras ??
+      {
+        ...wardrobe.equippedAccessories,
+        ...ShopStore.instance.wornAttachmentIds,
+      };
 
   void _togglePreviewAccessory(String id, FanakWardrobe wardrobe) {
     HapticFeedback.selectionClick();
