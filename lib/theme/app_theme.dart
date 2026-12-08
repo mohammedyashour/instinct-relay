@@ -28,10 +28,9 @@ abstract final class RelayRadius {
   static const double pill = 999;
 }
 
-/// Type scale. Set [fontFamily] to 'Tajawal' once the font files are added to
-/// pubspec (assets/fonts/Tajawal-*.ttf); until then the system font is used.
+/// Type scale. Cairo (OFL, variable font) is bundled in assets/fonts.
 abstract final class RelayTypography {
-  static const String? fontFamily = null;
+  static const String? fontFamily = 'Cairo';
 
   static TextTheme get textTheme => const TextTheme(
         displayLarge: TextStyle(fontFamily: fontFamily, fontSize: 32, height: 1.25, fontWeight: FontWeight.w800),
