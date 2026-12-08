@@ -8,6 +8,7 @@ import 'package:instinct_relay/screens/levels_page.dart';
 import 'package:instinct_relay/services/game_points.dart';
 import 'package:instinct_relay/screens/phoenix_siri_page.dart';
 import 'package:instinct_relay/theme/app_theme.dart';
+import 'golden_support.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _host(Widget child) => MaterialApp(
@@ -50,10 +51,12 @@ void main() {
     t.view.physicalSize = const Size(804, 1744);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
+    await loadCairo();
     await t.pumpWidget(_host(w));
     for (var i = 0; i < 4; i++) {
       await t.pump(const Duration(milliseconds: 300));
     }
+    await settleImages(t);
     await expectLater(find.byType(Scaffold).first,
         matchesGoldenFile('goldens/$name.png'));
   }

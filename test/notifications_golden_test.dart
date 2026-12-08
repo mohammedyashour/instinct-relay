@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:instinct_relay/screens/notifications_page.dart';
 import 'package:instinct_relay/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'golden_support.dart';
 
 void main() {
   testWidgets('notifications page design look', (t) async {
@@ -31,6 +32,7 @@ void main() {
         return null;
       },
     );
+    await loadCairo();
     await t.pumpWidget(MaterialApp(
       theme: buildRelayTheme(Brightness.light),
       locale: const Locale('ar'),
@@ -40,6 +42,7 @@ void main() {
     ));
     await t.pump(const Duration(milliseconds: 300));
     await t.pump(const Duration(milliseconds: 300));
+    await settleImages(t);
     await expectLater(
       find.byType(NotificationsPage),
       matchesGoldenFile('goldens/notifications_page.png'),
