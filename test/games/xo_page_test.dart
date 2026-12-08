@@ -40,6 +40,8 @@ void main() {
     final points = await mkPoints();
     await t.pumpWidget(wrap(XoPage(points: points)));
     await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('xo_diff_menu')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('xo_diff_hard')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('xo_diff_note')), findsOneWidget);
@@ -70,6 +72,6 @@ void main() {
       if (find.byKey(const Key('xo_new')).evaluate().isEmpty) break;
     }
     // whatever the result, the page still shows the board without errors
-    expect(find.byKey(const Key('xo_diff_easy')), findsOneWidget);
+    expect(find.byKey(const Key('xo_diff_menu')), findsOneWidget);
   });
 }

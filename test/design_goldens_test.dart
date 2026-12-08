@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:instinct_relay/screens/account_page.dart';
 import 'package:instinct_relay/screens/chat_page.dart';
+import 'package:instinct_relay/screens/games/xo_page.dart';
 import 'package:instinct_relay/screens/levels_page.dart';
+import 'package:instinct_relay/services/game_points.dart';
 import 'package:instinct_relay/screens/phoenix_siri_page.dart';
 import 'package:instinct_relay/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -85,5 +87,11 @@ void main() {
 
   testWidgets('levels page', (t) async {
     await shoot(t, LevelsPage(points: 300, onBack: () {}), 'levels_page');
+  });
+
+  testWidgets('xo page', (t) async {
+    final points = GamePoints();
+    await points.load();
+    await shoot(t, XoPage(points: points), 'xo_page');
   });
 }
