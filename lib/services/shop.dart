@@ -366,6 +366,23 @@ class ShopStore extends ChangeNotifier {
     return true;
   }
 
+  /// Buy [item] at an offer percent. It does not stack with a chest discount:
+  /// the better of the two applies, and the chest discount is consumed only
+  /// when it was the one used. False when the balance is short.
+  Future<bool> buyAtOffer(ShopItem item, int offerPct) async {
+    await load();
+    if (owned.contains(item.id)) return true;
+    final pct = offerPct > discountPct ? offerPct : discountPct;
+    final price = (item.price * (100 - pct)) ~/ 100;
+    if (!await GameCoins.shared.spend(price)) return false;
+    owned.add(item.id);
+    if (item.kind == ShopKind.accessory) worn.add(item.id);
+    if (discountPct > 0 && discountPct >= offerPct) discountPct = 0;
+    notifyListeners();
+    await _save();
+    return true;
+  }
+
   /// Open a mystery chest: spends [tier.price] and applies the rolled reward.
   /// Null when the balance is short. Chests never take the discount.
   Future<ChestReward?> buyChest(
