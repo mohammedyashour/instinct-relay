@@ -261,11 +261,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Widget _card(BuildContext context, _Entry e) {
     final fresh = e.time > 0 &&
         DateTime.now().millisecondsSinceEpoch - e.time < const Duration(hours: 1).inMilliseconds;
-    final tile = context.s(120);
+    final tile = context.s(127);
     final iconAsset = e.reminder
         ? 'assets/images/design/notif_bell.png'
         : 'assets/images/design/notif_phone.png';
-    final tileColor = e.reminder ? const Color(0xFFD7F3E5) : const Color(0xFFD9ECFB);
+    final tileColor = e.reminder ? const Color(0xFFD7F3E5) : const Color(0xFFD6F0FA);
     final tileIcon = e.reminder ? RelayDesign.green : const Color(0xFF1E6FB8);
     return Container(
       key: Key('notif_card_${e.time}'),
@@ -290,7 +290,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     height: tile,
                     decoration: BoxDecoration(color: tileColor, shape: BoxShape.circle),
                     child: Padding(
-                      padding: EdgeInsets.all(context.s(16)),
+                      padding: EdgeInsets.all(context.s(24)),
                       child: Image.asset(
                         iconAsset,
                         fit: BoxFit.contain,

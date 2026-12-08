@@ -626,7 +626,8 @@ class _ModernBottomNav extends StatelessWidget {
   ];
 
   Widget _icon(BuildContext context, int i, bool active, Color fg) {
-    final key = _items[i].$1.replaceAll('-', '_');
+    const names = ['home', 'bell', 'chat', 'target', 'gear'];
+    final key = 'nav_${names[i]}';
     final size = context.s(56);
     return SizedBox(
       width: size,
