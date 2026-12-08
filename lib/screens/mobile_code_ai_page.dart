@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/code_ai.dart';
 import '../services/code_workspace.dart';
 import '../theme/app_theme.dart';
+import '../theme/relay_scale.dart';
 import '../widgets/code_agent_permissions_card.dart';
 import '../widgets/ui_kit.dart';
 
@@ -36,6 +37,7 @@ class _Item {
   final String? content;
   final String? before;
   final AiToolRequest? req;
+  final DateTime at = DateTime.now();
   bool existed = true;
   String state = 'pending'; // pending | applied | rejected | allowed | denied
 }
@@ -355,25 +357,131 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
     setState(() {});
   }
 
+  static const _ink = Color(0xFF0B4A38);
+
+  String _hhmm(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  BoxDecoration _glass(double sc, double radius, {Color? color, Color? border}) => BoxDecoration(
+    color: color ?? Colors.white.withValues(alpha: 0.92),
+    borderRadius: BorderRadius.circular(radius * sc),
+    border: Border.all(color: border ?? Colors.white, width: 2),
+    boxShadow: [BoxShadow(color: const Color(0x1A1E5AA8), blurRadius: 18 * sc, offset: Offset(0, 6 * sc))],
+  );
+
+  Widget _foxAvatar(double d, {double ring = 4}) => Container(
+    width: d,
+    height: d,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: Colors.white,
+      border: Border.all(color: const Color(0xFFDDEBF7), width: ring),
+    ),
+    padding: const EdgeInsets.all(3),
+    child: ClipOval(
+      child: Image.asset(
+        'assets/images/design/fox_avatar_circle.png',
+        fit: BoxFit.cover,
+        errorBuilder: (c, e, s) => Container(
+          color: const Color(0xFF1B8F5A),
+          child: const Icon(Icons.pets_rounded, color: Colors.white),
+        ),
+      ),
+    ),
+  );
+
+  Widget _userAvatar(double d) => Container(
+    width: d,
+    height: d,
+    decoration: const BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF16A37A), Color(0xFF075C43)],
+      ),
+    ),
+    child: Icon(Icons.person_rounded, color: Colors.white, size: d * 0.6),
+  );
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Column(
-      children: [
-        PageHeader(
-          title: 'موبايل كود · الذكاء',
-          subtitle: _cur.title,
-          leading: RoundBackButton(onTap: widget.onBack ?? () {}),
-          trailing: IconButton(
-            key: const Key('ai_sessions_btn'),
-            onPressed: () => setState(() => _showSessions = !_showSessions),
-            icon: Icon(Icons.history_rounded, color: p.muted),
-          ),
+    final sc = context.relayScale;
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [RelayDesign.skyTop, RelayDesign.skyMid, RelayDesign.skyBottom],
         ),
-        _brainBar(p),
-        Expanded(child: _showSessions ? _sessionList(p) : _chat(p)),
-        if (!_showSessions) _composer(p),
-      ],
+      ),
+      child: Column(
+        children: [
+          SafeArea(
+            bottom: false,
+            child: Container(
+              key: const Key('ai_header'),
+              height: 110 * sc,
+              margin: EdgeInsets.fromLTRB(26 * sc, 14 * sc, 26 * sc, 8 * sc),
+              padding: EdgeInsets.symmetric(horizontal: 14 * sc),
+              decoration: _glass(sc, 40),
+              child: Row(
+                children: [
+                  Transform.translate(
+                    offset: Offset(10 * sc, -6 * sc),
+                    child: _foxAvatar(140 * sc, ring: 5),
+                  ),
+                  SizedBox(width: 20 * sc),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'موبايل كود',
+                          style: TextStyle(fontSize: 52 * sc, fontWeight: FontWeight.w900, color: _ink, height: 1.1),
+                        ),
+                        Text(
+                          _cur.title.isEmpty ? 'مساعدك الذكي في البرمجة' : _cur.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 26 * sc, color: const Color(0xFF2B5C8A)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (widget.onBack != null) ...[
+                    GestureDetector(
+                      key: const Key('ai_back'),
+                      onTap: widget.onBack,
+                      child: Icon(Icons.chevron_left_rounded, size: 56 * sc, color: _ink),
+                    ),
+                    SizedBox(width: 8 * sc),
+                  ],
+                  GestureDetector(
+                    key: const Key('ai_sessions_btn'),
+                    onTap: () => setState(() => _showSessions = !_showSessions),
+                    child: Container(
+                      width: 80 * sc,
+                      height: 80 * sc,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF5FA),
+                        borderRadius: BorderRadius.circular(24 * sc),
+                        border: Border.all(color: const Color(0xFFD5E3EE)),
+                      ),
+                      child: Icon(Icons.menu_rounded, size: 48 * sc, color: const Color(0xFF2B4C6E)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          _brainBar(p),
+          Expanded(child: _showSessions ? _sessionList(p) : _chat(p)),
+          if (!_showSessions) _composer(p),
+        ],
+      ),
     );
   }
 
@@ -498,38 +606,63 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
     );
   }
 
+  Widget _chatRow(bool user, Widget bubble) {
+    final sc = context.relayScale;
+    final avatar = user ? _userAvatar(100 * sc) : _foxAvatar(104 * sc);
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 10 * sc),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        // RTL: first child is on the right. User: avatar far right. AI: avatar far left.
+        mainAxisAlignment: user ? MainAxisAlignment.start : MainAxisAlignment.end,
+        children: user
+            ? [avatar, SizedBox(width: 14 * sc), Flexible(child: bubble)]
+            : [Flexible(child: bubble), SizedBox(width: 14 * sc), avatar],
+      ),
+    );
+  }
+
+  Widget _textBubble(_Item it, {required bool user}) {
+    final sc = context.relayScale;
+    return Container(
+      constraints: BoxConstraints(maxWidth: 520 * sc),
+      padding: EdgeInsets.fromLTRB(26 * sc, 20 * sc, 26 * sc, 14 * sc),
+      decoration: _glass(
+        sc,
+        34,
+        color: user ? const Color(0xFFDDEEFB) : Colors.white.withValues(alpha: 0.95),
+        border: user ? const Color(0xFFC9E2F5) : Colors.white,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            it.text.isEmpty ? '…' : it.text,
+            style: TextStyle(fontSize: 28 * sc, height: 1.5, color: user ? const Color(0xFF1F3F66) : const Color(0xFF1B2A33)),
+          ),
+          SizedBox(height: 6 * sc),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_hhmm(it.at), style: TextStyle(fontSize: 22 * sc, color: const Color(0xFF7A8A99))),
+              if (user) ...[
+                SizedBox(width: 8 * sc),
+                Icon(Icons.done_all_rounded, size: 26 * sc, color: const Color(0xFFF5B727)),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _bubble(RelayPalette p, _Item it) {
     switch (it.kind) {
       case 'user':
-        return Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: p.mintSoft,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Text(it.text, style: TextStyle(color: p.ink)),
-          ),
-        );
+        return _chatRow(true, _textBubble(it, user: true));
       case 'ai':
-        return Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: p.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: p.line),
-            ),
-            child: Text(
-              it.text.isEmpty ? '…' : it.text,
-              style: TextStyle(color: p.ink),
-            ),
-          ),
-        );
+        return _chatRow(false, _textBubble(it, user: false));
       case 'plan':
         return SurfaceCard(
           margin: const EdgeInsets.only(bottom: 8),
@@ -670,44 +803,70 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
   }
 
   Widget _editCard(RelayPalette p, _Item it) {
+    final sc = context.relayScale;
     final diff = diffLines(it.before ?? '', it.content ?? '');
     final adds = diff.where((d) => d.kind == DiffKind.add).length;
     final dels = diff.where((d) => d.kind == DiffKind.del).length;
-    return SurfaceCard(
+    return Container(
       key: Key('ai_edit_${it.path}'),
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: EdgeInsets.symmetric(vertical: 10 * sc),
+      padding: EdgeInsets.all(22 * sc),
+      decoration: _glass(sc, 34),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(Icons.difference_outlined, color: p.emerald),
-              const SizedBox(width: 8),
+              Container(
+                width: 82 * sc,
+                height: 82 * sc,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE3F0FC),
+                  borderRadius: BorderRadius.circular(24 * sc),
+                ),
+                child: Icon(Icons.code_rounded, color: const Color(0xFF2F7BEA), size: 50 * sc),
+              ),
+              SizedBox(width: 18 * sc),
               Expanded(
                 child: Directionality(
                   textDirection: TextDirection.ltr,
                   child: Text(
                     it.path!,
-                    style: TextStyle(color: p.ink, fontWeight: FontWeight.w800),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 28 * sc, fontWeight: FontWeight.w800, color: const Color(0xFF1B2A33)),
                   ),
                 ),
               ),
-              Text(
-                '+$adds -$dels',
-                style: TextStyle(color: p.muted, fontSize: 12),
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 22 * sc, vertical: 12 * sc),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDDF6EA),
+                  borderRadius: BorderRadius.circular(26 * sc),
+                ),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: '+$adds ', style: const TextStyle(color: Color(0xFF138A5E))),
+                        TextSpan(text: '−$dels', style: const TextStyle(color: Color(0xFFD33F34))),
+                      ],
+                    ),
+                    style: TextStyle(fontSize: 30 * sc, fontWeight: FontWeight.w800),
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 14 * sc),
           Directionality(
             textDirection: TextDirection.ltr,
             child: Container(
-              constraints: const BoxConstraints(maxHeight: 220),
+              constraints: BoxConstraints(maxHeight: 200 * sc),
               decoration: BoxDecoration(
-                color: p.isDark
-                    ? const Color(0xFF0B1512)
-                    : const Color(0xFFF4F8F6),
-                borderRadius: BorderRadius.circular(10),
+                color: const Color(0xFF1F2A36),
+                borderRadius: BorderRadius.circular(18 * sc),
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -716,11 +875,11 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
                     for (final d in diff)
                       Container(
                         color: d.kind == DiffKind.add
-                            ? p.emerald.withValues(alpha: 0.18)
+                            ? const Color(0xFF1F6B4A).withValues(alpha: 0.55)
                             : d.kind == DiffKind.del
-                            ? p.danger.withValues(alpha: 0.18)
+                            ? const Color(0xFF8A2D2D).withValues(alpha: 0.55)
                             : null,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: EdgeInsets.symmetric(horizontal: 12 * sc),
                         child: Text(
                           '${d.kind == DiffKind.add
                               ? '+'
@@ -728,9 +887,9 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
                               ? '-'
                               : ' '} ${d.text}',
                           style: TextStyle(
-                            color: p.ink,
+                            color: const Color(0xFFE6EDF3),
                             fontFamily: 'monospace',
-                            fontSize: 11.5,
+                            fontSize: 21 * sc,
                           ),
                         ),
                       ),
@@ -739,69 +898,146 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 16 * sc),
           if (it.state == 'pending')
             Row(
               children: [
                 Expanded(
-                  child: FilledButton(
+                  flex: 3,
+                  child: GestureDetector(
                     key: Key('ai_apply_${it.path}'),
-                    onPressed: () => _apply(it),
-                    child: const Text('طبّق'),
+                    onTap: () => _apply(it),
+                    child: Container(
+                      height: 82 * sc,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(41 * sc),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFF16A37A), Color(0xFF075C43)],
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text('طبّق التغييرات',
+                              style: TextStyle(fontSize: 30 * sc, fontWeight: FontWeight.w800, color: Colors.white)),
+                          SizedBox(width: 12 * sc),
+                          Container(
+                            width: 44 * sc,
+                            height: 44 * sc,
+                            decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+                            child: Icon(Icons.check_rounded, color: const Color(0xFF0E7C59), size: 32 * sc),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  key: Key('ai_reject_${it.path}'),
-                  onPressed: () => setState(() => it.state = 'rejected'),
-                  child: const Text('ارفض'),
+                SizedBox(width: 14 * sc),
+                Expanded(
+                  flex: 2,
+                  child: GestureDetector(
+                    key: Key('ai_reject_${it.path}'),
+                    onTap: () => setState(() => it.state = 'rejected'),
+                    child: Container(
+                      height: 82 * sc,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(41 * sc),
+                        border: Border.all(color: const Color(0xFF1FA77D), width: 2),
+                      ),
+                      child: Text('ارفض',
+                          style: TextStyle(fontSize: 28 * sc, fontWeight: FontWeight.w800, color: _ink)),
+                    ),
+                  ),
                 ),
               ],
             )
           else
             Text(
               it.state == 'applied' ? 'انطبق' : 'انرفض',
-              style: TextStyle(color: p.muted, fontSize: 12),
+              style: TextStyle(color: const Color(0xFF5C6B7A), fontSize: 24 * sc),
             ),
         ],
       ),
     );
   }
 
-  Widget _composer(RelayPalette p) => Container(
-    padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-    decoration: BoxDecoration(
-      color: p.surface,
-      border: Border(top: BorderSide(color: p.line)),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: TextField(
-            key: const Key('ai_input'),
-            controller: _input,
-            enabled: !_blocked,
-            minLines: 1,
-            maxLines: 4,
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: _plan ? 'اطلب خطة (قراءة فقط)' : 'اكتب طلبك',
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        _busy
-            ? IconButton(
-                key: const Key('ai_stop'),
-                onPressed: _stop,
-                icon: Icon(Icons.stop_circle_outlined, color: p.danger),
-              )
-            : IconButton(
-                key: const Key('ai_send'),
-                onPressed: _blocked ? null : _send,
-                icon: Icon(Icons.send_rounded, color: p.emerald),
+  Widget _composer(RelayPalette p) {
+    final sc = context.relayScale;
+    return SafeArea(
+      top: false,
+      child: Container(
+        margin: EdgeInsets.fromLTRB(14 * sc, 6 * sc, 14 * sc, 8 * sc),
+        padding: EdgeInsets.all(12 * sc),
+        decoration: _glass(sc, 54),
+        child: Row(
+          children: [
+            _busy
+                ? GestureDetector(
+                    key: const Key('ai_stop'),
+                    onTap: _stop,
+                    child: Container(
+                      width: 90 * sc,
+                      height: 90 * sc,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFC83E38)),
+                      child: Icon(Icons.stop_rounded, color: Colors.white, size: 46 * sc),
+                    ),
+                  )
+                : GestureDetector(
+                    key: const Key('ai_send'),
+                    onTap: _blocked ? null : _send,
+                    child: Container(
+                      width: 90 * sc,
+                      height: 90 * sc,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: _blocked
+                            ? null
+                            : const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0xFF16A37A), Color(0xFF075C43)],
+                              ),
+                        color: _blocked ? const Color(0xFFB8C4CC) : null,
+                      ),
+                      child: Icon(Icons.send_rounded, color: Colors.white, size: 42 * sc),
+                    ),
+                  ),
+            SizedBox(width: 14 * sc),
+            Expanded(
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 26 * sc),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF1F5),
+                  borderRadius: BorderRadius.circular(45 * sc),
+                ),
+                child: TextField(
+                  key: const Key('ai_input'),
+                  controller: _input,
+                  enabled: !_blocked,
+                  minLines: 1,
+                  maxLines: 4,
+                  style: TextStyle(fontSize: 28 * sc),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(vertical: 26 * sc),
+                    hintText: _plan ? 'اطلب خطة (قراءة فقط)' : 'اكتب رسالتك هنا...',
+                    hintStyle: TextStyle(fontSize: 28 * sc, color: const Color(0xFF8A9AA8)),
+                  ),
+                ),
               ),
-      ],
-    ),
-  );
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
