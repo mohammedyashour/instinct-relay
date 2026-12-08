@@ -142,8 +142,7 @@ final class Adhan {
                 PendingIntent p = pi(c, code, e, PendingIntent.FLAG_UPDATE_CURRENT);
                 try {
                     if ("fajr".equals(e.kind)) {
-                        Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
-                        PendingIntent show = PendingIntent.getActivity(c, 6900, open != null ? open : new Intent(), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                        PendingIntent show = Route.pending(c, "home");
                         am.setAlarmClock(new AlarmManager.AlarmClockInfo(e.at, show), p);
                     } else if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, e.at, p);
                     else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, e.at, p);
@@ -268,8 +267,7 @@ final class Adhan {
             channel(c);
             Intent stopI = new Intent(c, AdhanReceiver.class).setAction(ACT_STOP);
             PendingIntent sp = PendingIntent.getBroadcast(c, 6950, stopI, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
-            PendingIntent op = PendingIntent.getActivity(c, 6951, open != null ? open : new Intent(), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            PendingIntent op = Route.pending(c, "home");
             android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "adhan") : new android.app.Notification.Builder(c);
             b.setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F).setContentTitle(title).setContentText(text).setContentIntent(op)
              .addAction(new android.app.Notification.Action.Builder(null, "إيقاف", sp).build()).setAutoCancel(true)
@@ -306,8 +304,7 @@ final class Adhan {
                 NotificationChannel ch = new NotificationChannel("rhythm", "إيقاع اليوم", NotificationManager.IMPORTANCE_DEFAULT);
                 ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(ch);
             }
-            Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
-            PendingIntent op = PendingIntent.getActivity(c, 6953, open != null ? open : new Intent(), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            PendingIntent op = Route.pending(c, "habits");
             android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "rhythm") : new android.app.Notification.Builder(c);
             b.setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F).setContentTitle(title).setContentText(text).setContentIntent(op).setAutoCancel(true);
             ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(78 + ("pre".equals(kind) ? 0 : 1), b.build());

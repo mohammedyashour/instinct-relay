@@ -41,6 +41,9 @@ class RelayApi {
   static Future<void> batterySettings() =>
       _channel.invokeMethod<void>('batterySettings');
 
+  /// Screen a tapped notification asked for (taken once), or null.
+  static Future<String?> takeRoute() => _channel.invokeMethod<String>('takeRoute');
+
   static Future<void> clearLogs() => _channel.invokeMethod<void>('clearLog');
 
   static Future<void> clearMemory() =>

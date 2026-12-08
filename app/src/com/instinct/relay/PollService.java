@@ -197,7 +197,7 @@ public class PollService extends Service {
             nm.createNotificationChannel(quiet ? new NotificationChannel("quiet", "Focus (silent)", NotificationManager.IMPORTANCE_LOW)
                     : new NotificationChannel("msg", "Instinct Messages", NotificationManager.IMPORTANCE_HIGH));
         }
-        PendingIntent pi = PendingIntent.getActivity(ctx, 0, new Intent(ctx, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent pi = Route.pending(ctx, Route.forMsgId(id));
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, ch) : new Notification.Builder(ctx);
         b.setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
          .setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F).setContentIntent(pi).setAutoCancel(true);
@@ -259,7 +259,7 @@ public class PollService extends Service {
             nm.createNotificationChannel(ch);
         }
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "relay") : new Notification.Builder(this);
-        PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent pi = Route.pending(this, "home");
         b.setContentTitle("Instinct Relay")
          .setContentText("بستنى أوامر إنستينكت")
          .setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F)
@@ -537,7 +537,7 @@ public class PollService extends Service {
         try {
             NotificationManager nm = (NotificationManager) ctx.getSystemService(NOTIFICATION_SERVICE);
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("fail", "Command problems", NotificationManager.IMPORTANCE_HIGH));
-            PendingIntent pi = PendingIntent.getActivity(ctx, 98, new Intent(ctx, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+            PendingIntent pi = Route.pending(ctx, "log");
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "fail") : new Notification.Builder(ctx);
             b.setContentTitle("أمر ما تنفّذ").setContentText(st).setStyle(new Notification.BigTextStyle().bigText(st))
              .setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F).setContentIntent(pi).setAutoCancel(true);

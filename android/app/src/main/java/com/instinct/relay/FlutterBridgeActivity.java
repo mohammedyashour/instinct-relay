@@ -76,6 +76,28 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private MethodChannel.Result pendingMicResult;
 
     @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        captureRoute(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(@NonNull Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureRoute(intent);
+    }
+
+    /** A notification tap carries the screen it should open; Dart takes it with "takeRoute". */
+    private static void captureRoute(Intent i) {
+        try {
+            if (i == null) return;
+            String r = Route.clean(i.getStringExtra(Route.EXTRA));
+            if (r != null) Route.pending = r;
+        } catch (Throwable ignored) { }
+    }
+
+    @Override
     public void configureFlutterEngine(@NonNull FlutterEngine engine) {
         super.configureFlutterEngine(engine);
         appChannel = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), CHANNEL);
@@ -94,6 +116,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private void handle(MethodCall call, MethodChannel.Result result) {
         try {
             switch (call.method) {
+                case "takeRoute": { String r = Route.pending; Route.pending = null; result.success(r); break; }
                 case "dashboard": result.success(dashboard()); break;
                 case "codeAiStart": {
                     Number mt = call.argument("maxTokens"), tp = call.argument("temp");

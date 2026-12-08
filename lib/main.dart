@@ -176,7 +176,7 @@ class RelayShell extends StatefulWidget {
   State<RelayShell> createState() => _RelayShellState();
 }
 
-class _RelayShellState extends State<RelayShell> {
+class _RelayShellState extends State<RelayShell> with WidgetsBindingObserver {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   String _page = 'home';
   // First-run gate: loading -> auth -> profile -> pair (optional) -> app
@@ -192,6 +192,7 @@ class _RelayShellState extends State<RelayShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkGate();
     StepsGoal.load();
     GamePoints.shared.load();
@@ -201,8 +202,39 @@ class _RelayShellState extends State<RelayShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _poller?.dispose();
     super.dispose();
+  }
+
+  /// Screen requested by a tapped notification, kept until the first-run gate is done.
+  String? _queuedRoute;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _openNotificationRoute();
+  }
+
+  /// A notification tap opens the app on its own screen (route set by the native side).
+  Future<void> _openNotificationRoute() async {
+    try {
+      final r = await RelayApi.takeRoute();
+      if (r != null && r.isNotEmpty) _queuedRoute = r;
+    } catch (_) {
+      return; // no native side (tests, desktop preview)
+    }
+    _applyQueuedRoute();
+  }
+
+  void _applyQueuedRoute() {
+    final r = _queuedRoute;
+    if (r == null || !mounted || _gate != 'app') return;
+    _queuedRoute = null;
+    if (r == 'home') {
+      setState(() => _page = 'home');
+    } else {
+      _go(r);
+    }
   }
 
   /// Decides which first-run screen to show. Login is mandatory; the profile
@@ -224,6 +256,7 @@ class _RelayShellState extends State<RelayShell> {
           _gate = 'app';
         }
       });
+      _openNotificationRoute();
     } on MissingPluginException {
       // No native side (tests, desktop preview): show the app.
       if (mounted) setState(() => _gate = 'app');
@@ -358,7 +391,10 @@ class _RelayShellState extends State<RelayShell> {
               },
             ),
             'pair' => PairInstinctPage(
-              onDone: () => setState(() => _gate = 'app'),
+              onDone: () {
+                setState(() => _gate = 'app');
+                _applyQueuedRoute();
+              },
               onSkip: _skipPair,
             ),
             'error' => Center(

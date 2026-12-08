@@ -144,7 +144,7 @@ public class PhoenixService extends Service {
             sp.edit().putLong("ph_tapnote_ts", now).apply();
             NotificationManager nm = (NotificationManager) ctx.getSystemService(NOTIFICATION_SERVICE);
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("phoenix_tap", "Phoenix start", NotificationManager.IMPORTANCE_HIGH));
-            PendingIntent pi = PendingIntent.getActivity(ctx, 4, new Intent(ctx, PhoenixActivity.class).putExtra("auto", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            PendingIntent pi = Route.pending(ctx, "phoenix");
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(ctx, "phoenix_tap") : new Notification.Builder(ctx);
             b.setContentTitle("فينكس متوقف").setContentText("اضغط مرة وحدة وبرجع أسمعك").setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F).setContentIntent(pi).setAutoCancel(true);
             nm.notify(100, b.build());
@@ -156,7 +156,7 @@ public class PhoenixService extends Service {
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("phoenix", "Phoenix", NotificationManager.IMPORTANCE_LOW));
         PendingIntent ask = PendingIntent.getService(this, 1, new Intent(this, PhoenixService.class).setAction(ACT_ASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, PhoenixService.class).setAction(ACT_STOP), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        PendingIntent open = PendingIntent.getActivity(this, 3, new Intent(this, PhoenixActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent open = Route.pending(this, "phoenix");
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "phoenix") : new Notification.Builder(this);
         b.setContentTitle("فينكس بيسمعك").setContentText("قول «هاي فينكس» أو اضغط اسأل الآن").setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F)
          .setOngoing(true).setContentIntent(open)

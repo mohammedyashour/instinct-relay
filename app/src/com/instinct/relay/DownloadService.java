@@ -31,7 +31,7 @@ public class DownloadService extends Service {
         int cnt = ModelDl.activeCount(); long got = 0, tot = 0;
         for (ModelDl.S s : ModelDl.states.values()) { got += s.got; tot += s.total; }
         int pct = tot > 0 ? (int) Math.min(100, got * 100 / tot) : 0;
-        PendingIntent pi = PendingIntent.getActivity(c, 0, new Intent(c, ModelsActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent pi = Route.pending(c, "models");
         return new Notification.Builder(c, "model_dl").setSmallIcon(R.mipmap.ic_stat_fenek).setColor(0xFFE63E1F)
             .setContentTitle("عم ينزّل " + cnt + " نموذج").setContentText(pct + "٪")
             .setProgress(100, pct, tot == 0).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(pi).build();
