@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../services/relay_api.dart';
 import '../widgets/app_poller.dart';
 import '../theme/app_theme.dart';
+import '../theme/relay_scale.dart';
 import '../widgets/ui_kit.dart';
 
 class PhoenixSiriPage extends StatefulWidget {
@@ -522,6 +523,301 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
     // (disposing them caused the red "_dependents.isEmpty" assertion screen). They have no other listeners and are garbage collected.
   }
 
+  // ----------------------------------------------------------- design UI
+
+  static const _gold = Color(0xFFD8B04A);
+  static const _emeraldLine = Color(0xFF2FBF8F);
+
+  Widget _asset(String name, double size, {Widget? fallback}) => Image.asset(
+    'assets/images/design/$name.png',
+    width: size,
+    height: size,
+    fit: BoxFit.contain,
+    errorBuilder: (context, error, stack) => fallback ?? SizedBox(width: size, height: size),
+  );
+
+  Widget _glassCircle(double sc, IconData icon, VoidCallback onTap, {Key? key}) {
+    return GestureDetector(
+      key: key,
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 64 * sc,
+        height: 64 * sc,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFF0E2A22),
+          border: Border.all(color: _emeraldLine.withValues(alpha: 0.35), width: 2),
+        ),
+        child: Icon(icon, color: const Color(0xFFE3F5EE), size: 36 * sc),
+      ),
+    );
+  }
+
+  Widget _statusChip(double sc, String state, bool offline) {
+    late final String label;
+    late final IconData icon;
+    Color fill = const Color(0xFF0E3D31);
+    Color border = _emeraldLine.withValues(alpha: 0.55);
+    Color fg = Colors.white;
+    final bool offlineIdle = offline && state == 'idle';
+    if (offlineIdle) {
+      label = 'أوفلاين - نموذج محلي';
+      icon = Icons.download_rounded;
+      fill = const Color(0xFF0C241D);
+      border = Colors.white.withValues(alpha: 0.22);
+    } else {
+      switch (state) {
+        case 'listening':
+          label = 'بسمعك...';
+          icon = Icons.graphic_eq_rounded;
+        case 'thinking':
+          label = 'جاري التفكير...';
+          icon = Icons.graphic_eq_rounded;
+          fill = const Color(0xFF3A2F10);
+          border = _gold;
+          fg = const Color(0xFFF6D45C);
+        case 'speaking':
+          label = 'فينكس يتحدث';
+          icon = Icons.graphic_eq_rounded;
+          fill = const Color(0xFFF6D45C);
+          border = const Color(0xFFF6D45C);
+          fg = const Color(0xFF3A2A00);
+        default:
+          label = 'جاهز لمحادثتك';
+          icon = Icons.graphic_eq_rounded;
+      }
+    }
+    return Container(
+      key: Key('phoenix_chip_${offlineIdle ? 'offline' : state}'),
+      height: 80 * sc,
+      padding: EdgeInsets.symmetric(horizontal: 36 * sc),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(40 * sc),
+        border: Border.all(color: border, width: 2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: fg, size: 44 * sc),
+          SizedBox(width: 14 * sc),
+          Text(
+            label,
+            style: TextStyle(fontSize: 30 * sc, fontWeight: FontWeight.w700, color: fg),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _orbStack(double sc, String state, bool offline, double level, bool reduceMotion) {
+    final orbName = (offline && state == 'idle') ? 'offline' : state;
+    final known = const {'idle', 'listening', 'thinking', 'speaking', 'offline'};
+    final asset = known.contains(orbName) ? orbName : 'idle';
+    final orbSize = 345 * sc;
+    Widget layers(double t) {
+      final pulse = state == 'listening'
+          ? 1.0 + 0.03 * math.sin(t * 2 * math.pi) + 0.08 * level.clamp(0.0, 1.0)
+          : (state == 'speaking' ? 1.0 + 0.025 * math.sin(t * 4 * math.pi) : 1.0);
+      final spin = state == 'thinking' ? t * 2 * math.pi : 0.0;
+      return Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          Transform.rotate(
+            angle: t * 2 * math.pi * 0.15,
+            child: _asset('ph_sparkles', 700 * sc),
+          ),
+          Transform.scale(scale: pulse, child: _asset('ph_rings', 581 * sc)),
+          Transform.rotate(
+            angle: spin,
+            child: Transform.scale(
+              scale: pulse,
+              child: Image.asset(
+                'assets/images/design/ph_orb_$asset.png',
+                key: Key('phoenix_orb_$asset'),
+                width: orbSize,
+                height: orbSize,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stack) => SizedBox(
+                  width: orbSize,
+                  height: orbSize,
+                  child: CustomPaint(
+                    painter: _AuroraOrbPainter(phase: t, state: state, level: level),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return GestureDetector(
+      key: const Key('phoenix_orb'),
+      onTap: _askVoice,
+      child: SizedBox(
+        width: 700 * sc,
+        height: 600 * sc,
+        child: Center(
+          child: reduceMotion
+              ? layers(0.25)
+              : AnimatedBuilder(animation: _orbController, builder: (context, _) => layers(_orbController.value)),
+        ),
+      ),
+    );
+  }
+
+  Widget _foxCard(double sc, String userText, String answerText) {
+    final hasAnswer = answerText.isNotEmpty;
+    final main = hasAnswer ? answerText : 'كل شيء تحت السيطرة،\nأنا هنا لمساعدتك دائماً.';
+    final sub = userText.isNotEmpty ? userText : 'كيف يمكنني مساعدتك الآن؟';
+    return Container(
+      key: const Key('phoenix_fox_card'),
+      constraints: BoxConstraints(minHeight: 256 * sc),
+      padding: EdgeInsets.fromLTRB(28 * sc, 30 * sc, 26 * sc, 26 * sc),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(50 * sc),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF102A24), Color(0xFF0A1C17)],
+        ),
+        border: Border.all(color: _gold.withValues(alpha: 0.8), width: 2),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 134 * sc,
+            height: 134 * sc,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: _gold, width: 2),
+            ),
+            padding: EdgeInsets.all(3 * sc),
+            child: ClipOval(
+              child: Image.asset(
+                'assets/images/design/ph_fox_card.png',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stack) =>
+                    Container(color: const Color(0xFF1B8F5A), child: const Icon(Icons.pets_rounded, color: Colors.white)),
+              ),
+            ),
+          ),
+          SizedBox(width: 22 * sc),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'فينكس',
+                  style: TextStyle(fontSize: 32 * sc, fontWeight: FontWeight.w800, color: Colors.white),
+                ),
+                SizedBox(height: 8 * sc),
+                Text(
+                  main,
+                  key: const Key('phoenix_main_text'),
+                  maxLines: hasAnswer ? 8 : 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 32 * sc,
+                    height: 1.45,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+                SizedBox(height: 10 * sc),
+                Text(
+                  sub,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 26 * sc, color: const Color(0xFF9AA8A2)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _promptChip(double sc, String text, IconData icon) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => _askText(text),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          height: 96 * sc,
+          padding: EdgeInsets.symmetric(horizontal: 14 * sc),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0C2A22),
+            borderRadius: BorderRadius.circular(48 * sc),
+            border: Border.all(color: _emeraldLine.withValues(alpha: 0.5), width: 2),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: const Color(0xFF8FF5CC), size: 40 * sc),
+              SizedBox(width: 10 * sc),
+              Expanded(
+                child: Text(
+                  text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 24 * sc, height: 1.25, color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _actionButton(
+    double sc, {
+    required Key key,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    required List<Color> colors,
+    required Color border,
+    Color iconColor = Colors.white,
+    Color textColor = Colors.white,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        key: key,
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          height: 95 * sc,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(40 * sc),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: colors,
+            ),
+            border: Border.all(color: border, width: 2),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: iconColor, size: 46 * sc),
+              SizedBox(width: 14 * sc),
+              Text(
+                label,
+                style: TextStyle(fontSize: 32 * sc, fontWeight: FontWeight.w800, color: textColor),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -537,411 +833,234 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
         : _localAnswer;
     final level = (_state['level'] as num?)?.toDouble() ?? 0.0;
     final pendingAction = _state['pendingAction'] == true;
+    final offline = _state['offlineMode'] == true;
 
-    final stateLabel = switch (effectiveState) {
-      'listening' => 'أسمعك الآن…',
-      'thinking' => 'جاري التفكير…',
-      'speaking' => 'فينكس يتحدث',
-      _ => 'جاهز لمحادثتك',
-    };
-
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFF061B15),
-            Color(0xFF0A2A22),
-            Color(0xFF0D2030),
-          ],
-        ),
-      ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Row(
-              children: [
-                PressableScale(
-                  onTap: widget.onBack,
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: const Icon(
-                      Icons.arrow_forward_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: Image.asset(
+            'assets/images/design/ph_bg.png',
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stack) => const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF061B15), Color(0xFF0A2A22), Color(0xFF05140F)],
                 ),
-                const Spacer(),
-                Column(
-                  children: [
-                    const Text(
-                      'فينكس',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF28C692).withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: const Color(0xFF28C692).withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Text(
-                        stateLabel,
-                        style: const TextStyle(
-                          color: Color(0xFF8FF5CC),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                PressableScale(
-                  onTap: _openSettingsSheet,
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: const Icon(
-                      Icons.tune_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              children: [
-                const SizedBox(height: 6),
-                Center(
-                  child: GestureDetector(
-                    onTap: _askVoice,
-                    child: SizedBox(
-                      width: 200,
-                      height: 200,
-                      child: reduceMotion
-                          ? CustomPaint(
-                              painter: _AuroraOrbPainter(
-                                phase: 0.25,
-                                state: effectiveState,
-                                level: level,
-                              ),
-                            )
-                          : AnimatedBuilder(
-                              animation: _orbController,
-                              builder: (context, _) => CustomPaint(
-                                painter: _AuroraOrbPainter(
-                                  phase: _orbController.value,
-                                  state: effectiveState,
-                                  level: level,
-                                ),
+        ),
+        SafeArea(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final sc = math
+                  .min(box.maxWidth / kDesignWidth, box.maxHeight / 1429)
+                  .clamp(0.3, 1.1)
+                  .toDouble();
+              final side = math.max(0.0, (box.maxWidth - kDesignWidth * sc) / 2) + 34 * sc;
+              return Padding(
+                padding: EdgeInsets.symmetric(horizontal: side),
+                child: Column(
+                  children: [
+                    SizedBox(height: 22 * sc),
+                    SizedBox(
+                      height: 70 * sc,
+                      child: Row(
+                        children: [
+                          _glassCircle(sc, Icons.chevron_right_rounded, widget.onBack, key: const Key('phoenix_back')),
+                          Expanded(
+                            child: Text(
+                              'فينكس',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 50 * sc,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
                               ),
                             ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (userText.isNotEmpty)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.12),
-                      ),
-                    ),
-                    child: Text(
-                      userText,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        height: 1.45,
-                      ),
-                    ),
-                  ),
-                if (answerText.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0E3D31).withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: const Color(0xFF28C692).withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          answerText,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Color(0xFFE3F5EE),
-                            fontSize: 15.5,
-                            height: 1.55,
                           ),
-                        ),
-                        if (answerText.contains('مفتاح')) ...[
-                          const SizedBox(height: 12),
-                          FilledButton.icon(
-                            key: const Key('useDefaultApi'),
-                            onPressed: _useDefaultApi,
-                            icon: const Icon(Icons.bolt_rounded),
-                            label: const Text('استخدم الـ API الافتراضي'),
-                          ),
-                          TextButton(
-                            onPressed: _openSettingsSheet,
-                            child: const Text('عندي مفتاحي الخاص'),
-                          ),
+                          _glassCircle(sc, Icons.settings_rounded, _openSettingsSheet, key: const Key('phoenix_settings')),
                         ],
+                      ),
+                    ),
+                    SizedBox(height: 14 * sc),
+                    _statusChip(sc, effectiveState, offline),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _orbStack(sc, effectiveState, offline, level, reduceMotion),
+                      ),
+                    ),
+                    _foxCard(sc, userText, answerText),
+                    if (answerText.contains('مفتاح'))
+                      Padding(
+                        padding: EdgeInsets.only(top: 10 * sc),
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 10 * sc,
+                          children: [
+                            FilledButton.icon(
+                              key: const Key('useDefaultApi'),
+                              onPressed: _useDefaultApi,
+                              icon: const Icon(Icons.bolt_rounded),
+                              label: const Text('استخدم الـ API الافتراضي'),
+                            ),
+                            TextButton(
+                              onPressed: _openSettingsSheet,
+                              child: const Text('عندي مفتاحي الخاص'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (pendingAction)
+                      Padding(
+                        padding: EdgeInsets.only(top: 10 * sc),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            FilledButton.icon(
+                              onPressed: () => RelayApi.phoenixConfirm(true),
+                              icon: const Icon(Icons.check_rounded),
+                              label: const Text('تأكيد الإرسال'),
+                            ),
+                            SizedBox(width: 10 * sc),
+                            OutlinedButton.icon(
+                              onPressed: () => RelayApi.phoenixConfirm(false),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFFFB4AB),
+                                side: const BorderSide(color: Color(0x66FFB4AB)),
+                              ),
+                              icon: const Icon(Icons.close_rounded),
+                              label: const Text('إلغاء'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    SizedBox(height: 32 * sc),
+                    Row(
+                      children: [
+                        _promptChip(sc, _quickPrompts[0], Icons.checklist_rounded),
+                        SizedBox(width: 14 * sc),
+                        _promptChip(sc, _quickPrompts[1], Icons.mosque_rounded),
+                        SizedBox(width: 14 * sc),
+                        _promptChip(sc, _quickPrompts[2], Icons.alarm_rounded),
                       ],
                     ),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Column(
-                      children: [
-                        const Text(
-                          'اضغط على الدائرة وتحدث بصوتك، أو اكتب سؤالك بالأسفل',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Color(0xFFB3CEC3),
-                            fontSize: 13.5,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _quickPrompts
-                              .map(
-                                (prompt) => PressableScale(
-                                  onTap: () => _askText(prompt),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 13,
-                                      vertical: 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.09),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.14,
-                                        ),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      prompt,
-                                      style: const TextStyle(
-                                        color: Color(0xFF9AF5CF),
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
+                    SizedBox(height: 44 * sc),
+                    SizedBox(
+                      height: 88 * sc,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0A1C17),
+                                borderRadius: BorderRadius.circular(44 * sc),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 2),
+                              ),
+                              padding: EdgeInsets.symmetric(horizontal: 24 * sc),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.edit_outlined, color: const Color(0xFF8CA99E), size: 38 * sc),
+                                  SizedBox(width: 12 * sc),
+                                  Expanded(
+                                    child: TextField(
+                                      key: const Key('phoenix_input'),
+                                      controller: _textController,
+                                      style: TextStyle(color: Colors.white, fontSize: 28 * sc),
+                                      textInputAction: TextInputAction.send,
+                                      onSubmitted: (_) => _askText(),
+                                      decoration: InputDecoration(
+                                        isDense: true,
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        filled: false,
+                                        hintText: 'اسأل فينكس كتابة...',
+                                        hintStyle: TextStyle(color: const Color(0xFF8CA99E), fontSize: 28 * sc),
                                       ),
                                     ),
                                   ),
-                                ),
-                              )
-                              .toList(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 16 * sc),
+                          // Send button (sits where the mockup shows its round action button).
+                          GestureDetector(
+                            key: const Key('phoenix_send'),
+                            onTap: () {
+                              if (!_sending) _askText();
+                            },
+                            behavior: HitTestBehavior.opaque,
+                            child: Container(
+                              width: 84 * sc,
+                              height: 84 * sc,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0xFF0E3D31),
+                                border: Border.all(color: _emeraldLine.withValues(alpha: 0.6), width: 2),
+                              ),
+                              child: Icon(
+                                _sending ? Icons.hourglass_top_rounded : Icons.send_rounded,
+                                color: const Color(0xFF8FF5CC),
+                                size: 40 * sc,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: 36 * sc),
+                    Row(
+                      children: [
+                        _actionButton(
+                          sc,
+                          key: const Key('phoenix_talk'),
+                          icon: Icons.mic_rounded,
+                          label: 'تحدث',
+                          onTap: _askVoice,
+                          colors: const [Color(0xFF1FA77D), Color(0xFF0E7C59)],
+                          border: const Color(0xFF4FE0B0),
+                          iconColor: const Color(0xFFE3FFF3),
+                        ),
+                        SizedBox(width: 14 * sc),
+                        _actionButton(
+                          sc,
+                          key: const Key('phoenix_stop'),
+                          icon: Icons.stop_rounded,
+                          label: 'إيقاف',
+                          onTap: () {
+                            RelayApi.phoenixStop();
+                            setState(() => _localState = 'idle');
+                          },
+                          colors: const [Color(0xFF4A1F1F), Color(0xFF331414)],
+                          border: const Color(0xFFE5645A),
+                          iconColor: const Color(0xFFFF7A70),
+                        ),
+                        SizedBox(width: 14 * sc),
+                        _actionButton(
+                          sc,
+                          key: const Key('phoenix_fullscreen'),
+                          icon: Icons.fullscreen_rounded,
+                          label: 'شاشة كاملة',
+                          onTap: RelayApi.openPhoenixScreen,
+                          colors: const [Color(0xFF10211C), Color(0xFF0A1511)],
+                          border: Colors.white.withValues(alpha: 0.18),
                         ),
                       ],
                     ),
-                  ),
-                if (pendingAction) ...[
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: () => RelayApi.phoenixConfirm(true),
-                        icon: const Icon(Icons.check_rounded),
-                        label: const Text('تأكيد الإرسال'),
-                      ),
-                      const SizedBox(width: 10),
-                      OutlinedButton.icon(
-                        onPressed: () => RelayApi.phoenixConfirm(false),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFFFB4AB),
-                          side: const BorderSide(color: Color(0x66FFB4AB)),
-                        ),
-                        icon: const Icon(Icons.close_rounded),
-                        label: const Text('إلغاء'),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.25),
-              border: Border(
-                top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
-              ),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _textController,
-                        style: const TextStyle(color: Colors.white),
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _askText(),
-                        decoration: InputDecoration(
-                          hintText: 'اسأل فينكس كتابة…',
-                          hintStyle: const TextStyle(color: Color(0xFF8CA99E)),
-                          filled: true,
-                          fillColor: Colors.white.withValues(alpha: 0.08),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(22),
-                            borderSide: BorderSide(
-                              color: Colors.white.withValues(alpha: 0.14),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(22),
-                            borderSide: BorderSide(
-                              color: Colors.white.withValues(alpha: 0.14),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    PressableScale(
-                      onTap: () {
-                        if (!_sending) _askText();
-                      },
-                      child: Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF199D77),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Icon(
-                          _sending
-                              ? Icons.hourglass_top_rounded
-                              : Icons.send_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                    ),
+                    SizedBox(height: 26 * sc),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _OrbControlButton(
-                      icon: Icons.mic_rounded,
-                      label: 'تحدث',
-                      color: const Color(0xFF16A37A),
-                      onTap: _askVoice,
-                    ),
-                    const SizedBox(width: 14),
-                    _OrbControlButton(
-                      icon: Icons.stop_rounded,
-                      label: 'إيقاف',
-                      color: const Color(0xFFC83E38),
-                      onTap: () {
-                        RelayApi.phoenixStop();
-                        setState(() => _localState = 'idle');
-                      },
-                    ),
-                    const SizedBox(width: 14),
-                    _OrbControlButton(
-                      icon: Icons.open_in_full_rounded,
-                      label: 'شاشة كاملة',
-                      color: Colors.white.withValues(alpha: 0.16),
-                      onTap: RelayApi.openPhoenixScreen,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              );
+            },
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _OrbControlButton extends StatelessWidget {
-  const _OrbControlButton({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return PressableScale(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(24),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: Colors.white, size: 18),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }
