@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:instinct_relay/screens/account_page.dart';
 import 'package:instinct_relay/screens/chat_page.dart';
+import 'package:instinct_relay/screens/levels_page.dart';
 import 'package:instinct_relay/screens/phoenix_siri_page.dart';
 import 'package:instinct_relay/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -80,5 +81,9 @@ void main() {
 
   testWidgets('phoenix page', (t) async {
     await shoot(t, PhoenixSiriPage(onBack: () {}), 'phoenix_page');
+  });
+
+  testWidgets('levels page', (t) async {
+    await shoot(t, LevelsPage(points: 300, onBack: () {}), 'levels_page');
   });
 }
