@@ -30,6 +30,9 @@ void main() {
   });
 
   testWidgets('chat has 3 modes, offline never sends, mirror off by default', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     await t.pumpWidget(host(ChatPage(onChanged: () {})));
     await t.pump(const Duration(milliseconds: 300));
     expect(find.text('Instinct'), findsOneWidget);
@@ -45,6 +48,9 @@ void main() {
   });
 
   testWidgets('steps page shows values', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     t.view.physicalSize = const Size(900, 3200);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -60,6 +66,9 @@ void main() {
   });
 
   testWidgets('steps page: no sensor and not permitted states', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     t.view.physicalSize = const Size(900, 3200);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -78,6 +87,9 @@ void main() {
   });
 
   testWidgets('chat composer shows the mic when Phoenix is available', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     var opened = 0;
     await t.pumpWidget(host(ChatPage(onChanged: () {}, onOpenPhoenix: () => opened++)));
     await t.pump(const Duration(milliseconds: 300));
@@ -88,6 +100,9 @@ void main() {
 
 void historyTests() {
   testWidgets('steps history: empty state, then chart numbers and disclosure', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     t.view.physicalSize = const Size(900, 3200);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);

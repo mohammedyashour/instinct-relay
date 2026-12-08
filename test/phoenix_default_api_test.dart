@@ -51,6 +51,9 @@ void main() {
   }
 
   testWidgets('no key: asking uses default API after one privacy notice', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     await open(t);
     await t.enterText(find.byType(TextField).last, 'مرحبا');
     await t.testTextInput.receiveAction(TextInputAction.send);
@@ -65,6 +68,9 @@ void main() {
   });
 
   testWidgets('own key saved: no notice, straight to native', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     gemKey = 'abc';
     await open(t);
     await t.pump(const Duration(seconds: 1));

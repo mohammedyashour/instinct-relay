@@ -53,6 +53,9 @@ void main() {
   });
 
   testWidgets('points are awarded on a win', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     final points = await mkPoints();
     await t.pumpWidget(wrap(XoPage(points: points)));
     await t.pumpAndSettle();

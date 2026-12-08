@@ -55,6 +55,9 @@ void main() {
   }
 
   testWidgets('licence dialog then accepted download', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     await pumpModels(t);
     await t.tap(find.textContaining('تنزيل (4000 MB)'));
     await t.pump(const Duration(milliseconds: 300));
@@ -68,6 +71,9 @@ void main() {
   });
 
   testWidgets('RAM warning is soft: continue anyway still downloads', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     ramOk = false;
     await pumpModels(t);
     await t.tap(find.textContaining('تنزيل (4000 MB)'));
@@ -82,6 +88,9 @@ void main() {
   });
 
   testWidgets('RAM warning cancel blocks nothing but this download', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     ramOk = false;
     await pumpModels(t);
     await t.tap(find.textContaining('تنزيل (4000 MB)'));
@@ -95,6 +104,9 @@ void main() {
   });
 
   testWidgets('Phoenix brain row sets offlineMode and picks model', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     t.view.physicalSize = const Size(900, 3200);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);

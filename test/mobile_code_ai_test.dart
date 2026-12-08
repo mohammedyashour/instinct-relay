@@ -25,6 +25,9 @@ void main() {
   });
 
   testWidgets('edit not written until apply', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     final store = MemoryCodeStore({'a.dart': 'old'});
     final be = FakeCodeChatBackend([
       [
@@ -52,6 +55,9 @@ void main() {
   });
 
   testWidgets('reject leaves file; plan mode never applies', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     final store = MemoryCodeStore({'a.dart': 'old'});
     final be = FakeCodeChatBackend([
       [const AiEditProposal('a.dart', 'new')],
@@ -80,6 +86,9 @@ void main() {
   });
 
   testWidgets('tools: run auto-denied, read needs permission', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     final store = MemoryCodeStore({'a.dart': 'hi'});
     final be = FakeCodeChatBackend([
       [
@@ -108,6 +117,9 @@ void main() {
   });
 
   testWidgets('cloud backend blocked unless allowed', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     final be = FakeCodeChatBackend([
       [const AiText('x')],
     ], isCloud: true);
@@ -128,6 +140,9 @@ void main() {
   });
 
   testWidgets('sessions: new and delete', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     final ss = CodeSessionStore();
     final be = FakeCodeChatBackend([
       [const AiText('r')],
@@ -195,6 +210,9 @@ void main() {
   });
 
   testWidgets('auto mode never applies in plan mode', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     final store = MemoryCodeStore({'a.dart': 'old'});
     final be = FakeCodeChatBackend([
       [const AiEditProposal('a.dart', 'new')],
@@ -220,6 +238,9 @@ void permTests() {
   testWidgets(
     'permissions: edit off blocks, delete off by default, delete confirm + undo',
     (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
       final store = MemoryCodeStore({'a.dart': 'old', 'z.dart': 'zz'});
       final perms = CodeAgentPermissions();
       final be = FakeCodeChatBackend([

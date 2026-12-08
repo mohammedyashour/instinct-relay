@@ -32,6 +32,9 @@ void main() {
   });
 
   testWidgets('QR dialog closes itself once the link is confirmed', (t) async {
+    t.view.physicalSize = const Size(804, 1744);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
     t.view.physicalSize = const Size(900, 3200);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
