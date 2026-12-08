@@ -517,6 +517,11 @@ class _RelayShellState extends State<RelayShell> {
         onOpenAuth: (mode) => _go(mode == 'recover' ? 'auth_recover' : 'auth'),
         onOpenProfile: () => _go('profile_edit'),
         onOpenPair: () => _go('pair'),
+        onOpenLog: () => _go('log'),
+        onOpenBackup: () => _go('settings'),
+        onOpenLevels: () => _go('levels'),
+        fennecLevel: FanakProgression.levelOf(GamePoints.shared.lifetime),
+        fennecPoints: GamePoints.shared.lifetime,
         onChanged: () {
           _refresh();
           _checkGate();

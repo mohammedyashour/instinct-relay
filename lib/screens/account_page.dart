@@ -6,7 +6,7 @@ import '../services/link_token.dart';
 import '../services/relay_api.dart';
 import 'delete_account_page.dart';
 import '../theme/app_theme.dart';
-import '../widgets/ui_kit.dart';
+import '../theme/relay_scale.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({
@@ -16,6 +16,11 @@ class AccountPage extends StatefulWidget {
     required this.onChanged,
     this.onOpenProfile,
     this.onOpenPair,
+    this.onOpenLog,
+    this.onOpenBackup,
+    this.onOpenLevels,
+    this.fennecLevel,
+    this.fennecPoints,
   });
 
   final VoidCallback onBack;
@@ -23,6 +28,19 @@ class AccountPage extends StatefulWidget {
   final VoidCallback onChanged;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onOpenPair;
+
+  /// Opens the commands log (سجل الأوامر).
+  final VoidCallback? onOpenLog;
+
+  /// Opens the encrypted backup settings.
+  final VoidCallback? onOpenBackup;
+
+  /// Opens the Fennec levels page (plaque tap).
+  final VoidCallback? onOpenLevels;
+
+  /// Real Fennec level and points for the plaque; plaque hidden when level is null.
+  final int? fennecLevel;
+  final int? fennecPoints;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -177,357 +195,654 @@ class _AccountPageState extends State<AccountPage> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final linked = _auth['linked'] == true;
-    final signedIn = _auth['signedIn'] == true;
-    final email = _auth['email']?.toString() ?? '';
+  // ------------------------------------------------------------ design UI
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
-      children: [
-        PageHeader(
-          title: 'حسابي والربط',
-          subtitle: 'إدارة حسابك وتوصيل المساعد بالجهاز',
-          padding: const EdgeInsets.fromLTRB(2, 4, 2, 14),
-          leading: RoundBackButton(onTap: widget.onBack),
-        ),
-        if (_loading)
-          Padding(
-            padding: const EdgeInsets.all(32),
-            child: Center(child: CircularProgressIndicator(color: p.emerald)),
-          )
-        else ...[
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-                colors: [p.heroStart, p.heroMid, p.heroEnd],
-              ),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Row(
+  static const _linkGreenTop = Color(0xFF0F8F66);
+  static const _linkGreenBottom = Color(0xFF0A6B4C);
+
+  BoxDecoration _card(BuildContext context, {double radius = 40}) => BoxDecoration(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(context.s(radius)),
+    boxShadow: const [
+      BoxShadow(color: RelayDesign.cardShadow, blurRadius: 14, offset: Offset(0, 4)),
+    ],
+  );
+
+  Widget _img(String name, double size, IconData fallback, Color color) => Image.asset(
+    'assets/images/design/$name.png',
+    width: size,
+    height: size,
+    fit: BoxFit.contain,
+    errorBuilder: (context, error, stack) => Icon(fallback, size: size * 0.8, color: color),
+  );
+
+  Widget _profileCard(BuildContext context, bool signedIn, String email) {
+    final name = (_profile['name']?.toString() ?? '').isNotEmpty
+        ? _profile['name'].toString()
+        : (_auth['displayName']?.toString() ?? '');
+    final shownName = name.isNotEmpty ? name : 'حسابي';
+    final shownEmail = signedIn && email.isNotEmpty ? email : 'لم تسجل دخول بعد';
+    final avatar = context.s(230);
+    return Container(
+      key: const Key('account_profile_card'),
+      padding: EdgeInsets.all(context.s(26)),
+      decoration: _card(context),
+      child: Row(
+        children: [
+          SizedBox(
+            width: avatar,
+            height: avatar,
+            child: Stack(
+              clipBehavior: Clip.none,
               children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(
-                    Icons.person_rounded,
-                    color: Colors.white,
-                    size: 28,
-                  ),
+                Positioned.fill(
+                  child: _img('fox_account', avatar, Icons.person_rounded, RelayDesign.green),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        signedIn && email.isNotEmpty
-                            ? email
-                            : 'لم تسجل دخول بعد',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
+                PositionedDirectional(
+                  end: context.s(-4),
+                  bottom: context.s(4),
+                  child: GestureDetector(
+                    key: const Key('account_edit_avatar'),
+                    onTap: widget.onOpenProfile,
+                    child: Container(
+                      width: context.s(60),
+                      height: context.s(60),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 6)],
                       ),
-                      const SizedBox(height: 6),
-                      StatusPill(
-                        dot: true,
-                        label: linked ? 'الجهاز مربوط' : 'الجهاز غير مربوط',
-                        color: linked
-                            ? const Color(0xFF9DF5C6)
-                            : const Color(0xFFFFC5B8),
-                        background: Colors.white.withValues(alpha: 0.12),
-                      ),
-                    ],
+                      child: Icon(Icons.edit_rounded, size: context.s(32), color: RelayDesign.green),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          SurfaceCard(
-            padding: const EdgeInsets.all(16),
+          SizedBox(width: context.s(22)),
+          Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        shownName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: context.s(58),
+                          height: 1.2,
+                          fontWeight: FontWeight.w800,
+                          color: RelayDesign.titleInk,
+                        ),
+                      ),
+                    ),
+                    if (widget.onOpenProfile != null)
+                      GestureDetector(
+                        onTap: widget.onOpenProfile,
+                        child: Icon(
+                          Icons.chevron_left_rounded,
+                          size: context.s(46),
+                          color: RelayDesign.bodyInk,
+                        ),
+                      ),
+                  ],
+                ),
                 Text(
-                  'البيانات الشخصية',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: p.ink,
-                  ),
+                  shownEmail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: context.s(28), color: RelayDesign.bodyInk),
                 ),
-                const SizedBox(height: 10),
-                _ProfileInfoLine(
-                  label: 'الاسم',
-                  value: (_profile['name']?.toString() ?? '').isNotEmpty
-                      ? _profile['name'].toString()
-                      : (_auth['displayName']?.toString() ?? 'غير محدد'),
-                ),
-                _ProfileInfoLine(
-                  label: 'الدولة',
-                  value: (_profile['country']?.toString() ?? '').isNotEmpty
-                      ? _profile['country'].toString()
-                      : 'غير محددة',
-                ),
-                _ProfileInfoLine(
-                  label: 'تاريخ الميلاد',
-                  value: (_profile['birthDate']?.toString() ?? '').isNotEmpty
-                      ? _profile['birthDate'].toString()
-                      : 'غير محدد',
-                ),
-                _ProfileInfoLine(
-                  label: 'الديانة',
-                  value: _profile['religion']?.toString() == 'christian'
-                      ? 'مسيحي'
-                      : 'مسلم',
-                ),
-                if (widget.onOpenProfile != null) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: widget.onOpenProfile,
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text('تعديل البيانات الشخصية والديانة'),
-                  ),
+                if (widget.fennecLevel != null) ...[
+                  SizedBox(height: context.s(14)),
+                  _levelPlaque(context),
                 ],
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          SurfaceCard(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        ],
+      ),
+    );
+  }
+
+  Widget _levelPlaque(BuildContext context) {
+    final pts = widget.fennecPoints;
+    final ptsText = pts == null ? '' : '${_group3(pts)} نقطة';
+    return GestureDetector(
+      key: const Key('account_level_plaque'),
+      onTap: widget.onOpenLevels,
+      child: Container(
+        height: context.s(112),
+        padding: EdgeInsets.symmetric(horizontal: context.s(16)),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(context.s(36)),
+          gradient: const LinearGradient(colors: [Color(0xFFFFF3CD), Color(0xFFFFE08A)]),
+          border: Border.all(color: const Color(0xFFFFC93C), width: 3),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: context.s(84),
+              height: context.s(84),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(Icons.star_rounded, size: context.s(92), color: const Color(0xFFFFB02E)),
+                  Text(
+                    '${widget.fennecLevel}',
+                    style: TextStyle(
+                      fontSize: context.s(34),
+                      fontWeight: FontWeight.w900,
+                      color: const Color(0xFF7A4A00),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: context.s(14)),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'مستوى فينكس',
+                    style: TextStyle(
+                      fontSize: context.s(32),
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF5A3600),
+                    ),
+                  ),
+                  if (ptsText.isNotEmpty)
+                    Text(
+                      ptsText,
+                      style: TextStyle(
+                        fontSize: context.s(26),
+                        height: 1.2,
+                        color: const Color(0xFFB7791F),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _img('crown_coin', context.s(88), Icons.monetization_on_rounded, const Color(0xFFFFB02E)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _group3(int v) {
+    final s = v.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return b.toString();
+  }
+
+  Widget _pillButton(
+    BuildContext context, {
+    Key? key,
+    required String label,
+    required IconData icon,
+    required VoidCallback? onTap,
+    Color color = RelayDesign.greenDark,
+    Color border = Colors.transparent,
+  }) {
+    return GestureDetector(
+      key: key,
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: context.s(80),
+        padding: EdgeInsets.symmetric(horizontal: context.s(16)),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(context.s(40)),
+          border: Border.all(color: border, width: 3),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: color, size: context.s(40)),
+            SizedBox(width: context.s(12)),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: context.s(32),
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _linkCard(BuildContext context, bool linked) {
+    return Container(
+      key: const Key('account_link_card'),
+      padding: EdgeInsets.fromLTRB(context.s(26), context.s(22), context.s(26), context.s(22)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(context.s(40)),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [_linkGreenTop, _linkGreenBottom],
+        ),
+        boxShadow: const [
+          BoxShadow(color: RelayDesign.cardShadow, blurRadius: 14, offset: Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'الربط مع إنستينكت',
+                      style: TextStyle(
+                        fontSize: context.s(52),
+                        height: 1.25,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    SizedBox(height: context.s(8)),
+                    Row(
+                      children: [
+                        Icon(Icons.lock_rounded, color: const Color(0xFFFFD54F), size: context.s(34)),
+                        SizedBox(width: context.s(8)),
+                        Flexible(
+                          child: Text(
+                            'مساعدك يتحكم بجهازك بأمان',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: context.s(24), color: Colors.white),
+                          ),
+                        ),
+                        SizedBox(width: context.s(12)),
+                        Container(
+                          key: const Key('account_link_status'),
+                          padding: EdgeInsets.symmetric(horizontal: context.s(18), vertical: context.s(6)),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(context.s(30)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: context.s(18),
+                                height: context.s(18),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: linked ? const Color(0xFF1DB954) : const Color(0xFFB0B8C0),
+                                ),
+                              ),
+                              SizedBox(width: context.s(8)),
+                              Text(
+                                linked ? 'متصل' : 'غير متصل',
+                                style: TextStyle(
+                                  fontSize: context.s(26),
+                                  fontWeight: FontWeight.w800,
+                                  color: RelayDesign.greenDark,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: context.s(10)),
+              _img('acct_link_phone', context.s(190), Icons.phonelink_rounded, Colors.white),
+            ],
+          ),
+          SizedBox(height: context.s(14)),
+          if (linked)
+            Row(
               children: [
-                Text(
-                  'ربط الجهاز',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: p.ink,
+                Expanded(
+                  child: _pillButton(
+                    context,
+                    key: const Key('account_commands_log'),
+                    label: 'سجل الأوامر',
+                    icon: Icons.format_list_bulleted_rounded,
+                    onTap: widget.onOpenLog,
                   ),
                 ),
-                const SizedBox(height: 12),
-                if (linked)
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('عرض محادثة واتساب مع إنستينكت هنا'),
-                    subtitle: const Text('اختياري ومعطّل افتراضياً'),
-                    value: _mirror,
-                    onChanged: _toggleMirror,
-                  ),
-                if (linked)
-                  OutlinedButton.icon(
-                    onPressed: _busy
+                SizedBox(width: context.s(22)),
+                Expanded(
+                  child: _pillButton(
+                    context,
+                    key: const Key('account_unlink'),
+                    label: 'قطع الربط',
+                    icon: Icons.link_off_rounded,
+                    color: const Color(0xFFC62828),
+                    border: const Color(0xFFE57373),
+                    onTap: _busy
                         ? null
                         : () => _confirmAction(
                             'فصل المساعد',
                             'سيتوقف المساعد عن إرسال الأوامر لهذا الهاتف فوراً.',
                             'revoke',
                           ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: p.danger,
-                      side: BorderSide(color: p.danger.withValues(alpha: 0.4)),
-                    ),
-                    icon: const Icon(Icons.link_off_rounded),
-                    label: const Text('فصل المساعد'),
-                  )
-                else ...[
-                  FilledButton.icon(
-                    onPressed: _busy ? null : _linkPhone,
-                    icon: const Icon(Icons.qr_code_2_rounded),
-                    label: const Text('إصدار QR وإرساله لواتساب إنستينكت'),
                   ),
-                  if (widget.onOpenPair != null) ...[
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: widget.onOpenPair,
-                      icon: const Icon(Icons.qr_code_scanner_rounded),
-                      label: const Text('فتح شاشة الربط الكاملة'),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: RelayApi.openDeliveryCheck,
-                    icon: const Icon(Icons.verified_outlined),
-                    label: const Text('فحص وصول الأوامر والتطبيق مغلق'),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          SurfaceCard(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'الحساب',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: p.ink,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: () => widget.onOpenAuth('bind'),
-                  icon: const Icon(Icons.login_rounded),
-                  label: Text(
-                    signedIn ? 'تبديل الحساب / تسجيل الدخول' : 'تسجيل الدخول',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () => widget.onOpenAuth('recover'),
-                  icon: const Icon(Icons.phonelink_setup_rounded),
-                  label: const Text('استرجاع حسابي على هذا الجوال'),
-                ),
-                if (signedIn) ...[
-                  const SizedBox(height: 8),
-                  TextButton.icon(
-                    onPressed: _busy
-                        ? null
-                        : () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            final res = await RelayApi.authSignOut();
-                            if (!mounted) return;
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  res['message']?.toString() ??
-                                      'تم تسجيل الخروج',
-                                ),
-                              ),
-                            );
-                            await _load();
-                            widget.onChanged();
-                          },
-                    icon: const Icon(Icons.logout_rounded),
-                    label: const Text('تسجيل الخروج'),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          SurfaceCard(
-            padding: const EdgeInsets.all(16),
-            borderColor: p.danger.withValues(alpha: 0.3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'منطقة الخطر',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: p.danger,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: _busy
-                      ? null
-                      : () => _confirmAction(
-                          'فصل المساعد',
-                          'سيتوقف المساعد عن إرسال الأوامر لهذا الهاتف فوراً.',
-                          'revoke',
-                        ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: p.danger,
-                    side: BorderSide(color: p.danger.withValues(alpha: 0.4)),
-                  ),
-                  icon: const Icon(Icons.link_off_rounded),
-                  label: const Text('فصل المساعد'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _busy
-                      ? null
-                      : () => _confirmAction(
-                          'حذف البيانات من الخادم',
-                          'سيتم حذف جميع الأجهزة المرتبطة والأوامر والذاكرة من الخادم بشكل نهائي.',
-                          'delete',
-                        ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: p.danger,
-                    side: BorderSide(color: p.danger.withValues(alpha: 0.4)),
-                  ),
-                  icon: const Icon(Icons.delete_forever_outlined),
-                  label: const Text('حذف كل بياناتي من الخادم'),
-                ),
-                const SizedBox(height: 14),
-                Divider(color: p.line),
-                const SizedBox(height: 8),
-                Text(
-                  'حذف الحساب يمحو ملفك وسجلاتك وربطك نهائياً من التطبيق والخادم، ولا رجوع عنه.',
-                  style: TextStyle(color: p.muted, fontSize: 12, height: 1.5),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _openDeleteAccount,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: p.danger,
-                    side: BorderSide(color: p.danger, width: 1.2),
-                  ),
-                  icon: const Icon(Icons.no_accounts_outlined),
-                  label: const Text('حذف حسابي نهائياً'),
                 ),
               ],
+            )
+          else
+            _pillButton(
+              context,
+              key: const Key('account_link_phone'),
+              label: 'إصدار QR وإرساله لواتساب إنستينكت',
+              icon: Icons.qr_code_2_rounded,
+              onTap: _busy ? null : _linkPhone,
             ),
-          ),
+          if (!linked && widget.onOpenPair != null) ...[
+            SizedBox(height: context.s(10)),
+            _pillButton(
+              context,
+              key: const Key('account_open_pair'),
+              label: 'فتح شاشة الربط الكاملة',
+              icon: Icons.qr_code_scanner_rounded,
+              onTap: widget.onOpenPair,
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
-}
 
-class _ProfileInfoLine extends StatelessWidget {
-  const _ProfileInfoLine({required this.label, required this.value});
+  Widget _row(
+    BuildContext context, {
+    required Key key,
+    required String asset,
+    required IconData fallback,
+    required Color tint,
+    required String title,
+    required String sub,
+    required VoidCallback? onTap,
+    bool danger = false,
+  }) {
+    final tile = context.s(92);
+    return GestureDetector(
+      key: key,
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: context.s(124),
+        padding: EdgeInsets.symmetric(horizontal: context.s(22)),
+        decoration: _card(context, radius: 36),
+        child: Row(
+          children: [
+            Container(
+              width: tile,
+              height: tile,
+              decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(context.s(28))),
+              child: Padding(
+                padding: EdgeInsets.all(context.s(10)),
+                child: _img(asset, tile, fallback, danger ? const Color(0xFFC62828) : RelayDesign.green),
+              ),
+            ),
+            SizedBox(width: context.s(20)),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: context.s(34),
+                      height: 1.25,
+                      fontWeight: FontWeight.w800,
+                      color: danger ? const Color(0xFFB71C1C) : RelayDesign.titleInk,
+                    ),
+                  ),
+                  Text(
+                    sub,
+                    style: TextStyle(fontSize: context.s(25), height: 1.25, color: RelayDesign.bodyInk),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_left_rounded,
+              size: context.s(46),
+              color: danger ? const Color(0xFFE57373) : RelayDesign.bodyInk,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-  final String label;
-  final String value;
+  Widget _link(BuildContext context, String label, IconData icon, VoidCallback? onTap, {Key? key, Color? color}) {
+    final c = color ?? RelayDesign.greenDark;
+    return TextButton.icon(
+      key: key,
+      onPressed: onTap,
+      icon: Icon(icon, size: context.s(34), color: c),
+      label: Text(
+        label,
+        style: TextStyle(fontSize: context.s(26), fontWeight: FontWeight.w700, color: c),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          Text(
-            '$label: ',
-            style: TextStyle(
-              color: p.muted,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+    final linked = _auth['linked'] == true;
+    final signedIn = _auth['signedIn'] == true;
+    final email = _auth['email']?.toString() ?? '';
+    final gap = SizedBox(height: context.s(18));
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(context.s(28), context.s(24), context.s(28), context.s(32)),
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(context.s(14), 0, context.s(8), context.s(14)),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'حسابي',
+                      style: TextStyle(
+                        fontSize: context.s(66),
+                        height: 1.15,
+                        fontWeight: FontWeight.w800,
+                        color: RelayDesign.titleInk,
+                      ),
+                    ),
+                    Text(
+                      'إدارة حسابك وتخصيص تجربتك',
+                      style: TextStyle(fontSize: context.s(28), color: RelayDesign.bodyInk),
+                    ),
+                  ],
+                ),
+              ),
+              // Back arrow stays (end side) although the mockup has none.
+              GestureDetector(
+                key: const Key('account_back'),
+                onTap: widget.onBack,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  width: context.s(76),
+                  height: context.s(76),
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: Icon(Icons.arrow_back_rounded, size: context.s(42), color: RelayDesign.greenDark),
+                ),
+              ),
+            ],
           ),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                color: p.ink,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
+        ),
+        if (_loading)
+          Padding(
+            padding: EdgeInsets.all(context.s(60)),
+            child: const Center(child: CircularProgressIndicator(color: RelayDesign.green)),
+          )
+        else ...[
+          _profileCard(context, signedIn, email),
+          gap,
+          _linkCard(context, linked),
+          gap,
+          _row(
+            context,
+            key: const Key('account_row_profile'),
+            asset: 'acct_profile',
+            fallback: Icons.person_rounded,
+            tint: const Color(0xFFDCEBFF),
+            title: 'تعديل الملف الشخصي',
+            sub: 'تحديث معلوماتك وصورتك',
+            onTap: widget.onOpenProfile,
+          ),
+          SizedBox(height: context.s(14)),
+          _row(
+            context,
+            key: const Key('account_row_country'),
+            asset: 'acct_flag',
+            fallback: Icons.flag_rounded,
+            tint: const Color(0xFFDDF4E6),
+            title: 'الدولة والمدينة',
+            sub: (_profile['country']?.toString() ?? '').isNotEmpty
+                ? _profile['country'].toString()
+                : 'اختر موقعك لتجربة أفضل',
+            onTap: widget.onOpenProfile,
+          ),
+          SizedBox(height: context.s(14)),
+          _row(
+            context,
+            key: const Key('account_row_backup'),
+            asset: 'acct_backup',
+            fallback: Icons.cloud_done_rounded,
+            tint: const Color(0xFFD8EEFB),
+            title: 'النسخ الاحتياطي المشفر',
+            sub: 'حفظ محادثاتك وبياناتك بأمان',
+            onTap: widget.onOpenBackup,
+          ),
+          SizedBox(height: context.s(14)),
+          _row(
+            context,
+            key: const Key('account_row_delete'),
+            asset: 'acct_trash',
+            fallback: Icons.delete_rounded,
+            tint: const Color(0xFFFFE0E0),
+            title: 'حذف الحساب',
+            sub: 'حذف جميع بياناتك بشكل نهائي',
+            danger: true,
+            onTap: _busy ? null : _openDeleteAccount,
+          ),
+          if (linked) ...[
+            SizedBox(height: context.s(14)),
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: context.s(22), vertical: context.s(6)),
+              decoration: _card(context, radius: 36),
+              child: SwitchListTile(
+                key: const Key('account_mirror_switch'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'عرض محادثة واتساب مع إنستينكت هنا',
+                  style: TextStyle(
+                    fontSize: context.s(28),
+                    fontWeight: FontWeight.w800,
+                    color: RelayDesign.titleInk,
+                  ),
+                ),
+                subtitle: Text(
+                  'اختياري ومعطّل افتراضياً',
+                  style: TextStyle(fontSize: context.s(24), color: RelayDesign.bodyInk),
+                ),
+                value: _mirror,
+                onChanged: _toggleMirror,
               ),
             ),
+          ],
+          SizedBox(height: context.s(14)),
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              _link(
+                context,
+                signedIn ? 'تبديل الحساب' : 'تسجيل الدخول',
+                Icons.login_rounded,
+                () => widget.onOpenAuth('bind'),
+                key: const Key('account_sign_in'),
+              ),
+              _link(
+                context,
+                'استرجاع حسابي على هذا الجوال',
+                Icons.phonelink_setup_rounded,
+                () => widget.onOpenAuth('recover'),
+                key: const Key('account_recover'),
+              ),
+              if (signedIn)
+                _link(
+                  context,
+                  'تسجيل الخروج',
+                  Icons.logout_rounded,
+                  _busy
+                      ? null
+                      : () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final res = await RelayApi.authSignOut();
+                          if (!mounted) return;
+                          messenger.showSnackBar(
+                            SnackBar(content: Text(res['message']?.toString() ?? 'تم تسجيل الخروج')),
+                          );
+                          await _load();
+                          widget.onChanged();
+                        },
+                  key: const Key('account_sign_out'),
+                ),
+              if (!linked)
+                _link(
+                  context,
+                  'فحص وصول الأوامر والتطبيق مغلق',
+                  Icons.verified_outlined,
+                  RelayApi.openDeliveryCheck,
+                  key: const Key('account_delivery_check'),
+                ),
+              _link(
+                context,
+                'حذف كل بياناتي من الخادم',
+                Icons.delete_forever_outlined,
+                _busy
+                    ? null
+                    : () => _confirmAction(
+                        'حذف البيانات من الخادم',
+                        'سيتم حذف جميع الأجهزة المرتبطة والأوامر والذاكرة من الخادم بشكل نهائي.',
+                        'delete',
+                      ),
+                key: const Key('account_delete_server'),
+                color: const Color(0xFFB71C1C),
+              ),
+            ],
           ),
         ],
-      ),
+      ],
     );
   }
 }

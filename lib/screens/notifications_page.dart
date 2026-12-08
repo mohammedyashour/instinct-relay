@@ -205,9 +205,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
             GestureDetector(
               key: const Key('notif_clear_all'),
               onTap: canClear
-                  ? () => setState(
-                      () => _clearedAt = DateTime.now().millisecondsSinceEpoch,
-                    )
+                  ? () async {
+                      setState(
+                        () => _clearedAt = DateTime.now().millisecondsSinceEpoch,
+                      );
+                      try {
+                        await RelayApi.clearLogs();
+                        await RelayApi.clearFinishedReminders();
+                      } catch (_) {}
+                      if (mounted) _load();
+                    }
                   : null,
               behavior: HitTestBehavior.opaque,
               child: Padding(
