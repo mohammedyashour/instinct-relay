@@ -77,6 +77,7 @@ flutter:
     - assets/images/fanak_hero.png
     - assets/images/fox_celebrate.png
     - assets/images/fox_star.png
+    - assets/images/shop/
     - assets/sounds/
     - assets/models/
     - assets/models/item_spray_can.glb
