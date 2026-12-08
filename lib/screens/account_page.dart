@@ -316,7 +316,7 @@ class _AccountPageState extends State<AccountPage> {
       key: const Key('account_level_plaque'),
       onTap: widget.onOpenLevels,
       child: Container(
-        height: context.s(112),
+        height: context.s(124),
         padding: EdgeInsets.symmetric(horizontal: context.s(16)),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(context.s(36)),
@@ -326,8 +326,8 @@ class _AccountPageState extends State<AccountPage> {
         child: Row(
           children: [
             SizedBox(
-              width: context.s(84),
-              height: context.s(84),
+              width: context.s(76),
+              height: context.s(76),
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -345,32 +345,40 @@ class _AccountPageState extends State<AccountPage> {
             ),
             SizedBox(width: context.s(14)),
             Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'مستوى فينكس',
-                    style: TextStyle(
-                      fontSize: context.s(32),
-                      height: 1.2,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF5A3600),
-                    ),
-                  ),
-                  if (ptsText.isNotEmpty)
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      ptsText,
+                      'مستوى فينكس',
+                      maxLines: 1,
+                      softWrap: false,
                       style: TextStyle(
-                        fontSize: context.s(26),
-                        height: 1.2,
-                        color: const Color(0xFFB7791F),
+                        fontSize: context.s(32),
+                        height: 1.25,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF5A3600),
                       ),
                     ),
-                ],
+                    if (ptsText.isNotEmpty)
+                      Text(
+                        ptsText,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: context.s(26),
+                          height: 1.25,
+                          color: const Color(0xFFB7791F),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
-            _img('crown_coin', context.s(88), Icons.monetization_on_rounded, const Color(0xFFFFB02E)),
+            _img('crown_coin', context.s(80), Icons.monetization_on_rounded, const Color(0xFFFFB02E)),
           ],
         ),
       ),
@@ -590,7 +598,7 @@ class _AccountPageState extends State<AccountPage> {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        height: context.s(124),
+        height: context.s(112),
         padding: EdgeInsets.symmetric(horizontal: context.s(22)),
         decoration: _card(context, radius: 36),
         child: Row(

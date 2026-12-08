@@ -359,6 +359,13 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
 
   static const _ink = Color(0xFF0B4A38);
 
+  /// Design scale, also limited by screen height so short screens do not overflow.
+  double get _sc {
+    final w = context.relayScale;
+    final h = MediaQuery.sizeOf(context).height / 1000;
+    return w < h ? w : h;
+  }
+
   String _hhmm(DateTime t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
@@ -407,7 +414,7 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final sc = context.relayScale;
+    final sc = _sc;
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -422,8 +429,8 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
             bottom: false,
             child: Container(
               key: const Key('ai_header'),
-              height: 110 * sc,
-              margin: EdgeInsets.fromLTRB(26 * sc, 14 * sc, 26 * sc, 8 * sc),
+              height: 124 * sc,
+              margin: EdgeInsets.fromLTRB(26 * sc, 10 * sc, 26 * sc, 6 * sc),
               padding: EdgeInsets.symmetric(horizontal: 14 * sc),
               decoration: _glass(sc, 40),
               child: Row(
@@ -434,21 +441,27 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
                   ),
                   SizedBox(width: 20 * sc),
                   Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'موبايل كود',
-                          style: TextStyle(fontSize: 52 * sc, fontWeight: FontWeight.w900, color: _ink, height: 1.1),
-                        ),
-                        Text(
-                          _cur.title.isEmpty ? 'مساعدك الذكي في البرمجة' : _cur.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 26 * sc, color: const Color(0xFF2B5C8A)),
-                        ),
-                      ],
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'موبايل كود',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(fontSize: 48 * sc, fontWeight: FontWeight.w900, color: _ink, height: 1.2),
+                          ),
+                          Text(
+                            _cur.title.isEmpty ? 'مساعدك الذكي في البرمجة' : _cur.title,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(fontSize: 24 * sc, color: const Color(0xFF2B5C8A), height: 1.2),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   if (widget.onBack != null) ...[
@@ -600,6 +613,7 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
       );
     }
     return ListView.builder(
+      cacheExtent: 5000,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       itemCount: l.length,
       itemBuilder: (c, i) => _bubble(p, l[i]),
@@ -607,7 +621,7 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
   }
 
   Widget _chatRow(bool user, Widget bubble) {
-    final sc = context.relayScale;
+    final sc = _sc;
     final avatar = user ? _userAvatar(100 * sc) : _foxAvatar(104 * sc);
     return Padding(
       padding: EdgeInsets.symmetric(vertical: 10 * sc),
@@ -623,7 +637,7 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
   }
 
   Widget _textBubble(_Item it, {required bool user}) {
-    final sc = context.relayScale;
+    final sc = _sc;
     return Container(
       constraints: BoxConstraints(maxWidth: 520 * sc),
       padding: EdgeInsets.fromLTRB(26 * sc, 20 * sc, 26 * sc, 14 * sc),
@@ -803,7 +817,7 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
   }
 
   Widget _editCard(RelayPalette p, _Item it) {
-    final sc = context.relayScale;
+    final sc = _sc;
     final diff = diffLines(it.before ?? '', it.content ?? '');
     final adds = diff.where((d) => d.kind == DiffKind.add).length;
     final dels = diff.where((d) => d.kind == DiffKind.del).length;
@@ -917,19 +931,24 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
                           colors: [Color(0xFF16A37A), Color(0xFF075C43)],
                         ),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('طبّق التغييرات',
-                              style: TextStyle(fontSize: 30 * sc, fontWeight: FontWeight.w800, color: Colors.white)),
-                          SizedBox(width: 12 * sc),
-                          Container(
-                            width: 44 * sc,
-                            height: 44 * sc,
-                            decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
-                            child: Icon(Icons.check_rounded, color: const Color(0xFF0E7C59), size: 32 * sc),
-                          ),
-                        ],
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('طبّق التغييرات',
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(fontSize: 30 * sc, fontWeight: FontWeight.w800, color: Colors.white)),
+                            SizedBox(width: 12 * sc),
+                            Container(
+                              width: 44 * sc,
+                              height: 44 * sc,
+                              decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+                              child: Icon(Icons.check_rounded, color: const Color(0xFF0E7C59), size: 32 * sc),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -966,7 +985,7 @@ class _MobileCodeAiPageState extends State<MobileCodeAiPage> {
   }
 
   Widget _composer(RelayPalette p) {
-    final sc = context.relayScale;
+    final sc = _sc;
     return SafeArea(
       top: false,
       child: Container(

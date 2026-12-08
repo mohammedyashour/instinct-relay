@@ -344,9 +344,9 @@ class _LevelsPageState extends State<LevelsPage> {
         ? const Color(0xFFF5B727)
         : (unlocked ? const Color(0xFF1FA77D) : const Color(0xFFC3CDD6));
     return Positioned(
-      left: cx * sc - 50 * sc,
+      left: cx * sc - 60 * sc,
       top: 0,
-      width: 100 * sc,
+      width: 120 * sc,
       height: 241 * sc,
       child: GestureDetector(
         key: Key('levels_node_$lv'),
@@ -356,7 +356,7 @@ class _LevelsPageState extends State<LevelsPage> {
           clipBehavior: Clip.none,
           children: [
             Positioned(
-              left: 50 * sc - d / 2,
+              left: 60 * sc - d / 2,
               top: 113 * sc - d / 2,
               width: d,
               height: d,
@@ -380,7 +380,7 @@ class _LevelsPageState extends State<LevelsPage> {
               ),
             ),
             Positioned(
-              left: 50 * sc - 22 * sc,
+              left: 60 * sc - 22 * sc,
               top: (113 + (current ? 57 : 47) - 22) * sc,
               width: 44 * sc,
               height: 44 * sc,
@@ -401,27 +401,33 @@ class _LevelsPageState extends State<LevelsPage> {
               left: 0,
               right: 0,
               top: 160 * sc,
-              child: Column(
-                children: [
-                  Text(
-                    'المستوى',
-                    textDirection: TextDirection.rtl,
-                    style: TextStyle(
-                      fontSize: 23 * sc,
-                      fontWeight: current ? FontWeight.w800 : FontWeight.w500,
-                      color: current ? _ink : _grey,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'المستوى',
+                      maxLines: 1,
+                      softWrap: false,
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(
+                        fontSize: 22 * sc,
+                        fontWeight: current ? FontWeight.w800 : FontWeight.w500,
+                        color: current ? _ink : _grey,
+                      ),
                     ),
-                  ),
-                  Text(
-                    '$lv',
-                    style: TextStyle(
-                      fontSize: 27 * sc,
-                      fontWeight: FontWeight.w800,
-                      color: current ? _ink : _grey,
-                      height: 1.1,
+                    Text(
+                      '$lv',
+                      style: TextStyle(
+                        fontSize: 27 * sc,
+                        fontWeight: FontWeight.w800,
+                        color: current ? _ink : _grey,
+                        height: 1.1,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -504,8 +510,8 @@ class _LevelsPageState extends State<LevelsPage> {
   }) {
     return Container(
       key: key,
-      height: 198 * sc,
-      padding: EdgeInsets.all(14 * sc),
+      height: 230 * sc,
+      padding: EdgeInsets.all(12 * sc),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(32 * sc),
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors),
@@ -514,43 +520,50 @@ class _LevelsPageState extends State<LevelsPage> {
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 29 * sc, fontWeight: FontWeight.w800, color: _ink)),
-                SizedBox(height: 4 * sc),
-                Text(subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 23 * sc, color: _grey)),
-                SizedBox(height: 10 * sc),
-                Container(
-                  height: 56 * sc,
-                  padding: EdgeInsets.symmetric(horizontal: 12 * sc),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(28 * sc),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _img('crown_coin', w: 44 * sc, h: 44 * sc,
-                          fallback: Icon(Icons.monetization_on_rounded, color: const Color(0xFFF5B727), size: 40 * sc)),
-                      SizedBox(width: 8 * sc),
-                      Text('$price نقطة',
-                          style: TextStyle(fontSize: 24 * sc, fontWeight: FontWeight.w800, color: const Color(0xFF3A2A00))),
-                    ],
-                  ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 190 * sc),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        maxLines: 2,
+                        style: TextStyle(fontSize: 27 * sc, fontWeight: FontWeight.w800, color: _ink, height: 1.25)),
+                    SizedBox(height: 4 * sc),
+                    Text(subtitle,
+                        maxLines: 3,
+                        style: TextStyle(fontSize: 21 * sc, color: _grey, height: 1.25)),
+                    SizedBox(height: 10 * sc),
+                    Container(
+                      height: 52 * sc,
+                      padding: EdgeInsets.symmetric(horizontal: 10 * sc),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(26 * sc),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _img('crown_coin', w: 40 * sc, h: 40 * sc,
+                              fallback: Icon(Icons.monetization_on_rounded, color: const Color(0xFFF5B727), size: 36 * sc)),
+                          SizedBox(width: 6 * sc),
+                          Text('$price نقطة',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(fontSize: 22 * sc, fontWeight: FontWeight.w800, color: const Color(0xFF3A2A00))),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-          SizedBox(width: 8 * sc),
-          _img(art, w: 150 * sc, h: 150 * sc, fallback: Icon(Icons.card_giftcard_rounded, size: 70 * sc, color: _grey)),
+          SizedBox(width: 6 * sc),
+          _img(art, w: 120 * sc, h: 120 * sc, fallback: Icon(Icons.card_giftcard_rounded, size: 60 * sc, color: _grey)),
         ],
       ),
     );

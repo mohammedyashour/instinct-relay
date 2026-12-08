@@ -802,16 +802,22 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
             ),
             border: Border.all(color: border, width: 2),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: iconColor, size: 46 * sc),
-              SizedBox(width: 14 * sc),
-              Text(
-                label,
-                style: TextStyle(fontSize: 32 * sc, fontWeight: FontWeight.w800, color: textColor),
-              ),
-            ],
+          padding: EdgeInsets.symmetric(horizontal: 12 * sc),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: iconColor, size: 42 * sc),
+                SizedBox(width: 10 * sc),
+                Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(fontSize: 30 * sc, fontWeight: FontWeight.w800, color: textColor),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -441,14 +441,20 @@ class _XoPageState extends State<XoPage> {
                   ),
                   border: Border.all(color: const Color(0xFF4FE0B0), width: 2),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.autorenew_rounded, color: Colors.white, size: 52 * sc),
-                    SizedBox(width: 16 * sc),
-                    Text('جولة جديدة',
-                        style: TextStyle(fontSize: 36 * sc, fontWeight: FontWeight.w800, color: Colors.white)),
-                  ],
+                padding: EdgeInsets.symmetric(horizontal: 12 * sc),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.autorenew_rounded, color: Colors.white, size: 52 * sc),
+                      SizedBox(width: 16 * sc),
+                      Text('جولة جديدة',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(fontSize: 36 * sc, fontWeight: FontWeight.w800, color: Colors.white)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -466,18 +472,21 @@ class _XoPageState extends State<XoPage> {
                   borderRadius: BorderRadius.circular(46 * sc),
                   border: Border.all(color: const Color(0xFF1FA77D), width: 2),
                 ),
-                child: Row(
-                  children: [
-                    Icon(Icons.signal_cellular_alt_rounded, color: const Color(0xFF1FA77D), size: 46 * sc),
-                    SizedBox(width: 14 * sc),
-                    Expanded(
-                      child: Text('المستوى ${_diffKeys[_diffKey]!}',
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.signal_cellular_alt_rounded, color: const Color(0xFF1FA77D), size: 46 * sc),
+                      SizedBox(width: 14 * sc),
+                      Text('المستوى ${_diffKeys[_diffKey]!}',
                           maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          softWrap: false,
                           style: TextStyle(fontSize: 30 * sc, fontWeight: FontWeight.w800, color: _ink)),
-                    ),
-                    Icon(Icons.keyboard_arrow_down_rounded, color: _ink, size: 46 * sc),
-                  ],
+                      SizedBox(width: 10 * sc),
+                      Icon(Icons.keyboard_arrow_down_rounded, color: _ink, size: 46 * sc),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -503,6 +512,7 @@ class _XoPageState extends State<XoPage> {
         ),
         child: SafeArea(
           child: ListView(
+            cacheExtent: 5000,
             padding: EdgeInsets.fromLTRB(32 * sc, 14 * sc, 32 * sc, 24 * sc),
             children: [
               _header(sc),
