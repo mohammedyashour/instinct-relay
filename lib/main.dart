@@ -52,6 +52,7 @@ import 'services/code_workspace.dart';
 import 'screens/games/games_page.dart';
 import 'services/game_points.dart';
 import 'services/games/game_brain.dart';
+import 'theme/relay_scale.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 import 'widgets/ui_kit.dart';
@@ -603,7 +604,8 @@ class _RelayShellState extends State<RelayShell> {
   }
 }
 
-/// Flat bottom bar, five equal tabs. The active tab sits in a soft green pill.
+/// Bottom bar from the final mockups: white rounded-top bar, five equal tabs
+/// separated by thin dividers, colored icon art, active tab in bold green.
 class _ModernBottomNav extends StatelessWidget {
   const _ModernBottomNav({
     required this.selectedIndex,
@@ -623,10 +625,30 @@ class _ModernBottomNav extends StatelessWidget {
     ('nav-settings', 'الإعدادات'),
   ];
 
-  Widget _tab(int i) {
+  Widget _icon(BuildContext context, int i, bool active, Color fg) {
+    final key = _items[i].$1.replaceAll('-', '_');
+    final size = context.s(56);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Image.asset(
+        'assets/images/design/${key}_${active ? 'on' : 'off'}.png',
+        fit: BoxFit.contain,
+        // Until the designer art ships, fall back to the flat SVG icon.
+        errorBuilder: (context, error, stack) => SvgPicture.asset(
+          'assets/svg/${_items[i].$1}.svg',
+          width: size * 0.75,
+          height: size * 0.75,
+          colorFilter: ColorFilter.mode(fg, BlendMode.srcIn),
+        ),
+      ),
+    );
+  }
+
+  Widget _tab(BuildContext context, int i) {
     final item = _items[i];
     final active = i == selectedIndex;
-    final fg = active ? palette.emerald : palette.muted;
+    final fg = active ? RelayDesign.green : const Color(0xFF5B6E86);
     return Expanded(
       child: Semantics(
         button: true,
@@ -636,37 +658,24 @@ class _ModernBottomNav extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: () => onSelect(i),
           child: Center(
-            child: AnimatedContainer(
-              duration: RelayMotion.fast,
-              curve: RelayMotion.easeOut,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                color: active ? palette.mintSoft : Colors.transparent,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SvgPicture.asset(
-                    'assets/svg/${item.$1}.svg',
-                    width: 24,
-                    height: 24,
-                    colorFilter: ColorFilter.mode(fg, BlendMode.srcIn),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _icon(context, i, active, fg),
+                SizedBox(height: context.s(2)),
+                Text(
+                  item.$2,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: context.s(26),
+                    height: 1.2,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+                    color: fg,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    item.$2,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                      color: fg,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -677,23 +686,34 @@ class _ModernBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final dark = palette.isDark;
+    final divider = dark ? palette.line : const Color(0xFFD9E4EE);
+    final children = <Widget>[];
+    for (var i = 0; i < _items.length; i++) {
+      if (i > 0) {
+        children.add(
+          Container(width: 1, height: context.s(70), color: divider),
+        );
+      }
+      children.add(_tab(context, i));
+    }
     return Container(
-      height: 72 + bottom,
-      padding: EdgeInsets.fromLTRB(8, 6, 8, 6 + bottom),
+      height: context.s(112) + bottom,
+      padding: EdgeInsets.fromLTRB(context.s(12), context.s(6), context.s(12), bottom),
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-        boxShadow: palette.isDark
+        borderRadius: BorderRadius.vertical(top: Radius.circular(context.s(52))),
+        boxShadow: dark
             ? null
             : [
                 BoxShadow(
-                  color: const Color(0xFF0A241B).withValues(alpha: 0.08),
+                  color: RelayDesign.cardShadow,
                   blurRadius: 24,
                   offset: const Offset(0, -6),
                 ),
               ],
       ),
-      child: Row(children: [for (var i = 0; i < _items.length; i++) _tab(i)]),
+      child: Row(children: children),
     );
   }
 }

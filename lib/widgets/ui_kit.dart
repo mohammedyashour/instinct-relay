@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+import '../theme/relay_scale.dart';
 
 /// Tactile pressable wrapper giving a subtle 0.97 scale response on press.
 class PressableScale extends StatefulWidget {
@@ -379,10 +380,11 @@ class RelayBackdrop extends StatelessWidget {
             : LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
+                // Final design: light sky gradient behind every screen.
                 colors: [
-                  Color.lerp(p.canvas, Colors.white, 0.55)!,
-                  p.canvas,
-                  Color.lerp(p.canvas, p.mintSoft, 0.6)!,
+                  RelayDesign.skyTop,
+                  RelayDesign.skyMid,
+                  RelayDesign.skyBottom,
                 ],
               ),
       ),
