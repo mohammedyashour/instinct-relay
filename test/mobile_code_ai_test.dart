@@ -49,6 +49,7 @@ void main() {
     );
     await say(t, 'عدّل');
     expect(await store.read('a.dart'), 'old');
+    await t.ensureVisible(find.byKey(const Key('ai_apply_a.dart')));
     await t.tap(find.byKey(const Key('ai_apply_a.dart')));
     await t.pumpAndSettle();
     expect(await store.read('a.dart'), 'new');
@@ -75,6 +76,7 @@ void main() {
       ),
     );
     await say(t, 'x');
+    await t.ensureVisible(find.byKey(const Key('ai_reject_a.dart')));
     await t.tap(find.byKey(const Key('ai_reject_a.dart')));
     await t.pump();
     expect(await store.read('a.dart'), 'old');
@@ -82,7 +84,7 @@ void main() {
     await t.pump();
     await say(t, 'y');
     expect(find.byKey(const Key('ai_apply_a.dart')), findsNothing);
-    expect(find.textContaining('وضع الخطة: ما انطبق'), findsOneWidget);
+    expect(find.textContaining('وضع الخطة: ما انطبق', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('tools: run auto-denied, read needs permission', (t) async {

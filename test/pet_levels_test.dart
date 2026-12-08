@@ -25,8 +25,9 @@ void main() {
     await t.pumpWidget(host(LevelsPage(points: 300, onBack: () {})));
     await t.pump(const Duration(milliseconds: 300));
     expect(find.text('مستويات فنك'), findsOneWidget);
+    expect(find.text('المستوى'), findsWidgets);
     for (var n = 1; n <= 6; n++) {
-      expect(find.text('المستوى $n'), findsWidgets);
+      expect(find.text('$n'), findsWidgets);
     }
     expect(find.textContaining('باقي 200 نقطة للمستوى 4'), findsOneWidget);
   });
