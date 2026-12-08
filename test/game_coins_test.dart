@@ -39,7 +39,11 @@ void main() {
   test('rarity tiers and Cherry Phoenix price', () {
     expect(rarityForPrice(300), ItemRarity.common);
     expect(rarityForPrice(500), ItemRarity.rare);
-    expect(rarityForPrice(kCherryPhoenixCoins), ItemRarity.legendary);
+    expect(rarityForPrice(900), ItemRarity.rare);
+    expect(rarityForPrice(kCherryPhoenixCoins), ItemRarity.epic);
+    expect(rarityForPrice(1800), ItemRarity.epic);
+    expect(rarityForPrice(2500), ItemRarity.legendary);
+    expect(rarityLabelAr(ItemRarity.epic), 'ملحمي');
     expect(kCherryPhoenixCoins, 1000);
   });
 }

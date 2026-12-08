@@ -2,11 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Rarity tier of a shop or wardrobe item.
-enum ItemRarity { common, rare, legendary }
+enum ItemRarity { common, rare, epic, legendary }
 
-/// Rarity from a coin price: under 500 common, 500-999 rare, 1000+ legendary.
-ItemRarity rarityForPrice(int price) => price >= 1000
+/// Rarity from a coin price: under 500 common, 500-999 rare, 1000-1999 epic,
+/// 2000+ legendary (four tiers, per the final shop design).
+ItemRarity rarityForPrice(int price) => price >= 2000
     ? ItemRarity.legendary
+    : price >= 1000
+    ? ItemRarity.epic
     : price >= 500
     ? ItemRarity.rare
     : ItemRarity.common;
@@ -14,6 +17,7 @@ ItemRarity rarityForPrice(int price) => price >= 1000
 String rarityLabelAr(ItemRarity r) => switch (r) {
   ItemRarity.common => 'عادي',
   ItemRarity.rare => 'نادر',
+  ItemRarity.epic => 'ملحمي',
   ItemRarity.legendary => 'أسطوري',
 };
 

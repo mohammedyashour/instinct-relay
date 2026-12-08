@@ -350,6 +350,7 @@ class _ShopPageState extends State<ShopPage> {
     final c = switch (r) {
       ItemRarity.common => const Color(0xFF78909C),
       ItemRarity.rare => const Color(0xFF1E88E5),
+      ItemRarity.epic => const Color(0xFF8E44AD),
       ItemRarity.legendary => const Color(0xFFF59E0B),
     };
     return Container(
@@ -668,6 +669,7 @@ class _RewardRarityChip extends StatelessWidget {
     final c = switch (rarity) {
       ItemRarity.common => const Color(0xFF78909C),
       ItemRarity.rare => const Color(0xFF1E88E5),
+      ItemRarity.epic => const Color(0xFF8E44AD),
       ItemRarity.legendary => const Color(0xFFF59E0B),
     };
     return Container(

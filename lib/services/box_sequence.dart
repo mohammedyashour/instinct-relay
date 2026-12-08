@@ -139,5 +139,6 @@ ItemRarity rewardRarity(ChestReward r) {
   }
 }
 
-/// Premium reveal sound for legendary only; everyday for the rest.
-bool isPremiumReveal(ItemRarity r) => r == ItemRarity.legendary;
+/// Premium reveal sound for epic and legendary; everyday for the rest.
+bool isPremiumReveal(ItemRarity r) =>
+    r == ItemRarity.legendary || r == ItemRarity.epic;
