@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'adhan_settings_page.dart';
 
 import '../services/relay_api.dart';
+import '../theme/app_style.dart';
 import '../theme/app_theme.dart';
 import '../theme/palettes.dart';
+import '../theme/relay_scale.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/fanak_mascot.dart';
 import '../widgets/ui_kit.dart';
@@ -326,6 +329,22 @@ class _SettingsSectionPageState extends State<_SettingsSectionPage> {
               Text(
                 'الزمردي هو الافتراضي. يُحفظ اختيارك على هذا الجهاز.',
                 style: TextStyle(fontSize: 12, color: p.muted),
+              ),
+              const _GroupLabel(title: 'نمط التطبيق'),
+              SurfaceCard(
+                padding: const EdgeInsets.all(14),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final o in appStyleOptions)
+                      _StyleTile(
+                        option: o,
+                        selected: c.styleId == o.id,
+                        onTap: () => c.setStyle(o.id),
+                      ),
+                  ],
+                ),
               ),
             ],
           );
@@ -846,6 +865,165 @@ class _PaletteTile extends StatelessWidget {
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 color: p.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StyleTile extends StatelessWidget {
+  const _StyleTile({
+    required this.option,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppStyleOption option;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return PressableScale(
+      onTap: onTap,
+      child: Container(
+        width: 150,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: selected ? p.mintSoft : p.canvas,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? p.emerald : p.line,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: AspectRatio(
+                aspectRatio: 3 / 2,
+                child: _StylePreview(styleId: option.id, dark: p.isDark),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (selected)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 4),
+                    child: Icon(Icons.check_circle_rounded,
+                        color: p.emerald, size: 16),
+                  ),
+                Text(
+                  option.label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: p.ink,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Picker preview: designer thumbnails for glass/snow, a live mini-preview of
+/// the nav art over the app canvas for new/classic.
+class _StylePreview extends StatelessWidget {
+  const _StylePreview({required this.styleId, required this.dark});
+
+  final String styleId;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final thumb = AppStyles.pickerThumb(styleId);
+    if (thumb != null) {
+      return Image.asset(thumb, fit: BoxFit.cover);
+    }
+    final p = context.palette;
+    const names = ['home', 'bell', 'chat', 'target', 'gear'];
+    const svgs = [
+      'nav-home',
+      'nav-reminders',
+      'nav-chat',
+      'nav-habits',
+      'nav-settings',
+    ];
+    final classic = !AppStyles.usesPngNavIcons(styleId);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.canvas,
+        gradient: dark
+            ? null
+            : const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  RelayDesign.skyTop,
+                  RelayDesign.skyMid,
+                  RelayDesign.skyBottom,
+                ],
+              ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          children: [
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (var i = 0; i < names.length; i++)
+                    SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: classic
+                          ? SvgPicture.asset(
+                              'assets/svg/${svgs[i]}.svg',
+                              colorFilter: ColorFilter.mode(
+                                i == 0 ? RelayDesign.green : p.muted,
+                                BlendMode.srcIn,
+                              ),
+                            )
+                          : Image.asset(
+                              AppStyles.navIcon(styleId, names[i], i == 0),
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stack) =>
+                                  SvgPicture.asset(
+                                'assets/svg/${svgs[i]}.svg',
+                                colorFilter: ColorFilter.mode(
+                                  i == 0 ? RelayDesign.green : p.muted,
+                                  BlendMode.srcIn,
+                                ),
+                              ),
+                            ),
+                    ),
+                ],
               ),
             ),
           ],

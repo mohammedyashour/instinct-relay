@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
+import '../theme/app_style.dart';
 import '../theme/app_theme.dart';
 import '../theme/relay_scale.dart';
 import '../services/safe_call.dart';
@@ -238,7 +239,7 @@ class _ChatPageState extends State<ChatPage> {
     padding: EdgeInsets.all(context.s(5)),
     child: ClipOval(
       child: Image.asset(
-        'assets/images/design/fox_avatar_circle.png',
+        AppStyles.hero(context.appStyleId, 'fox_avatar_circle'),
         fit: BoxFit.cover,
         errorBuilder: (c, e, s) => Container(
           color: const Color(0xFF1B8F5A),

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../services/relay_api.dart';
 import '../widgets/app_poller.dart';
+import '../theme/app_style.dart';
 import '../theme/app_theme.dart';
 import '../theme/relay_scale.dart';
 import '../widgets/ui_kit.dart';
@@ -635,7 +636,7 @@ class _PhoenixSiriPageState extends State<PhoenixSiriPage>
             child: Transform.scale(
               scale: pulse,
               child: Image.asset(
-                'assets/images/design/ph_orb_$asset.png',
+                AppStyles.hero(context.appStyleId, 'ph_orb_$asset'),
                 key: Key('phoenix_orb_$asset'),
                 width: orbSize,
                 height: orbSize,

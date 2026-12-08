@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/relay_api.dart';
+import 'app_style.dart';
 import 'palettes.dart';
 
 /// Holds the chosen theme mode (auto/light/dark) and colour palette and saves
@@ -12,13 +13,16 @@ class ThemeController extends ChangeNotifier {
 
   static const _kMode = 'ui_theme_mode';
   static const _kPalette = 'ui_palette';
+  static const _kStyle = 'ui_app_style';
 
   ThemeMode _mode = ThemeMode.system;
   String _paletteId = 'emerald';
+  String _styleId = AppStyles.defaultId;
   bool _hasSavedMode = false;
 
   ThemeMode get mode => _mode;
   String get paletteId => _paletteId;
+  String get styleId => _styleId;
   bool get hasSavedMode => _hasSavedMode;
 
   Future<void> load() async {
@@ -26,9 +30,11 @@ class ThemeController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final m = prefs.getString(_kMode);
       final pal = prefs.getString(_kPalette);
+      final style = prefs.getString(_kStyle);
       _hasSavedMode = m != null;
       _mode = _parse(m) ?? _mode;
       if (pal != null && _validPalettes.contains(pal)) _paletteId = pal;
+      if (style != null && _validStyles.contains(style)) _styleId = style;
       notifyListeners();
     } catch (_) {}
   }
@@ -73,6 +79,18 @@ class ThemeController extends ChangeNotifier {
     try {
       (await SharedPreferences.getInstance()).setString(_kPalette, id);
     } catch (_) {}
+  }
+
+  static final _validStyles = appStyleOptions.map((o) => o.id).toSet();
+
+  Future<void> setStyle(String id) async {
+    if (!_validStyles.contains(id) || id == _styleId) return;
+    _styleId = id;
+    notifyListeners();
+    try {
+      (await SharedPreferences.getInstance()).setString(_kStyle, id);
+    } catch (_) {}
+    RelayApi.preference('ui_style', id).catchError((_) => false);
   }
 
   void toggleLightDark(Brightness current) =>

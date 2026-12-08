@@ -53,6 +53,7 @@ import 'screens/games/games_page.dart';
 import 'services/game_points.dart';
 import 'services/games/game_brain.dart';
 import 'theme/relay_scale.dart';
+import 'theme/app_style.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 import 'widgets/ui_kit.dart';
@@ -144,13 +145,16 @@ class _InstinctRelayAppState extends State<InstinctRelayApp> {
         builder: (context, child) =>
             Directionality(textDirection: TextDirection.rtl, child: child!),
         home: Builder(
-          builder: (ctx) => RelayShell(
-            themeMode: _theme.mode,
-            onThemeChanged: _theme.setMode,
-            onToggleTheme: () =>
-                _theme.toggleLightDark(Theme.of(ctx).brightness),
-            onDashboardLoaded: (d) =>
-                _theme.applyRemoteMode(d['uiTheme']?.toString()),
+          builder: (ctx) => AppStyleScope(
+            styleId: _theme.styleId,
+            child: RelayShell(
+              themeMode: _theme.mode,
+              onThemeChanged: _theme.setMode,
+              onToggleTheme: () =>
+                  _theme.toggleLightDark(Theme.of(ctx).brightness),
+              onDashboardLoaded: (d) =>
+                  _theme.applyRemoteMode(d['uiTheme']?.toString()),
+            ),
           ),
         ),
       ),
@@ -668,13 +672,28 @@ class _ModernBottomNav extends StatelessWidget {
 
   Widget _icon(BuildContext context, int i, bool active, Color fg) {
     const names = ['home', 'bell', 'chat', 'target', 'gear'];
-    final key = 'nav_${names[i]}';
+    final styleId = context.appStyleId;
     final size = context.s(56);
+    // The classic style ships the original flat SVG icons.
+    if (!AppStyles.usesPngNavIcons(styleId)) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Center(
+          child: SvgPicture.asset(
+            'assets/svg/${_items[i].$1}.svg',
+            width: size * 0.75,
+            height: size * 0.75,
+            colorFilter: ColorFilter.mode(fg, BlendMode.srcIn),
+          ),
+        ),
+      );
+    }
     return SizedBox(
       width: size,
       height: size,
       child: Image.asset(
-        'assets/images/design/${key}_${active ? 'on' : 'off'}.png',
+        AppStyles.navIcon(styleId, names[i], active),
         fit: BoxFit.contain,
         // Until the designer art ships, fall back to the flat SVG icon.
         errorBuilder: (context, error, stack) => SvgPicture.asset(
@@ -739,12 +758,33 @@ class _ModernBottomNav extends StatelessWidget {
       }
       children.add(_tab(context, i));
     }
+    final styleId = context.appStyleId;
+    final glass = styleId == 'glass';
+    final snow = styleId == 'snow';
     return Container(
       height: context.s(112) + bottom,
       padding: EdgeInsets.fromLTRB(context.s(12), context.s(6), context.s(12), bottom),
       decoration: BoxDecoration(
-        color: palette.surface,
+        color: glass || snow
+            ? palette.surface.withValues(
+                alpha: AppStyles.surfaceOpacity(styleId, dark) * 0.9)
+            : palette.surface,
+        image: glass
+            ? const DecorationImage(
+                image: AssetImage(AppStyles.glassNavBar),
+                fit: BoxFit.fill,
+                opacity: 0.85,
+              )
+            : null,
         borderRadius: BorderRadius.vertical(top: Radius.circular(context.s(52))),
+        border: snow
+            ? Border(
+                top: BorderSide(
+                  color: Colors.white.withValues(alpha: dark ? 0.25 : 0.7),
+                  width: 1.5,
+                ),
+              )
+            : null,
         boxShadow: dark
             ? null
             : [

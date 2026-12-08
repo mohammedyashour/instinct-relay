@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/app_style.dart';
 import '../theme/app_theme.dart';
 import '../theme/relay_scale.dart';
 
@@ -89,10 +90,13 @@ class SurfaceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final styleOpacity =
+        AppStyles.surfaceOpacity(context.appStyleId, p.isDark);
     final box = Container(
       margin: margin,
       decoration: BoxDecoration(
-        color: color ?? p.surface,
+        color:
+            (color ?? p.surface).withValues(alpha: styleOpacity * (color ?? p.surface).a),
         borderRadius: BorderRadius.circular(radius),
         border: borderColor != null
             ? Border.all(color: borderColor!)
@@ -372,23 +376,78 @@ class RelayBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: p.canvas,
-        gradient: p.isDark
-            ? null
-            : LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                // Final design: light sky gradient behind every screen.
-                colors: [
-                  RelayDesign.skyTop,
-                  RelayDesign.skyMid,
-                  RelayDesign.skyBottom,
-                ],
-              ),
-      ),
+    final styleId = context.appStyleId;
+    final bg = AppStyles.background(styleId, p.isDark);
+    final base = DecoratedBox(
+      decoration: bg != null
+          ? const BoxDecoration()
+          : BoxDecoration(
+              color: p.canvas,
+              gradient: p.isDark
+                  ? null
+                  : const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      // Final design: light sky gradient behind every screen.
+                      colors: [
+                        RelayDesign.skyTop,
+                        RelayDesign.skyMid,
+                        RelayDesign.skyBottom,
+                      ],
+                    ),
+            ),
       child: child,
+    );
+    if (bg == null) return base;
+    // Glass/snow styles: scenic backdrop art with a texture overlay and, for
+    // snow, frosted corner accents. Cards above stay translucent so the art
+    // reads through.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(bg, fit: BoxFit.cover),
+        if (styleId == 'snow')
+          IgnorePointer(
+            child: Opacity(
+              opacity: p.isDark ? 0.18 : 0.28,
+              child:
+                  Image.asset(AppStyles.snowFrost, repeat: ImageRepeat.repeat),
+            ),
+          ),
+        if (styleId == 'glass')
+          IgnorePointer(
+            child: Opacity(
+              opacity: p.isDark ? 0.15 : 0.25,
+              child: Image.asset(AppStyles.glassGlint,
+                  repeat: ImageRepeat.repeat),
+            ),
+          ),
+        if (styleId == 'snow') ...[
+          PositionedDirectional(
+            top: context.s(8),
+            start: context.s(12),
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: 0.9,
+                child: Image.asset(AppStyles.snowAccents[0],
+                    width: context.s(44), height: context.s(44)),
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            top: context.s(40),
+            end: context.s(16),
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: 0.8,
+                child: Image.asset(AppStyles.snowAccents[1],
+                    width: context.s(36), height: context.s(36)),
+              ),
+            ),
+          ),
+        ],
+        base,
+      ],
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/app_style.dart';
 import '../theme/relay_scale.dart';
 import '../widgets/fanak_mascot.dart';
 
@@ -42,7 +43,7 @@ class _LevelsPageState extends State<LevelsPage> {
 
   Widget _img(String name, {double? w, double? h, BoxFit fit = BoxFit.contain, Widget? fallback}) {
     return Image.asset(
-      'assets/images/design/$name.png',
+      AppStyles.hero(context.appStyleId, name),
       width: w,
       height: h,
       fit: fit,
