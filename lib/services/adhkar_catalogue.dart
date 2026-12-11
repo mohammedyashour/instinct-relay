@@ -4,26 +4,67 @@ import 'package:flutter/services.dart';
 
 import 'quran_text.dart';
 
-enum DhikrScope { both, morning, evening, daily }
+enum DhikrScope {
+  both,
+  morning,
+  evening,
+  daily,
+  prayer,
+  sleep,
+  waking,
+  home,
+  food,
+  travel,
+}
 
-class DhikrEntry {
-  const DhikrEntry(this.number, this.scope, this.arabic, this.count);
-  final int number;
-  final DhikrScope scope;
+class DhikrPart {
+  const DhikrPart(this.arabic, this.count);
   final String arabic;
   final int? count;
-  String get reference => 'حصن المسلم • $number';
-  String? get note => switch (number) {
-    76 => 'تُقرأ كلّ سورة ثلاث مرات.',
-    92 => 'عشر مرات، أو مرة واحدة عند الكسل، كما ورد في حصن المسلم.',
-    96 => 'مائة مرة في اليوم، وليس لكلٍّ من الصباح والمساء على حدة.',
-    _ => null,
-  };
+}
+
+class DhikrEntry {
+  const DhikrEntry(
+    this.number,
+    this.scope,
+    this.parts,
+    this.note,
+    this.variant,
+  );
+  final int number;
+  final DhikrScope scope;
+  final List<DhikrPart> parts;
+  final String? note, variant;
+  String get arabic => parts.map((p) => p.arabic).join('\n\n');
+  int? get count => parts.length == 1 ? parts.single.count : null;
 }
 
 Future<List<DhikrEntry>> loadAdhkar() async {
-  final raw = await rootBundle.loadString('assets/adhkar/morning-evening.json');
+  final raw = await rootBundle.loadString('assets/adhkar/catalogue.json');
   return parseAdhkar(raw, await loadQuranText());
+}
+
+String _quranPart(List<QuranSurah> surahs, Object raw) {
+  return (raw as List)
+      .map((range) {
+        final r = (range as List).cast<int>();
+        final surah = surahs[r[0] - 1];
+        final from = r[1];
+        final to = r[2];
+        final arabic = <String>[
+          if (from == 1 && surah.openingDisplay.opening.isNotEmpty)
+            surah.openingDisplay.opening,
+          [
+            for (var n = from; n <= to; n++)
+              if (n == 1)
+                surah.openingDisplay.firstVerse
+              else
+                surah.verses[n - 1],
+          ].join('\u00a0۝ '),
+        ];
+        return arabic.join('\n');
+      })
+      .join('\n\n');
 }
 
 List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
@@ -34,30 +75,45 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
   final seen = <String>{};
   final numbers = <int>{};
   final result = <DhikrEntry>[];
+  var last = 0;
   for (final row in rows) {
     final n = row['number'] as int;
     final scope = DhikrScope.values.byName(row['scope'] as String);
-    final count = row['count'] as int?;
-    if (n < 75 ||
-        n > 98 ||
-        !seen.add('$n:${scope.name}') ||
-        (count != null && (count < 1 || count > 100))) {
-      throw const FormatException('Invalid adhkar row');
+    final variant = row['variant'] as String?;
+    if (n < 1 ||
+        n > 267 ||
+        n < last ||
+        !seen.add('$n:${scope.name}:$variant')) {
+      throw const FormatException('Invalid adhkar order');
     }
-    numbers.add(n);
-    final arabic = switch (n) {
-      75 =>
-        'أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ\n\n${surahs[1].verses[254]}',
-      76 => [
-        for (final surah in surahs.skip(111))
-          '${surah.openingDisplay.opening}\n${surah.openingDisplay.firstVerse} ۝ ${surah.verses.skip(1).join(' ۝ ')}',
-      ].join('\n\n'),
-      _ => row['arabic'] as String,
-    };
-    if (arabic.trim().isEmpty) throw const FormatException('Empty dhikr');
-    result.add(DhikrEntry(n, scope, arabic, count));
+    numbers.add(last = n);
+    final parts = <DhikrPart>[];
+    for (final part in (row['parts'] as List).cast<Map<String, dynamic>>()) {
+      final count = part['count'] as int?;
+      final verses = part['quran'];
+      var arabic = verses == null
+          ? part['arabic'] as String
+          : _quranPart(surahs, verses);
+      if (n == 75)
+        arabic = 'أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ\n\n$arabic';
+      if (arabic.trim().isEmpty ||
+          (count != null && (count < 1 || count > 100))) {
+        throw const FormatException('Invalid adhkar text/repeat');
+      }
+      parts.add(DhikrPart(arabic, count));
+    }
+    if (parts.isEmpty) throw const FormatException('Missing adhkar parts');
+    result.add(
+      DhikrEntry(
+        n,
+        scope,
+        List.unmodifiable(parts),
+        row['note'] as String?,
+        variant,
+      ),
+    );
   }
-  if (numbers.length != 24 || result.length != 30)
+  if (numbers.length != 57 || result.length != 66)
     throw const FormatException('Incomplete adhkar');
   return List.unmodifiable(result);
 }
@@ -66,5 +122,6 @@ Iterable<DhikrEntry> adhkarFor(List<DhikrEntry> entries, DhikrScope scope) =>
     entries.where(
       (entry) =>
           entry.scope == scope ||
-          (scope != DhikrScope.daily && entry.scope == DhikrScope.both),
+          ((scope == DhikrScope.morning || scope == DhikrScope.evening) &&
+              entry.scope == DhikrScope.both),
     );

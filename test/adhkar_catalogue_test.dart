@@ -8,7 +8,7 @@ void main() {
     'offline catalogue keeps variants, verified Quran verses and repeats',
     () async {
       final entries = await loadAdhkar();
-      expect(entries, hasLength(30));
+      expect(entries, hasLength(66));
       final morning = adhkarFor(entries, DhikrScope.morning).toList();
       final evening = adhkarFor(entries, DhikrScope.evening).toList();
       expect(morning.map((e) => e.number), isNot(contains(96)));
@@ -31,6 +31,28 @@ void main() {
         morning.firstWhere((e) => e.number == 92).note,
         contains('مرة واحدة'),
       );
+      final prayer = adhkarFor(entries, DhikrScope.prayer).toList();
+      expect(prayer.map((e) => e.number), [66, 67, 68, 69, 70, 71, 72, 73]);
+      expect(prayer[0].parts.map((p) => p.count), [3, null]);
+      expect(prayer[1].count, isNull);
+      expect(prayer[3].parts.map((p) => p.count), [33, 33, 33, null]);
+      expect(prayer[6].note, contains('الفجر والمغرب'));
+      final sleep = adhkarFor(entries, DhikrScope.sleep).toList();
+      expect(sleep.firstWhere((e) => e.number == 104).count, isNull);
+      expect(
+        sleep.firstWhere((e) => e.number == 104).note,
+        contains('إحدى الروايات'),
+      );
+      expect(
+        sleep.firstWhere((e) => e.number == 106).parts.map((p) => p.count),
+        [33, 33, 34],
+      );
+      expect(adhkarFor(entries, DhikrScope.waking), hasLength(4));
+      expect(adhkarFor(entries, DhikrScope.food), hasLength(6));
+      expect(adhkarFor(entries, DhikrScope.travel).map((e) => e.variant), [
+        'عند السفر',
+        'عند الرجوع من السفر',
+      ]);
       final surahs = await loadQuranText();
       expect(morning.first.arabic, endsWith(surahs[1].verses[254]));
       final lastThree = morning.firstWhere((e) => e.number == 76);

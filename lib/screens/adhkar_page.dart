@@ -20,7 +20,8 @@ class _AdhkarPageState extends State<AdhkarPage> {
   late Future<List<DhikrEntry>> _catalogue = loadAdhkar();
   DhikrScope _scope = DhikrScope.morning;
   final Map<String, int> _tapped = {};
-  String _key(DhikrEntry e) => '${_scope.name}:${e.number}';
+  String _key(DhikrEntry e, int part) =>
+      '${_scope.name}:${e.number}:${e.variant}:$part';
 
   Future<void> _credits() async {
     final credits = await rootBundle.loadString(
@@ -96,25 +97,83 @@ class _AdhkarPageState extends State<AdhkarPage> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 6,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final option in [
-                    (DhikrScope.morning, 'الصباح', Icons.light_mode_outlined),
-                    (DhikrScope.evening, 'المساء', Icons.nights_stay_outlined),
-                    (
-                      DhikrScope.daily,
-                      'خلال اليوم',
-                      Icons.event_available_outlined,
+                  Row(
+                    children: [
+                      for (final option in [
+                        (DhikrScope.morning, 'الصباح'),
+                        (DhikrScope.evening, 'المساء'),
+                      ]) ...[
+                        Expanded(
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              textStyle: const TextStyle(
+                                fontFamily: 'Cairo',
+                                fontWeight: FontWeight.w800,
+                              ),
+                              minimumSize: const Size(48, 48),
+                              foregroundColor: _scope == option.$1
+                                  ? Colors.white
+                                  : c.ink,
+                              backgroundColor: _scope == option.$1
+                                  ? quranEmerald
+                                  : c.paper,
+                              side: BorderSide(
+                                color: _scope == option.$1
+                                    ? quranEmerald
+                                    : c.rule,
+                              ),
+                            ),
+                            onPressed: () => setState(() => _scope = option.$1),
+                            child: Text(option.$2),
+                          ),
+                        ),
+                        if (option.$1 == DhikrScope.morning)
+                          const SizedBox(width: 8),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  DropdownButtonFormField<DhikrScope>(
+                    key: ValueKey(_scope),
+                    isExpanded: true,
+                    initialValue:
+                        _scope == DhikrScope.morning ||
+                            _scope == DhikrScope.evening
+                        ? null
+                        : _scope,
+                    hint: const Text('أقسام أخرى'),
+                    decoration: InputDecoration(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                      ),
+                      filled: true,
+                      fillColor: c.paper,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
                     ),
-                  ])
-                    ChoiceChip(
-                      label: Text(option.$2),
-                      avatar: Icon(option.$3, size: 16),
-                      selected: _scope == option.$1,
-                      onSelected: (_) => setState(() => _scope = option.$1),
-                    ),
+                    items: [
+                      for (final option in [
+                        (DhikrScope.prayer, 'بعد الصلاة'),
+                        (DhikrScope.sleep, 'النوم'),
+                        (DhikrScope.waking, 'الاستيقاظ'),
+                        (DhikrScope.daily, 'خلال اليوم'),
+                        (DhikrScope.home, 'المنزل'),
+                        (DhikrScope.food, 'الطعام'),
+                        (DhikrScope.travel, 'السفر'),
+                      ])
+                        DropdownMenuItem(
+                          value: option.$1,
+                          child: Text(option.$2),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setState(() => _scope = value);
+                    },
+                  ),
                 ],
               ),
             ),
@@ -140,10 +199,6 @@ class _AdhkarPageState extends State<AdhkarPage> {
                     separatorBuilder: (_, _) => const SizedBox(height: 9),
                     itemBuilder: (context, index) {
                       final entry = entries[index];
-                      final key = _key(entry);
-                      final count = entry.count;
-                      final current = _tapped[key] ?? 0;
-                      final done = count != null && current >= count;
                       return DecoratedBox(
                         decoration: BoxDecoration(
                           color: c.paper,
@@ -163,19 +218,18 @@ class _AdhkarPageState extends State<AdhkarPage> {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              SelectableText(
-                                entry.arabic,
-                                textDirection: TextDirection.rtl,
-                                style: TextStyle(
-                                  color: c.ink,
-                                  fontFamily: 'AmiriQuran',
-                                  fontSize: 26,
-                                  height: 1.75,
+                              if (entry.variant case final variant?) ...[
+                                const SizedBox(height: 5),
+                                Text(
+                                  variant,
+                                  style: TextStyle(
+                                    color: c.secondary,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
-                              ),
+                              ],
                               if (entry.note case final note?) ...[
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 6),
                                 Text(
                                   note,
                                   style: TextStyle(
@@ -184,48 +238,13 @@ class _AdhkarPageState extends State<AdhkarPage> {
                                   ),
                                 ),
                               ],
-                              if (count != null) ...[
-                                const SizedBox(height: 8),
-                                Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: Wrap(
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    spacing: 8,
-                                    children: [
-                                      FilledButton.icon(
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor: quranEmerald,
-                                          foregroundColor: Colors.white,
-                                        ),
-                                        onPressed: done
-                                            ? null
-                                            : () => setState(
-                                                () =>
-                                                    _tapped[key] = current + 1,
-                                              ),
-                                        icon: Icon(
-                                          done
-                                              ? Icons.check_rounded
-                                              : Icons.add_rounded,
-                                        ),
-                                        label: Text(
-                                          done
-                                              ? 'اكتمل التكرار'
-                                              : '${_ar(current)} من ${_ar(count)}',
-                                        ),
-                                      ),
-                                      if (current > 0)
-                                        IconButton(
-                                          tooltip: 'تراجع عن عدّة',
-                                          onPressed: () => setState(
-                                            () => _tapped[key] = current - 1,
-                                          ),
-                                          icon: const Icon(Icons.undo_rounded),
-                                        ),
-                                    ],
-                                  ),
-                                ),
+                              for (
+                                var part = 0;
+                                part < entry.parts.length;
+                                part++
+                              ) ...[
+                                if (part > 0) Divider(color: c.rule),
+                                _part(c, entry, part),
                               ],
                             ],
                           ),
@@ -239,6 +258,65 @@ class _AdhkarPageState extends State<AdhkarPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _part(QuranColors c, DhikrEntry entry, int partIndex) {
+    final key = _key(entry, partIndex);
+    final part = entry.parts[partIndex];
+    final count = part.count;
+    final current = _tapped[key] ?? 0;
+    final done = count != null && current >= count;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        SelectableText(
+          part.arabic,
+          textDirection: TextDirection.rtl,
+          style: TextStyle(
+            color: c.ink,
+            fontFamily: 'AmiriQuran',
+            fontSize: 26,
+            height: 1.75,
+          ),
+        ),
+        if (count != null) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    textStyle: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontWeight: FontWeight.w800,
+                    ),
+                    backgroundColor: quranEmerald,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: done
+                      ? null
+                      : () => setState(() => _tapped[key] = current + 1),
+                  icon: Icon(done ? Icons.check_rounded : Icons.add_rounded),
+                  label: Text(
+                    done ? 'اكتمل التكرار' : '${_ar(current)} من ${_ar(count)}',
+                  ),
+                ),
+                if (current > 0)
+                  IconButton(
+                    tooltip: 'تراجع عن عدّة',
+                    onPressed: () => setState(() => _tapped[key] = current - 1),
+                    icon: const Icon(Icons.undo_rounded),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

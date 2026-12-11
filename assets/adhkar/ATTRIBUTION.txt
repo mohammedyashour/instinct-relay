@@ -2,4 +2,4 @@ OpenDua dataset v0.0.5 (https://opendua.org), by Ihsan Labs at the Human Develop
 Data licence: https://opendua.org/licence/data
 Licence: https://creativecommons.org/licenses/by/4.0/
 
-Relay uses the Arabic data and selected repeat metadata, not OpenDua's audio. Context filters were checked against Hisn al-Muslim as indexed by https://sunnah.com/hisn, and editorial instructions and alternative repeat for entry 92 are displayed separately. Quran verses in entries 75 and 76 use the unchanged in-app Tanzil Uthmani text rather than the catalogue's renderings (https://tanzil.net/).
+Relay uses the Arabic data and selected repeat metadata, not OpenDua's audio. Context filters were checked against Hisn al-Muslim as indexed by https://sunnah.com/hisn, and editorial instructions and alternative repeat for entry 92 are displayed separately. Quran passages in the selected chapters use the unchanged in-app Tanzil Uthmani text rather than the catalogue's renderings (https://tanzil.net/).
