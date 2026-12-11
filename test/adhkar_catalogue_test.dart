@@ -6,7 +6,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('offline catalogue keeps variants, verified Quran verses and repeats', () async {
     final entries = await loadAdhkar();
-    expect(entries, hasLength(229));
+    expect(entries, hasLength(252));
     final morning = adhkarFor(entries, DhikrScope.morning).toList();
     final evening = adhkarFor(entries, DhikrScope.evening).toList();
     expect(morning.map((e) => e.number), isNot(contains(96)));
@@ -15,7 +15,13 @@ void main() {
     for (final no in [94, 95, 96]) {
       expect(evening.map((e) => e.number), isNot(contains(no)));
     }
-    expect(adhkarFor(entries, DhikrScope.daily).single.count, 100);
+    expect(
+      adhkarFor(
+        entries,
+        DhikrScope.daily,
+      ).firstWhere((e) => e.number == 96).count,
+      100,
+    );
     expect(
       morning.firstWhere((e) => e.number == 77).arabic,
       startsWith('أَصْبَحْنَا'),
@@ -99,6 +105,20 @@ void main() {
       isTrue,
     );
     final surahs = await loadQuranText();
+    final pilgrim = adhkarFor(entries, DhikrScope.pilgrimage).toList();
+    expect(pilgrim.map((e) => e.number), [233, 234, 235, 236, 237, 238, 239]);
+    expect(pilgrim[3].parts.map((p) => p.count), [null, null, null, 3]);
+    expect(pilgrim[3].parts.last.arabic, contains('أَنْجَزَ وَعْدَهُ'));
+    expect(
+      pilgrim[3].parts.first.arabic,
+      '﴿${surahs[1].verses[157].split(' فَمَنْ').first}﴾',
+    );
+    expect(pilgrim[5].parts, isEmpty);
+    expect(
+      adhkarFor(entries, DhikrScope.praise).every((e) => e.parts.isEmpty),
+      isTrue,
+    );
+
     final riding = surahs[42].verses[12];
     final travelQuote =
         '﴿${riding.substring(riding.indexOf('سُبْحَٰنَ'))}\u00a0۝ ${surahs[42].verses[13]}﴾';

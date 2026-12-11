@@ -167,6 +167,33 @@ instructions.update({
     214:'عن جابر رضي الله عنه: كانوا يكبّرون عند الصعود، ويسبّحون عند النزول.',
     217:'ثبت عن ابن عمر أن النبي ﷺ كان يكبّر ثلاثًا على كل مرتفع عند الرجوع من الحج أو العمرة أو الغزو، ثم يقول هذا الذكر.',
 })
+pilgrimage_chapters = {106:('daily',None),107:('praise','فضل الصلاة والسلام على النبي ﷺ'),
+ 108:('social','إفشاء السلام'),109:('social','ردّ تحية أهل الكتاب في الحديث'),
+ 110:('daily','عند سماع صياح الديك أو نهيق الحمار'),111:('daily','عند سماع نباح الكلاب ليلًا'),
+ 112:('social','الدعاء لمن وقع عليه سبّ'),113:('social','عند مدح شخص'),114:('social','عند سماع المدح'),
+ 115:('pilgrimage','التلبية في الحج والعمرة'),116:('pilgrimage','التكبير بمحاذاة الحجر الأسود'),
+ 117:('pilgrimage','بين الركن اليماني والحجر الأسود'),118:('pilgrimage','عند الصفا والمروة'),
+ 119:('pilgrimage','يوم عرفة'),120:('pilgrimage','عند المشعر الحرام بمزدلفة'),121:('pilgrimage','عند رمي الجمرات')}
+groups.update({c:group for c,(group,_) in pilgrimage_chapters.items()})
+instructions.update({
+ 219:'في الحديث: من صلى على النبي ﷺ مرةً صلى الله عليه بها عشرًا. العشر في بيان الأجر وليست عدّادًا للقراءة.',
+ 220:'يحث الحديث على الصلاة على النبي ﷺ، ويبيّن أنها تبلغه حيث كان المصلّي، وينهى عن اتّخاذ قبره عيدًا.',
+ 221:'في الحديث ذمّ ترك الصلاة على النبي ﷺ عند ذكره.',
+ 222:'في الحديث أن لله ملائكةً يبلّغون النبي ﷺ سلام أمته.',
+ 223:'في الحديث بيان ردّ النبي ﷺ السلام على من سلّم عليه.',
+ 224:'يحث الحديث على إفشاء السلام وجعله سببًا للمحبّة بين الناس.',
+ 225:'من قول عمّار رضي الله عنه: الإنصاف من النفس، وبذل السلام للعالم، والإنفاق مع قلّة المال.',
+ 226:'في الحديث الحثّ على إطعام الطعام والسلام على من تعرف ومن لا تعرف.',
+ 227:'ورد هذا الجواب في الحديث عند سلام أهل الكتاب.',
+ 228:'عند سماع صياح الديك يسأل الله من فضله؛ وعند سماع نهيق الحمار يستعيذ بالله من الشيطان. لم تُعيّن هنا صيغة.',
+ 229:'إذا سمع ليلًا نباح الكلاب أو نهيق الحمير استعاذ بالله. لا لفظ معيّن في هذا البند.',
+ 231:'يقول ذلك إن احتاج إلى المدح، ويذكر من الصفات ما يعلم؛ «فلانًا» موضع الاسم.',
+ 232:'ذكره حصن المسلم من آثار السلف، والعبارة المعقوفة زيادة في صيغة منقولة.',
+ 234:'في الرواية كبّر النبي ﷺ عند محاذاة الحجر في الطواف.',
+ 236:'يقرأ الآية ويقول «أبدأ بما بدأ الله به» عند الدنوّ من الصفا أول مرة. ثم عند الصفا والمروة يستقبل القبلة ويكبّر ويوحّد الله؛ يكرّر التهليل ثلاثًا، ويدعو بين المرّات. الدعاء الشخصي لا لفظ ثابت له هنا.',
+ 238:'في حديث جابر: يستقبل القبلة عند المشعر الحرام ويدعو الله ويكبّره ويهلّله ويوحّده حتى يسفر، ثم يدفع قبل طلوع الشمس. لا صيغة مركّبة ثابتة في البند.',
+ 239:'يكبّر مع كل حصاة. ورد الوقوف والدعاء بعد الجمرة الأولى والثانية دون الثالثة.',
+})
 quran = {4: [(3, 190, 200)], 70: [(112, 1, 4),(113, 1, 5),(114, 1, 6)],
          71: [(2,255,255)], 75: [(2,255,255)], 76: [(112,1,4),(113,1,5),(114,1,6)],
          99: [(112,1,4),(113,1,5),(114,1,6)], 100: [(2,255,255)], 101: [(2,285,286)],
@@ -180,7 +207,7 @@ notes = {
     104:'ذُكرت ثلاث مرات في إحدى الروايات، ولم يثبت العدد عند بعض المحدثين.',
     110:'قراءة سورة السجدة وسورة الملك قبل النوم.',
 }
-variant_labels = {'before-eating':'قبل الأكل','when-forgotten':'إذا نسي التسمية','food':'إذا رزقه الله طعامًا','milk':'إذا شرب لبنًا','outbound':'عند السفر','returning':'عند الرجوع من السفر','religion-life-outcome':'الاستخارة · ديني ومعاشي وعاقبة أمري','immediate-and-later':'الاستخارة · عاجل أمري وآجله'}
+variant_labels = {'before-eating':'قبل الأكل','when-forgotten':'إذا نسي التسمية','food':'إذا رزقه الله طعامًا','milk':'إذا شرب لبنًا','outbound':'عند السفر','returning':'عند الرجوع من السفر','religion-life-outcome':'الاستخارة · ديني ومعاشي وعاقبة أمري','immediate-and-later':'الاستخارة · عاجل أمري وآجله','pleased':'إذا سرّه أمر','displeased':'إذا كره أمرًا'}
 output = {'version':'0.0.5','entries':[]}
 for item in catalogue['entries']:
     chapter = int(item['chapterId'].split('-')[-1])
@@ -287,10 +314,22 @@ for item in catalogue['entries']:
                      {'arabic':'سُبْحَانَ اللَّهِ','count':None,'label':'عند النزول'}]
         if no == 217:
             parts.insert(0, {'arabic':'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ','count':None,'label':'التكبير على المرتفع'})
-        assert parts or (no in {24, 26, 114, 115, 133, 138, 140, 141, 142, 143, 149, 185, 199} and note)
+        if chapter in pilgrimage_chapters:
+            incoming = {**{i:[] for i in [*range(219,227),228,229,234,238,239]},236:[None,None]}.get(no,[None])
+            assert [part['count'] for part in parts] == incoming
+            if no in {234,239}:
+                parts = [{'arabic':'اللَّهُ أَكْبَرُ','count':None}]
+            if no == 235:
+                parts = [{'arabic':'','quranTail':[2,201,'رَبَّنَآ'],'count':None}]
+            if no == 236:
+                parts = [{'arabic':'','quranTail':[2,158,'إِنَّ','ٱللَّهِ'],'count':None,'label':'عند الدنوّ من الصفا'},
+                         {'arabic':'أَبْدَأُ بِمَا بَدَأَ اللَّهُ بِهِ','count':None},
+                         {'arabic':'لَا إِلَهَ إِلَّا اللَّهُ، اللَّهُ أَكْبَرُ','count':None,'label':'عند الصفا والمروة'},
+                         {'arabic':'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ، أَنْجَزَ وَعْدَهُ، وَنَصَرَ عَبْدَهُ، وَهَزَمَ الْأَحْزَابَ وَحْدَهُ','count':3,'label':'التهليل؛ يدعو بين المرّات'}]
+        assert parts or (no in {24, 26, 114, 115, 133, 138, 140, 141, 142, 143, 149, 185, 199, *range(219,227), 228, 229, 238} and note)
         for p in parts:
             if 'arabic' in p: assert (p['arabic'] or 'quranTail' in p) and all(c not in p['arabic'] for c in '\u202a\u202b\u202c\u202d\u202e')
-        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':note,'variant':travel_contexts.get(no) or social_chapters.get(chapter,(None,None))[1] or weather_chapters.get(chapter,(None,None))[1] or care_variant_labels.get((no,variant['id'])) or care_chapters.get(chapter,(None,None))[1] or prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
+        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':note,'variant':pilgrimage_chapters.get(chapter,(None,None))[1] or travel_contexts.get(no) or social_chapters.get(chapter,(None,None))[1] or weather_chapters.get(chapter,(None,None))[1] or care_variant_labels.get((no,variant['id'])) or care_chapters.get(chapter,(None,None))[1] or prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
         if no in optional_forms or no == 40:
             output['entries'][-1]['optional'] = True
 output['entries'].sort(key=lambda e:e['number'])

@@ -32,6 +32,8 @@ enum DhikrScope {
   weather,
   fasting,
   social,
+  praise,
+  pilgrimage,
 }
 
 class DhikrPart {
@@ -118,14 +120,18 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
         final verse = surahs[(tail[0] as int) - 1].verses[(tail[1] as int) - 1];
         final start = verse.indexOf(tail[2] as String);
         if (start < 0) throw const FormatException('Missing Qur’an ending');
-        final later = tail.length == 4
-            ? surahs[(tail[0] as int) - 1].verses.sublist(
-                tail[1] as int,
-                tail[3] as int,
-              )
+        final bound = tail.length == 4 ? tail[3] : null;
+        final end = bound is String ? verse.indexOf(bound, start) : -1;
+        if (bound is String && end < 0)
+          throw const FormatException('Missing Qur’an excerpt end');
+        final first = verse.substring(
+          start,
+          bound is String ? end + bound.length : null,
+        );
+        final later = bound is int
+            ? surahs[(tail[0] as int) - 1].verses.sublist(tail[1] as int, bound)
             : const <String>[];
-        final excerpt =
-            '﴿${[verse.substring(start), ...later].join('\u00a0۝ ')}﴾';
+        final excerpt = '﴿${[first, ...later].join('\u00a0۝ ')}﴾';
         arabic = arabic.isEmpty ? excerpt : '$arabic $excerpt';
       }
       if (n == 75)
@@ -136,7 +142,7 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       }
       parts.add(DhikrPart(arabic, count, part['label'] as String?));
     }
-    const guidanceOnly = {
+    final guidanceOnly = {
       24: DhikrScope.adhan,
       26: DhikrScope.adhan,
       114: DhikrScope.sleep,
@@ -150,6 +156,11 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       149: DhikrScope.illness,
       185: DhikrScope.fasting,
       199: DhikrScope.faith,
+      for (final n in [219, 220, 221, 222, 223]) n: DhikrScope.praise,
+      for (final n in [224, 225, 226]) n: DhikrScope.social,
+      228: DhikrScope.daily,
+      229: DhikrScope.daily,
+      238: DhikrScope.pilgrimage,
     };
     if (parts.isEmpty &&
         (guidanceOnly[n] != scope ||
@@ -167,7 +178,7 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       ),
     );
   }
-  if (numbers.length != 217 || result.length != 229)
+  if (numbers.length != 239 || result.length != 252)
     throw const FormatException('Incomplete adhkar');
   return List.unmodifiable(result);
 }
