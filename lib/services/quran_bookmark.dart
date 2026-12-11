@@ -50,3 +50,50 @@ class QuranFavorites {
       throw StateError('Favorites not saved');
   }
 }
+
+/// Automatic progress is separate from the user's explicit bookmark. The most
+/// recent reading/listening event wins; an old install falls back to its mark.
+class QuranResume {
+  const QuranResume(this.surah, this.ayah, {this.reciter});
+  final int surah, ayah;
+  final String? reciter;
+  static const _key = 'quran.resume.v1';
+  static Future<void> _pending = Future<void>.value();
+
+  static Future<QuranResume?> read() async {
+    await _pending;
+    final raw = (await SharedPreferences.getInstance())
+        .getString(_key)
+        ?.split(':');
+    if (raw != null && raw.length == 3) {
+      final surah = int.tryParse(raw[0]), ayah = int.tryParse(raw[1]);
+      if (surah != null &&
+          surah >= 1 &&
+          surah <= 114 &&
+          ayah != null &&
+          ayah >= 1 &&
+          ayah <= 286) {
+        return QuranResume(
+          surah,
+          ayah,
+          reciter: raw[2].isEmpty ? null : raw[2],
+        );
+      }
+    }
+    final mark = await QuranBookmark.read();
+    return mark == null ? null : QuranResume(mark.surah, mark.ayah);
+  }
+
+  Future<void> save() {
+    final encoded = '$surah:$ayah:${reciter ?? ''}';
+    final next = _pending.then((_) async {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString(_key) != encoded &&
+          !await prefs.setString(_key, encoded)) {
+        throw StateError('Reading progress not saved');
+      }
+    });
+    _pending = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return next;
+  }
+}

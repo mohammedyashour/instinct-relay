@@ -21,6 +21,8 @@ class QuranAudioPanel extends StatefulWidget {
     required this.onAyah,
     required this.onSaveAyah,
     this.initialAyah,
+    this.initialReciter,
+    this.onListeningAyah,
     this.loadOnline = QuranTimingSource.online,
   });
   final int surah;
@@ -31,6 +33,8 @@ class QuranAudioPanel extends StatefulWidget {
   final ValueChanged<int?> onAyah;
   final ValueChanged<int> onSaveAyah;
   final int? initialAyah;
+  final QuranReciter? initialReciter;
+  final void Function(int ayah, QuranReciter reciter)? onListeningAyah;
   final Future<QuranTimedTrack?> Function(QuranReciter, int, int) loadOnline;
 
   @override
@@ -42,13 +46,17 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
   final _player = AudioPlayer();
   final _media = QuranMediaControls();
   Future<void> _transport = Future<void>.value();
-  QuranReciter _reciter = QuranReciter.catalog.first;
+  late QuranReciter _reciter =
+      widget.initialReciter ?? QuranReciter.catalog.first;
+  int? _reportedAyah;
+  Duration _exactPosition = Duration.zero;
   StreamSubscription<PlayerState>? _subscription;
   StreamSubscription<Duration>? _position;
   StreamSubscription<Duration>? _durationEvents;
   Duration _elapsed = Duration.zero;
   Duration? _total;
   bool _durationVerified = false;
+  bool _startedAtBeginning = false;
   bool _played = false;
   QuranTimedTrack? _track;
   int? _ayah;
@@ -78,22 +86,27 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
           _durationVerified = false;
           if (state == PlayerState.stopped) {
             _elapsed = Duration.zero;
+            _exactPosition = Duration.zero;
             _total = null;
           }
         });
+        _reportedAyah = null;
         _updateAyah(null);
         unawaited(_media.clear());
       } else {
+        if (state == PlayerState.playing) _recordListening();
         _syncMedia();
       }
     });
     _position = _player.onPositionChanged.listen((time) {
       if (!mounted) return;
+      _exactPosition = time;
       if (_elapsed.inSeconds != time.inSeconds) {
         setState(() => _elapsed = time);
         _syncMedia();
       }
       _updateAyah(_durationVerified ? _track?.at(time) : null);
+      _recordListening();
     });
     _durationEvents = _player.onDurationChanged.listen((d) {
       if (mounted && d > Duration.zero) {
@@ -111,7 +124,7 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
         title: 'سورة ${widget.surahName}',
         reciter: _reciter.name,
         playing: _state == PlayerState.playing,
-        at: _elapsed,
+        at: _exactPosition,
         duration: _total,
         speed: _speed,
       ),
@@ -137,7 +150,10 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
           case 'play':
             if (_state == PlayerState.paused) await _player.resume();
           case 'pause':
-            if (_state == PlayerState.playing) await _player.pause();
+            if (_state == PlayerState.playing) {
+              await _capturePausePosition();
+              if (mounted) await _player.pause();
+            }
           case 'stop':
             await _player.stop();
           case 'seek':
@@ -152,6 +168,7 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
             );
             await _player.seek(at);
             if (!mounted) return;
+            _exactPosition = at;
             setState(() => _elapsed = at);
             _updateAyah(_durationVerified ? _track?.at(at) : null);
             _syncMedia();
@@ -159,6 +176,21 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
       });
     } catch (_) {
       if (mounted) setState(() => _error = 'تعذّر التحكم بالتلاوة.');
+    }
+  }
+
+  Future<void> _capturePausePosition() async {
+    try {
+      final position = await _player.getCurrentPosition().timeout(
+        const Duration(milliseconds: 350),
+      );
+      if (!mounted || position == null) return;
+      _exactPosition = position;
+      setState(() => _elapsed = position);
+      _updateAyah(_durationVerified ? _track?.at(position) : null);
+      _recordListening();
+    } catch (_) {
+      // Keep the last confirmed sample; never block pause over a read error.
     }
   }
 
@@ -195,6 +227,17 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
     if (_ayah == ayah) return;
     setState(() => _ayah = ayah);
     widget.onAyah(ayah);
+  }
+
+  void _recordListening() {
+    final ayah = _ayah;
+    if (_state != PlayerState.playing ||
+        !_durationVerified ||
+        ayah == null ||
+        ayah == _reportedAyah)
+      return;
+    _reportedAyah = ayah;
+    widget.onListeningAyah?.call(ayah, _reciter);
   }
 
   Future<void> _start({int? ayah}) async {
@@ -235,11 +278,18 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
         (duration.inMilliseconds - track.durationMs).abs() <= 1000;
     setState(() {
       _durationVerified = verified;
+      _startedAtBeginning = ayah != null && ayah > 1 && !verified;
       _total = duration;
       _elapsed = Duration.zero;
+      _exactPosition = Duration.zero;
     });
     final position = ayah != null && verified ? track.startOf(ayah) : null;
-    if (position != null) await _player.seek(position);
+    if (position != null) {
+      await _player.seek(position);
+      if (!mounted) return;
+      _exactPosition = position;
+      setState(() => _elapsed = position);
+    }
     if (!mounted) return;
     await _player.resume();
     if (!mounted) return;
@@ -249,7 +299,11 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
 
   Future<void> _play() => _action(
     () => _enqueue(() async {
-      if (_state == PlayerState.playing) return _player.pause();
+      if (_state == PlayerState.playing) {
+        await _capturePausePosition();
+        if (mounted) await _player.pause();
+        return;
+      }
       if (_state == PlayerState.paused) return _player.resume();
       await _player.setAudioContext(
         AudioContext(android: const AudioContextAndroid(stayAwake: true)),
@@ -368,6 +422,12 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
           onPlay: _play,
           onBookmark: _ayah != null ? () => widget.onSaveAyah(_ayah!) : null,
         ),
+        if (_startedAtBeginning &&
+            (_state == PlayerState.playing || _state == PlayerState.paused))
+          Text(
+            'بدأ الصوت من أول السورة لأن توقيت الآيات غير متاح.',
+            style: TextStyle(color: c.secondary, fontSize: 12),
+          ),
         if (widget.expanded) ...[
           Padding(
             padding: const EdgeInsets.only(top: 8),

@@ -160,7 +160,7 @@ void main() {
       final verse = find.descendant(
         of: continuous,
         matching: find.byWidgetPredicate(
-          (w) => w is Semantics && w.properties.label == 'نهاية آية ١٤٢',
+          (w) => w is Semantics && w.properties.label == 'نهاية آية ١٤١',
         ),
       );
       expect(verse, findsOneWidget);

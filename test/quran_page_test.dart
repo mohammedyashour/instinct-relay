@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:instinct_relay/screens/quran_page.dart';
+import 'package:instinct_relay/services/quran_bookmark.dart';
 import 'package:instinct_relay/theme/app_theme.dart';
 
 void main() {
@@ -83,9 +84,45 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('فهرس السور'));
     await tester.pumpAndSettle();
+    expect(find.text('كمّل من آخر مكان'), findsOneWidget);
+    await QuranResume(2, 142, reciter: 'mahmoud-husary').save();
+    // Re-open the index as on an app restart, without altering the older explicit mark.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildRelayTheme(Brightness.light),
+        home: Scaffold(
+          body: SafeArea(child: QuranPage(onBack: () {})),
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 320)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('استماع'), findsOneWidget);
+    expect(find.textContaining('آية ١٤٢'), findsOneWidget);
     await tester.tap(find.byKey(const Key('quran-continue')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('quran-continuous-text')), findsOneWidget);
+    expect(find.text('محمود خليل الحصري'), findsOneWidget);
+    expect((await QuranBookmark.read())?.surah, 112);
+    final flowViewport = find.byKey(const PageStorageKey('quran-flow'));
+    final verse = find.descendant(
+      of: flowViewport,
+      matching: find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == 'نهاية آية ١٤١',
+      ),
+    );
+    expect(tester.getCenter(verse).dy, inExclusiveRange(0, 852));
+    await tester.fling(flowViewport, const Offset(0, -950), 1800);
+    await tester.pumpAndSettle();
+    final moved = await QuranResume.read();
+    expect(moved?.reciter, isNull);
+    expect(moved?.ayah, greaterThan(142));
+    await tester.tap(find.byTooltip('فهرس السور'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('قراءة ·'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/quran_text.dart';
+import '../services/quran_audio.dart';
 import '../services/quran_juz.dart';
 import '../services/quran_bookmark.dart';
 import '../widgets/quran_design.dart';
@@ -41,7 +44,7 @@ class _QuranPageState extends State<QuranPage> {
   }
 
   bool _continuous = true;
-  QuranBookmark? _bookmark;
+  QuranResume? _resume;
   Set<int> _favorites = {};
 
   @override
@@ -52,11 +55,11 @@ class _QuranPageState extends State<QuranPage> {
 
   Future<void> _loadBookmark() async {
     try {
-      final bookmark = await QuranBookmark.read();
+      final resume = await QuranResume.read();
       final favorites = await QuranFavorites.read();
       if (mounted)
         setState(() {
-          _bookmark = bookmark;
+          _resume = resume;
           _favorites = favorites;
         });
     } catch (_) {
@@ -64,14 +67,24 @@ class _QuranPageState extends State<QuranPage> {
     }
   }
 
-  Future<void> _openSurah(QuranSurah surah, {int? ayah}) async {
+  Future<void> _openSurah(
+    QuranSurah surah, {
+    int? ayah,
+    String? reciter,
+  }) async {
     FocusScope.of(context).unfocus();
+    if (reciter == null) {
+      unawaited(
+        QuranResume(surah.number, ayah ?? 1).save().catchError((Object _) {}),
+      );
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => _SurahReader(
           surah: surah,
           continuous: _continuous,
           initialAyah: ayah,
+          initialReciter: reciter,
           favorite: _favorites.contains(surah.number),
           onModeChanged: (value) => _continuous = value,
         ),
@@ -146,6 +159,56 @@ class _QuranPageState extends State<QuranPage> {
                     ),
                   ),
                 ),
+                if (_resume case final saved?
+                    when snapshot.hasData &&
+                        saved.surah <= snapshot.data!.length &&
+                        saved.ayah <=
+                            snapshot.data![saved.surah - 1].verses.length)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    sliver: SliverToBoxAdapter(
+                      child: Material(
+                        color: c.paper,
+                        clipBehavior: Clip.antiAlias,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(17),
+                          side: BorderSide(color: c.rule),
+                        ),
+                        child: ListTile(
+                          key: const Key('quran-continue'),
+                          leading: CircleAvatar(
+                            backgroundColor: c.badge,
+                            foregroundColor: c.ink,
+                            child: Icon(
+                              saved.reciter == null
+                                  ? Icons.auto_stories_outlined
+                                  : Icons.headphones_rounded,
+                            ),
+                          ),
+                          title: Text(
+                            'كمّل من آخر مكان',
+                            style: TextStyle(
+                              color: c.ink,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${saved.reciter == null ? 'قراءة' : 'استماع'} · ${snapshot.data![saved.surah - 1].name} · آية ${_arabicNumber(saved.ayah)}',
+                            style: TextStyle(color: c.secondary),
+                          ),
+                          trailing: Icon(
+                            Icons.chevron_left_rounded,
+                            color: c.secondary,
+                          ),
+                          onTap: () => _openSurah(
+                            snapshot.data![saved.surah - 1],
+                            ayah: saved.ayah,
+                            reciter: saved.reciter,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -209,29 +272,6 @@ class _QuranPageState extends State<QuranPage> {
                     ),
                   ),
                 ),
-                if (_bookmark case final saved?
-                    when snapshot.hasData &&
-                        saved.ayah <=
-                            snapshot.data![saved.surah - 1].verses.length)
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    sliver: SliverToBoxAdapter(
-                      child: Card(
-                        child: ListTile(
-                          key: const Key('quran-continue'),
-                          leading: const Icon(Icons.bookmark),
-                          title: const Text('تابع القراءة'),
-                          subtitle: Text(
-                            '${snapshot.data![saved.surah - 1].name} · آية ${_arabicNumber(saved.ayah)}',
-                          ),
-                          onTap: () => _openSurah(
-                            snapshot.data![saved.surah - 1],
-                            ayah: saved.ayah,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 if (_showJuz)
                   _juzSliver(snapshot.data ?? [], c)
                 else ...[
@@ -560,12 +600,14 @@ class _SurahReader extends StatefulWidget {
     required this.continuous,
     required this.onModeChanged,
     this.initialAyah,
+    this.initialReciter,
     required this.favorite,
   });
   final QuranSurah surah;
   final bool continuous;
   final ValueChanged<bool> onModeChanged;
   final int? initialAyah;
+  final String? initialReciter;
   final bool favorite;
 
   @override
@@ -598,6 +640,45 @@ class _SurahReaderState extends State<_SurahReader> {
   final _audioKey = GlobalKey<QuranAudioPanelState>();
   int? _activeAyah;
   int? _markedAyah;
+  int? _viewAyah;
+  bool _userScroll = false;
+  final _viewport = GlobalKey();
+
+  void _remember(int ayah, {String? reciter}) {
+    unawaited(
+      QuranResume(
+        surah.number,
+        ayah,
+        reciter: reciter,
+      ).save().catchError((Object _) {}),
+    );
+  }
+
+  bool _readingScroll(ScrollNotification notice) {
+    if (notice.depth != 0 || notice.metrics.axis != Axis.vertical) return false;
+    if (notice is ScrollStartNotification)
+      _userScroll = notice.dragDetails != null;
+    if (notice is ScrollUpdateNotification && notice.dragDetails != null)
+      _userScroll = true;
+    if (notice is ScrollEndNotification && _userScroll) {
+      _userScroll = false;
+      final viewport = _viewport.currentContext?.findRenderObject();
+      if (viewport is! RenderBox || !viewport.hasSize) return false;
+      final top = viewport.localToGlobal(Offset.zero).dy;
+      final bottom = top + viewport.size.height;
+      for (var i = 0; i < _anchors.length; i++) {
+        final marker = _anchors[i].currentContext?.findRenderObject();
+        if (marker is! RenderBox || !marker.hasSize) continue;
+        final y = marker.localToGlobal(Offset.zero).dy;
+        if (y + marker.size.height > top && y < bottom) {
+          _viewAyah = i + 1;
+          _remember(i + 1);
+          break;
+        }
+      }
+    }
+    return false;
+  }
 
   @override
   void initState() {
@@ -610,13 +691,18 @@ class _SurahReaderState extends State<_SurahReader> {
 
   void _jump(int verse) {
     if (!mounted || verse < 1 || verse > _anchors.length) return;
-    final target = _anchors[verse - 1].currentContext;
-    if (target != null) Scrollable.ensureVisible(target, alignment: .16);
+    // Continuous text markers are at the end of each ayah. Anchor to
+    // the preceding marker so the requested ayah begins in view, even
+    // when it is too long for one screen. Cards anchor at their own top.
+    final index = _continuous && verse > 1 ? verse - 2 : verse - 1;
+    final target = _anchors[index].currentContext;
+    if (target != null) Scrollable.ensureVisible(target, alignment: .08);
   }
 
   Future<void> _saveAyah(int ayah) async {
     try {
       await QuranBookmark(surah.number, ayah).save();
+      await QuranResume(surah.number, ayah).save();
       if (!mounted) return;
       setState(() => _markedAyah = ayah);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -634,7 +720,7 @@ class _SurahReaderState extends State<_SurahReader> {
     final value = await showDialog<int>(
       context: context,
       builder: (dialog) {
-        int verse = _activeAyah ?? _markedAyah ?? 1;
+        int verse = _activeAyah ?? _viewAyah ?? _markedAyah ?? 1;
         return StatefulBuilder(
           builder: (ctx, setDialog) => AlertDialog(
             title: Text(save ? 'احفظ موضع القراءة' : 'انتقل إلى آية'),
@@ -670,7 +756,9 @@ class _SurahReaderState extends State<_SurahReader> {
     if (save) {
       await _saveAyah(value);
     } else {
+      _viewAyah = value;
       _jump(value);
+      _remember(value);
       await _audioKey.currentState?.seekAyah(value);
     }
   }
@@ -721,9 +809,15 @@ class _SurahReaderState extends State<_SurahReader> {
                 ),
               ),
               Expanded(
-                child: _continuous
-                    ? _flow(c, first)
-                    : _cards(c, first, hasOpening),
+                child: SizedBox.expand(
+                  key: _viewport,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _readingScroll,
+                    child: _continuous
+                        ? _flow(c, first)
+                        : _cards(c, first, hasOpening),
+                  ),
+                ),
               ),
               LayoutBuilder(
                 builder: (context, constraints) => ConstrainedBox(
@@ -738,6 +832,11 @@ class _SurahReaderState extends State<_SurahReader> {
                       surahName: surah.name,
                       verseCount: surah.verses.length,
                       initialAyah: widget.initialAyah,
+                      initialReciter: QuranReciter.catalog
+                          .where((r) => r.slug == widget.initialReciter)
+                          .firstOrNull,
+                      onListeningAyah: (ayah, reciter) =>
+                          _remember(ayah, reciter: reciter.slug),
                       expanded: _audioExpanded,
                       onToggle: () =>
                           setState(() => _audioExpanded = !_audioExpanded),

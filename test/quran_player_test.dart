@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:instinct_relay/screens/quran_audio_panel.dart';
 import 'package:instinct_relay/services/quran_timings.dart';
+import 'package:instinct_relay/services/quran_audio.dart';
 
 void main() {
   testWidgets(
@@ -38,6 +39,7 @@ void main() {
 
       String? eventChannel;
       int position = 0;
+      var mockDuration = 21708;
       void event(String name, [Object? value]) {
         messenger.handlePlatformMessage(
           eventChannel!,
@@ -67,7 +69,7 @@ void main() {
             );
           }
           if (call.method == 'setSourceUrl') event('audio.onPrepared', true);
-          if (call.method == 'getDuration') return 21708;
+          if (call.method == 'getDuration') return mockDuration;
           if (call.method == 'getCurrentPosition') return position;
           if (call.method == 'seek') {
             position = (call.arguments as Map)['position'] as int;
@@ -79,6 +81,7 @@ void main() {
       }
       final key = GlobalKey<QuranAudioPanelState>();
       final observed = <int?>[];
+      final listening = <(int, String)>[];
       var expanded = true;
       await tester.pumpWidget(
         MaterialApp(
@@ -91,6 +94,9 @@ void main() {
                   surahName: 'الإخلاص',
                   verseCount: 4,
                   initialAyah: 3,
+                  initialReciter: QuranReciter.catalog.first,
+                  onListeningAyah: (ayah, reciter) =>
+                      listening.add((ayah, reciter.slug)),
                   expanded: expanded,
                   onToggle: () => setState(() => expanded = !expanded),
                   onSaveAyah: (_) {},
@@ -147,16 +153,20 @@ void main() {
       await systemCommand('pause', owner + 1);
       await tester.pump();
       expect(find.byTooltip('إيقاف مؤقت'), findsOneWidget);
+      position = 13089;
       await systemCommand('pause', owner);
       await tester.pump();
       expect(find.byTooltip('تشغيل'), findsOneWidget);
       expect((mediaCalls.last.arguments as Map)['playing'], isFalse);
+      expect((mediaCalls.last.arguments as Map)['position'], 13089);
+      expect(listening, [(3, 'mishary-alafasy')]);
       final mediaSeek = systemCommand('seek', owner, 10400);
       await tester.pump();
       await mediaSeek;
       await tester.pump();
       expect(position, 10400);
       expect(observed.last, 2);
+      expect(listening.map((v) => v.$1), [3]);
       await systemCommand('play', owner);
       await tester.pump();
       expect(find.byTooltip('إيقاف مؤقت'), findsOneWidget);
@@ -182,6 +192,16 @@ void main() {
       await systemCommand('stop', owner);
       await tester.pump();
       expect(mediaCalls.last.method, 'clear');
+      expect(listening.map((v) => v.$1), containsAllInOrder([3, 2, 4]));
+      final beforeInvalid = listening.length;
+      mockDuration = 39000;
+      await tester.tap(find.byTooltip('تشغيل'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 235));
+      expect(key.currentState!.canSeekAyah, isFalse);
+      expect(listening, hasLength(beforeInvalid));
+      await systemCommand('stop', owner);
+      await tester.pump();
       expect(find.byTooltip('تشغيل'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
