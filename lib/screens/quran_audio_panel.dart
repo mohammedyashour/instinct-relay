@@ -5,10 +5,16 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 import '../services/quran_audio.dart';
+import '../widgets/quran_design.dart';
 
 class QuranAudioPanel extends StatefulWidget {
-  const QuranAudioPanel({super.key, required this.surah});
+  const QuranAudioPanel({
+    super.key,
+    required this.surah,
+    required this.surahName,
+  });
   final int surah;
+  final String surahName;
 
   @override
   State<QuranAudioPanel> createState() => _QuranAudioPanelState();
@@ -139,82 +145,155 @@ class _QuranAudioPanelState extends State<QuranAudioPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      DropdownButtonFormField<QuranReciter>(
-        isExpanded: true,
-        initialValue: _reciter,
-        decoration: const InputDecoration(labelText: 'القارئ'),
-        items: [
-          for (final reciter in QuranReciter.catalog)
-            DropdownMenuItem(
-              value: reciter,
-              child: Text(reciter.name, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-        onChanged: _busy
-            ? null
-            : (reciter) {
-                if (reciter == null || reciter == _reciter) return;
-                unawaited(
-                  _action(() async {
-                    await _player.stop();
-                    if (!mounted) return;
-                    setState(() {
-                      _reciter = reciter;
-                      _saved = false;
-                    });
-                    await _refreshSaved();
-                  }, 'تعذّر تغيير القارئ.'),
-                );
-              },
-      ),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        children: [
-          FilledButton.icon(
-            onPressed: _busy ? null : _play,
-            icon: Icon(
-              _state == PlayerState.playing
-                  ? Icons.pause_rounded
-                  : Icons.play_arrow_rounded,
-            ),
-            label: Text(_state == PlayerState.playing ? 'إيقاف مؤقت' : 'تشغيل'),
+  Widget build(BuildContext context) {
+    final c = QuranColors(context, deepSurface: true);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+          decoration: BoxDecoration(
+            color: QuranColors.deep,
+            borderRadius: BorderRadius.circular(17),
           ),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : (_saved ? null : _save),
-            icon: Icon(
-              _saved ? Icons.offline_pin_outlined : Icons.download_rounded,
-            ),
-            label: Text(_saved ? 'محفوظة للأوفلاين' : 'تنزيل السورة'),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.headphones_rounded,
+                color: QuranColors.gold,
+                size: 27,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'التلاوة',
+                      style: TextStyle(
+                        color: QuranColors.gold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      widget.surahName,
+                      style: const TextStyle(
+                        fontFamily: 'AmiriQuran',
+                        color: QuranColors.cream,
+                        fontSize: 23,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const QuranOrnament(size: 33),
+            ],
           ),
-          if (_saved)
-            IconButton(
-              tooltip: 'حذف التنزيل',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _busy
-                  ? null
-                  : () => _action(() async {
-                      await _player.stop();
-                      await _store.remove(_reciter, widget.surah);
-                      await _refreshSaved();
-                    }, 'تعذّر حذف التنزيل.'),
-            ),
-        ],
-      ),
-      if (_download != null) ...[
-        const SizedBox(height: 8),
-        LinearProgressIndicator(value: _progress),
-        const Text('جاري تنزيل التلاوة. خلّي الصفحة مفتوحة.'),
-      ],
-      if (_error != null)
-        Text(
-          _error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
         ),
-    ],
-  );
+        const SizedBox(height: 13),
+        DropdownButtonFormField<QuranReciter>(
+          isExpanded: true,
+          dropdownColor: c.paper,
+          iconEnabledColor: QuranColors.gold,
+          style: TextStyle(color: c.ink, fontFamily: 'Cairo', fontSize: 15),
+          initialValue: _reciter,
+          decoration: InputDecoration(
+            labelText: 'القارئ',
+            labelStyle: TextStyle(color: c.secondary),
+            floatingLabelStyle: TextStyle(color: c.secondary),
+            filled: true,
+            fillColor: c.paper,
+          ),
+          items: [
+            for (final reciter in QuranReciter.catalog)
+              DropdownMenuItem(
+                value: reciter,
+                child: Text(reciter.name, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: _busy
+              ? null
+              : (reciter) {
+                  if (reciter == null || reciter == _reciter) return;
+                  unawaited(
+                    _action(() async {
+                      await _player.stop();
+                      if (!mounted) return;
+                      setState(() {
+                        _reciter = reciter;
+                        _saved = false;
+                      });
+                      await _refreshSaved();
+                    }, 'تعذّر تغيير القارئ.'),
+                  );
+                },
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: QuranColors.gold,
+                foregroundColor: QuranColors.deep,
+                textStyle: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: _busy ? null : _play,
+              icon: Icon(
+                _state == PlayerState.playing
+                    ? Icons.pause_rounded
+                    : Icons.play_arrow_rounded,
+              ),
+              label: Text(
+                _state == PlayerState.playing ? 'إيقاف مؤقت' : 'تشغيل',
+              ),
+            ),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: c.ink,
+                side: BorderSide(color: c.rule),
+                textStyle: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: _busy ? null : (_saved ? null : _save),
+              icon: Icon(
+                _saved ? Icons.offline_pin_outlined : Icons.download_rounded,
+              ),
+              label: Text(_saved ? 'محفوظة للأوفلاين' : 'تنزيل السورة'),
+            ),
+            if (_saved)
+              IconButton(
+                tooltip: 'حذف التنزيل',
+                color: QuranColors.gold,
+                icon: const Icon(Icons.delete_outline),
+                onPressed: _busy
+                    ? null
+                    : () => _action(() async {
+                        await _player.stop();
+                        await _store.remove(_reciter, widget.surah);
+                        await _refreshSaved();
+                      }, 'تعذّر حذف التنزيل.'),
+              ),
+          ],
+        ),
+        if (_download != null) ...[
+          const SizedBox(height: 8),
+          LinearProgressIndicator(value: _progress),
+          Text(
+            'جاري تنزيل التلاوة. خلّي الصفحة مفتوحة.',
+            style: TextStyle(color: c.ink),
+          ),
+        ],
+        if (_error != null)
+          Text(_error!, style: const TextStyle(color: Color(0xffffb4aa))),
+      ],
+    );
+  }
 }
