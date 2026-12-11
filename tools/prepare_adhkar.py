@@ -53,6 +53,21 @@ instructions.update({
     40:'زيادة في الثناء بعد الرفع من الركوع؛ ليست خطوة لازمة بعد الذكر السابق.',
     59:'أورده حصن المسلم هنا قبل السلام؛ الحديث يذكر دُبُر كل صلاة.',
 })
+groups.update({26:'istikharah', 29:'sleep', 30:'sleep', 31:'sleep', 32:'witr', 33:'witr'})
+contexts.update({112:'عند التقلّب ليلًا', 113:'عند الفزع في النوم',
+                 114:'عند رؤيا تسرّ أو حلم يكره', 115:'بعد حلم يكره',
+                 116:'قنوت الوتر', 117:'قنوت الوتر', 118:'قنوت الوتر',
+                 119:'بعد السلام من الوتر'})
+instructions.update({
+    74:'بعد ركعتين من غير الفريضة. يُسمّي حاجته عند الإشارة إلى الأمر؛ التوضيح بين المعقوفين ليس من الدعاء.',
+    112:'مما يُقال عند التقلّب في الليل، لا على أنه جزء لازم من أذكار ما قبل النوم.',
+    114:'إن رأى ما يسرّه، لا يحدّث به إلا من يحب. وإن رأى ما يكره، ينفث عن يساره ثلاثًا، ويستعيذ بالله من الشيطان ومن شرّ ما رأى ثلاثًا، ولا يحدّث به أحدًا، ويتحوّل عن جنبه.',
+    115:'وله أن يقوم فيصلّي. لم يُذكر دعاء بلفظ معيّن في هذا البند.',
+    116:'ما بين المعقوفين زيادة من رواية أخرى كما في حصن المسلم.',
+    118:'أورده حصن المسلم من أثر عمر بن الخطاب رضي الله عنه.',
+    119:'يقول الذكر ثلاث مرات، ويرفع صوته ويمدّه في الثالثة. والجملة الأخيرة زيادة في رواية الدارقطني.',
+})
+optional_forms.update({74,116,117,118})
 quran = {4: [(3, 190, 200)], 70: [(112, 1, 4),(113, 1, 5),(114, 1, 6)],
          71: [(2,255,255)], 75: [(2,255,255)], 76: [(112,1,4),(113,1,5),(114,1,6)],
          99: [(112,1,4),(113,1,5),(114,1,6)], 100: [(2,255,255)], 101: [(2,285,286)],
@@ -66,7 +81,7 @@ notes = {
     104:'ذُكرت ثلاث مرات في إحدى الروايات، ولم يثبت العدد عند بعض المحدثين.',
     110:'قراءة سورة السجدة وسورة الملك قبل النوم.',
 }
-variant_labels = {'before-eating':'قبل الأكل','when-forgotten':'إذا نسي التسمية','food':'إذا رزقه الله طعامًا','milk':'إذا شرب لبنًا','outbound':'عند السفر','returning':'عند الرجوع من السفر'}
+variant_labels = {'before-eating':'قبل الأكل','when-forgotten':'إذا نسي التسمية','food':'إذا رزقه الله طعامًا','milk':'إذا شرب لبنًا','outbound':'عند السفر','returning':'عند الرجوع من السفر','religion-life-outcome':'الاستخارة · ديني ومعاشي وعاقبة أمري','immediate-and-later':'الاستخارة · عاجل أمري وآجله'}
 output = {'version':'0.0.5','entries':[]}
 for item in catalogue['entries']:
     chapter = int(item['chapterId'].split('-')[-1])
@@ -106,7 +121,12 @@ for item in catalogue['entries']:
                 assert sep and quote.endswith('﴾')
                 parts[0]['arabic'] = text.rstrip()
                 parts[0]['quranTail'] = [23,14,'فَتَبَارَكَ']
-        assert parts or (no in {24, 26} and instructions.get(no))
+        if no == 74:
+            assert parts[0]['arabic'].count('{{need}}') == 1
+            parts[0]['arabic'] = parts[0]['arabic'].replace('{{need}}', '[يُسمّي حاجته]')
+        if no == 119:
+            assert [p['count'] for p in parts] == [3, None]
+        assert parts or (no in {24, 26, 114, 115} and instructions.get(no))
         for p in parts:
             if 'arabic' in p: assert p['arabic'] and all(c not in p['arabic'] for c in '\u202a\u202b\u202c\u202d\u202e')
         output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':instructions.get(no) or notes.get(no),'variant':prayer_positions.get(chapter) or contexts.get(no) or variant_labels.get(variant['id'])})

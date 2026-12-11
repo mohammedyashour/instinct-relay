@@ -8,7 +8,7 @@ void main() {
     'offline catalogue keeps variants, verified Quran verses and repeats',
     () async {
       final entries = await loadAdhkar();
-      expect(entries, hasLength(124));
+      expect(entries, hasLength(134));
       final morning = adhkarFor(entries, DhikrScope.morning).toList();
       final evening = adhkarFor(entries, DhikrScope.evening).toList();
       expect(morning.map((e) => e.number), isNot(contains(96)));
@@ -53,6 +53,34 @@ void main() {
         'عند السفر',
         'عند الرجوع من السفر',
       ]);
+      final istikharah = adhkarFor(entries, DhikrScope.istikharah).toList();
+      expect(istikharah.map((e) => e.number), [74, 74]);
+      expect(istikharah.map((e) => e.variant).toSet(), hasLength(2));
+      for (final e in istikharah) {
+        expect(e.arabic, contains('[يُسمّي حاجته]'));
+        expect(e.arabic, isNot(contains('{{need}}')));
+        expect(e.optional, isTrue);
+        expect(e.count, isNull);
+      }
+      expect(sleep.where((e) => e.number >= 112).map((e) => e.number), [
+        112,
+        113,
+        114,
+        115,
+      ]);
+      expect(sleep.firstWhere((e) => e.number == 114).note, contains('ثلاثًا'));
+      expect(
+        sleep
+            .where((e) => e.number == 114 || e.number == 115)
+            .every((e) => e.parts.isEmpty),
+        isTrue,
+      );
+      final witr = adhkarFor(entries, DhikrScope.witr).toList();
+      expect(witr.map((e) => e.number), [116, 117, 118, 119]);
+      expect(witr.take(3).every((e) => e.optional), isTrue);
+      expect(witr[2].note, contains('أثر عمر'));
+      expect(witr.last.parts.map((p) => p.count), [3, null]);
+      expect(witr.last.note, contains('رواية الدارقطني'));
       final extra = {
         DhikrScope.clothing: [5, 6, 7, 8, 9],
         DhikrScope.purification: [10, 11, 12, 13, 14, 15],

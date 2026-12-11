@@ -20,6 +20,8 @@ enum DhikrScope {
   mosque,
   adhan,
   inPrayer,
+  istikharah,
+  witr,
 }
 
 class DhikrPart {
@@ -115,9 +117,14 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       }
       parts.add(DhikrPart(arabic, count));
     }
+    const guidanceOnly = {
+      24: DhikrScope.adhan,
+      26: DhikrScope.adhan,
+      114: DhikrScope.sleep,
+      115: DhikrScope.sleep,
+    };
     if (parts.isEmpty &&
-        (scope != DhikrScope.adhan ||
-            !const {24, 26}.contains(n) ||
+        (guidanceOnly[n] != scope ||
             (row['note'] as String?)?.trim().isNotEmpty != true)) {
       throw const FormatException('Missing adhkar parts');
     }
@@ -132,7 +139,7 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       ),
     );
   }
-  if (numbers.length != 115 || result.length != 124)
+  if (numbers.length != 124 || result.length != 134)
     throw const FormatException('Incomplete adhkar');
   return List.unmodifiable(result);
 }
