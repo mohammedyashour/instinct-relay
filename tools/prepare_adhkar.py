@@ -138,6 +138,27 @@ instructions.update({
     186:'في الصيغة المعروضة تكررت العبارة في النص نفسه.',
 })
 optional_forms.update({166,167,169,170,171,176,177})
+social_chapters = {
+    77:('social','تشميت العاطس والردّ'), 78:('social','إذا حمد الله عاطس غير مسلم'),
+    79:('family','الدعاء للمتزوّج'), 80:('family','عند الزواج أو شراء بعير في سياق الحديث'),
+    81:('family','قبل الجماع'), 82:('distress','عند الغضب'), 83:('distress','عند رؤية مبتلى'),
+    84:('social','الاستغفار في المجلس'), 85:('social','كفّارة المجلس'),
+    86:('social','ردّ الدعاء بالمغفرة'), 87:('social','لمن أسدى معروفًا'),
+    88:('faith','الوقاية من فتنة الدجّال'), 89:('social','لمن قال أحبّك في الله'),
+    90:('social','لمن عرض شيئًا من ماله'), 91:('social','لصاحب القرض عند سداده'),
+    92:('faith','عند الخوف من الشرك'), 93:('social','ردّ الدعاء بالبركة'),
+    94:('faith','عند التطيّر'),
+}
+groups.update({c: group for c,(group,_) in social_chapters.items()})
+instructions.update({
+    189:'يُقال هذا الجواب إذا حمد الله بعد عطاسه.',
+    191:'ذكر الحديث هذا الدعاء في سياق الزواج، وذكر في سياقه التاريخي شراء أَمَة، وذكر الدعاء أيضًا عند شراء بعير.',
+    194:'يُقال سرًّا، لا على مسمع من أصابته البلوى.',
+    195:'ورد إحصاء هذا الذكر مائة مرة في مجلس واحد.',
+    199:'ورد حفظ عشر آيات من أول سورة الكهف، وفي رواية من آخرها. ويُستعاذ من فتنة الدجّال بعد التشهّد الأخير؛ انظر أيضًا البندين ٥٥ و٥٦ في «داخل الصلاة».',
+    202:'في أصل الرواية قاله المقترض للمُقرض بعد ردّ القرض، لا عند استلامه.',
+    204:'المعروض ردٌّ بالمفرد. وفي أثر عائشة في حصن المسلم ورد الردّ على جماعة بلفظ الجمع.',
+})
 quran = {4: [(3, 190, 200)], 70: [(112, 1, 4),(113, 1, 5),(114, 1, 6)],
          71: [(2,255,255)], 75: [(2,255,255)], 76: [(112,1,4),(113,1,5),(114,1,6)],
          99: [(112,1,4),(113,1,5),(114,1,6)], 100: [(2,255,255)], 101: [(2,285,286)],
@@ -230,10 +251,16 @@ for item in catalogue['entries']:
                         else 'صيغة تعزية ذكرها بعض أهل العلم، وليست لفظ حديث نبوي.')
         if chapter in weather_chapters:
             assert [p['count'] for p in parts] == ([] if no == 185 else [None])
-        assert parts or (no in {24, 26, 114, 115, 133, 138, 140, 141, 142, 143, 149, 185} and note)
+        if chapter in social_chapters:
+            expected = {188:[None,None,None],195:[100],199:[]}.get(no,[None])
+            assert [p['count'] for p in parts] == expected
+            if no == 188:
+                for part,label in zip(parts, ['العاطس','مَن سمعه','ردّ العاطس']):
+                    part['label'] = label
+        assert parts or (no in {24, 26, 114, 115, 133, 138, 140, 141, 142, 143, 149, 185, 199} and note)
         for p in parts:
             if 'arabic' in p: assert (p['arabic'] or 'quranTail' in p) and all(c not in p['arabic'] for c in '\u202a\u202b\u202c\u202d\u202e')
-        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':note,'variant':weather_chapters.get(chapter,(None,None))[1] or care_variant_labels.get((no,variant['id'])) or care_chapters.get(chapter,(None,None))[1] or prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
+        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':note,'variant':social_chapters.get(chapter,(None,None))[1] or weather_chapters.get(chapter,(None,None))[1] or care_variant_labels.get((no,variant['id'])) or care_chapters.get(chapter,(None,None))[1] or prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
         if no in optional_forms or no == 40:
             output['entries'][-1]['optional'] = True
 output['entries'].sort(key=lambda e:e['number'])

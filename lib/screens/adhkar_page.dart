@@ -180,6 +180,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
                         (DhikrScope.funeral, 'الجنازة والقبور'),
                         (DhikrScope.weather, 'الريح والمطر'),
                         (DhikrScope.fasting, 'الهلال والصيام'),
+                        (DhikrScope.social, 'المجالس والتعامل مع الناس'),
                       ])
                         DropdownMenuItem(
                           value: option.$1,

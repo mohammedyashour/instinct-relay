@@ -8,7 +8,7 @@ void main() {
     'offline catalogue keeps variants, verified Quran verses and repeats',
     () async {
       final entries = await loadAdhkar();
-      expect(entries, hasLength(200));
+      expect(entries, hasLength(218));
       final morning = adhkarFor(entries, DhikrScope.morning).toList();
       final evening = adhkarFor(entries, DhikrScope.evening).toList();
       expect(morning.map((e) => e.number), isNot(contains(96)));
@@ -133,6 +133,26 @@ void main() {
       expect(adhan.last.parts, isEmpty);
       expect(adhan.last.note, contains('لم تُعيّن'));
       final surahs = await loadQuranText();
+      final social = entries
+          .where((e) => e.number >= 188 && e.number <= 205)
+          .toList();
+      expect(social.map((e) => e.number), List.generate(18, (i) => 188 + i));
+      DhikrEntry atSocial(int n) => social.firstWhere((e) => e.number == n);
+      expect(atSocial(188).parts.map((p) => p.label), [
+        'العاطس',
+        'مَن سمعه',
+        'ردّ العاطس',
+      ]);
+      expect(social.where((e) => e.count != null).map((e) => e.number), [195]);
+      expect(atSocial(195).count, 100);
+      expect(atSocial(194).note, contains('سرًّا'));
+      expect(atSocial(199).parts, isEmpty);
+      expect(
+        atSocial(199).note,
+        contains('أول سورة الكهف، وفي رواية من آخرها'),
+      );
+      expect(atSocial(202).note, contains('بعد ردّ القرض'));
+
       final care = entries
           .where((e) => e.number >= 145 && e.number <= 165)
           .toList();
