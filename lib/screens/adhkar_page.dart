@@ -171,6 +171,9 @@ class _AdhkarPageState extends State<AdhkarPage> {
                         (DhikrScope.inPrayer, 'داخل الصلاة'),
                         (DhikrScope.istikharah, 'الاستخارة'),
                         (DhikrScope.witr, 'الوتر'),
+                        (DhikrScope.distress, 'الكرب وتيسير الأمور'),
+                        (DhikrScope.protection, 'الخوف من الأذى'),
+                        (DhikrScope.faith, 'الاستعاذة والاستغفار'),
                       ])
                         DropdownMenuItem(
                           value: option.$1,

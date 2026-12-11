@@ -22,6 +22,9 @@ enum DhikrScope {
   inPrayer,
   istikharah,
   witr,
+  distress,
+  protection,
+  faith,
 }
 
 class DhikrPart {
@@ -107,7 +110,8 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
         final verse = surahs[(tail[0] as int) - 1].verses[(tail[1] as int) - 1];
         final start = verse.indexOf(tail[2] as String);
         if (start < 0) throw const FormatException('Missing Qur’an ending');
-        arabic = '$arabic ﴿${verse.substring(start)}﴾';
+        final excerpt = '﴿${verse.substring(start)}﴾';
+        arabic = arabic.isEmpty ? excerpt : '$arabic $excerpt';
       }
       if (n == 75)
         arabic = 'أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ\n\n$arabic';
@@ -122,6 +126,12 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       26: DhikrScope.adhan,
       114: DhikrScope.sleep,
       115: DhikrScope.sleep,
+      133: DhikrScope.faith,
+      138: DhikrScope.faith,
+      140: DhikrScope.faith,
+      141: DhikrScope.faith,
+      142: DhikrScope.faith,
+      143: DhikrScope.faith,
     };
     if (parts.isEmpty &&
         (guidanceOnly[n] != scope ||
@@ -139,7 +149,7 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       ),
     );
   }
-  if (numbers.length != 124 || result.length != 134)
+  if (numbers.length != 149 || result.length != 159)
     throw const FormatException('Incomplete adhkar');
   return List.unmodifiable(result);
 }

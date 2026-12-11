@@ -68,10 +68,34 @@ instructions.update({
     119:'يقول الذكر ثلاث مرات، ويرفع صوته ويمدّه في الثالثة. والجملة الأخيرة زيادة في رواية الدارقطني.',
 })
 optional_forms.update({74,116,117,118})
+difficulty_chapters = {
+    34:('distress','الهمّ والحزن'), 35:('distress','الكرب'),
+    36:('protection','عند لقاء خصم أو ذي سلطان'), 37:('protection','عند الخوف من ظلم السلطان'),
+    38:('protection','دعاء على العدو في سياق الحديث'), 39:('protection','عند الخوف من أذى قوم'),
+    40:('faith','عند الشك في الإيمان'), 41:('distress','لقضاء الدَّين'),
+    42:('faith','عند الوسوسة في الصلاة أو القراءة'), 43:('distress','عند تعسّر أمر'),
+    44:('faith','عند الوقوع في ذنب'), 45:('faith','للاستعاذة من الشيطان ووسوسته'),
+    46:('distress','عند نزول مكروه'),
+}
+groups.update({c: group for c, (group, _) in difficulty_chapters.items()})
+instructions.update({
+    124:'هذا آخر آية ٨٧ من سورة الأنبياء، بالرسم العثماني كما في المصحف.',
+    128:'هذا آخر آية ١٧٣ من سورة آل عمران، بالرسم العثماني كما في المصحف.',
+    129:'«فلان» في الدعاء موضع ذكر اسم الشخص.',
+    130:'يُذكر الاسم موضع «فلان». أورده حصن المسلم من أثر ابن عباس، وفيه التكرار ثلاثًا.',
+    133:'يستعيذ بالله ويقطع الاسترسال مع الوسوسة. لا يذكر هذا البند صيغة بعينها.',
+    135:'يقرأ الآية الثالثة من سورة الحديد.',
+    138:'يستعيذ بالله عند الوسوسة وينفث عن يساره ثلاثًا. في لفظ مسلم، العدد للنفث ولا تُعيَّن صيغة للاستعاذة.',
+    140:'من أذنب ثم تطهّر وصلّى ركعتين واستغفر الله، جاء في الحديث أن الله يغفر له.',
+    141:'الاستعاذة بالله من الشيطان.',
+    142:'ذكر حصن المسلم الأذان في هذا الباب.',
+    143:'قراءة القرآن والأذكار والأدعية الصحيحة.',
+    144:'في الحديث: يحرص على ما ينفعه ويستعين بالله، وإذا أصابه شيء فلا يسترسل في قول «لو».',
+})
 quran = {4: [(3, 190, 200)], 70: [(112, 1, 4),(113, 1, 5),(114, 1, 6)],
          71: [(2,255,255)], 75: [(2,255,255)], 76: [(112,1,4),(113,1,5),(114,1,6)],
          99: [(112,1,4),(113,1,5),(114,1,6)], 100: [(2,255,255)], 101: [(2,285,286)],
-         110: [(32,1,30),(67,1,30)]}
+         110: [(32,1,30),(67,1,30)], 135: [(57,3,3)]}
 notes = {
     70:'في نسخة حصن المسلم: تُقرأ السور مرةً بعد الظهر والعصر والعشاء، وثلاثًا بعد الفجر والمغرب.',
     72:'بعد صلاتَي الفجر والمغرب.',73:'بعد السلام من صلاة الفجر.',
@@ -126,10 +150,26 @@ for item in catalogue['entries']:
             parts[0]['arabic'] = parts[0]['arabic'].replace('{{need}}', '[يُسمّي حاجته]')
         if no == 119:
             assert [p['count'] for p in parts] == [3, None]
-        assert parts or (no in {24, 26, 114, 115} and instructions.get(no))
+        if chapter in difficulty_chapters:
+            if no == 138:
+                # The Arabic report counts the light spitting, not a fixed phrase.
+                assert [p['count'] for p in parts] == [3]
+                parts = []
+            elif no in {124,128}:
+                assert [p['count'] for p in parts] == [None]
+                tail = [21,87,'لَّآ إِلَٰهَ'] if no == 124 else [3,173,'حَسْبُنَا']
+                parts = [{'arabic':'', 'quranTail':tail, 'count':None}]
+            else:
+                expected = [] if no in {133,140,141,142,143} else [3 if no == 130 else None]
+                assert [p['count'] for p in parts] == expected
+                if no == 136:
+                    text = parts[0]['arabic']
+                    assert text.count('بِفَضْلِكِ') == 1
+                    parts[0]['arabic'] = text.replace('بِفَضْلِكِ', 'بِفَضْلِكَ')
+        assert parts or (no in {24, 26, 114, 115, 133, 138, 140, 141, 142, 143} and instructions.get(no))
         for p in parts:
-            if 'arabic' in p: assert p['arabic'] and all(c not in p['arabic'] for c in '\u202a\u202b\u202c\u202d\u202e')
-        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':instructions.get(no) or notes.get(no),'variant':prayer_positions.get(chapter) or contexts.get(no) or variant_labels.get(variant['id'])})
+            if 'arabic' in p: assert (p['arabic'] or 'quranTail' in p) and all(c not in p['arabic'] for c in '\u202a\u202b\u202c\u202d\u202e')
+        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':instructions.get(no) or notes.get(no),'variant':prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
         if no in optional_forms or no == 40:
             output['entries'][-1]['optional'] = True
 output['entries'].sort(key=lambda e:e['number'])

@@ -8,7 +8,7 @@ void main() {
     'offline catalogue keeps variants, verified Quran verses and repeats',
     () async {
       final entries = await loadAdhkar();
-      expect(entries, hasLength(134));
+      expect(entries, hasLength(159));
       final morning = adhkarFor(entries, DhikrScope.morning).toList();
       final evening = adhkarFor(entries, DhikrScope.evening).toList();
       expect(morning.map((e) => e.number), isNot(contains(96)));
@@ -103,6 +103,31 @@ void main() {
       expect(adhan.last.parts, isEmpty);
       expect(adhan.last.note, contains('لم تُعيّن'));
       final surahs = await loadQuranText();
+      final hardship = entries
+          .where((e) => e.number >= 120 && e.number <= 144)
+          .toList();
+      expect(hardship.map((e) => e.number), List.generate(25, (i) => 120 + i));
+      DhikrEntry difficulty(int n) => hardship.firstWhere((e) => e.number == n);
+      expect(hardship.where((e) => e.count != null).map((e) => e.number), [
+        130,
+      ]);
+      expect(difficulty(130).count, 3);
+      expect(difficulty(130).note, contains('أثر ابن عباس'));
+      expect(difficulty(138).parts, isEmpty);
+      expect(difficulty(138).note, contains('العدد للنفث'));
+      expect(difficulty(136).arabic, contains('بِفَضْلِكَ'));
+      for (final (number, surah, ayah, from) in [
+        (124, 21, 87, 'لَّآ إِلَٰهَ'),
+        (128, 3, 173, 'حَسْبُنَا'),
+      ]) {
+        final ayahText = surahs[surah - 1].verses[ayah - 1];
+        expect(
+          difficulty(number).arabic,
+          '﴿${ayahText.substring(ayahText.indexOf(from))}﴾',
+        );
+      }
+      expect(difficulty(135).arabic, surahs[56].verses[2]);
+
       final inside = adhkarFor(entries, DhikrScope.inPrayer).toList();
       expect(inside.map((e) => e.number), List.generate(39, (i) => 27 + i));
       DhikrEntry at(int n) => inside.firstWhere((e) => e.number == n);
