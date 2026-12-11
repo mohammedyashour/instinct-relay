@@ -13,6 +13,27 @@ morning_counts = {76: 3, 80: 4, 82: 3, 83: 7, 86: 3, 87: 3, 91: 100, 92: 10,
                   93: 100, 94: 3, 96: 100, 97: 3, 98: 10}
 groups = {1: 'waking', 10: 'home', 11: 'home', 25: 'prayer', 27: 'both',
           28: 'sleep', 69: 'food', 70: 'food', 96: 'travel'}
+batch_two = {2:'clothing', 3:'clothing', 4:'clothing', 5:'clothing',
+             6:'purification', 7:'purification', 8:'purification', 9:'purification',
+             12:'mosque', 13:'mosque', 14:'mosque', 15:'adhan'}
+groups.update(batch_two)
+contexts = {5:'عند لبس الثوب', 6:'عند لبس ثوب جديد',
+            7:'لمن لبس ثوبًا جديدًا', 8:'لمن لبس ثوبًا جديدًا', 9:'عند خلع الثوب',
+            10:'قبل دخول الخلاء', 11:'بعد الخروج من الخلاء',
+            12:'قبل الوضوء', 13:'بعد الوضوء', 14:'بعد الوضوء', 15:'بعد الوضوء',
+            19:'عند الذهاب إلى المسجد', 20:'عند دخول المسجد', 21:'عند الخروج من المسجد',
+            22:'أثناء الأذان', 23:'عقب تشهّد المؤذّن',
+            24:'بعد إجابة المؤذّن', 25:'بعد الأذان', 26:'بين الأذان والإقامة'}
+instructions = {
+    19:'جمع حصن المسلم ألفاظًا من روايات عدّة؛ ما بين المعقوفين من الزيادات المذكورة في الكتاب.',
+    20:'يبدأ بالدخول بالرِّجل اليمنى.',
+    21:'يبدأ بالخروج بالرِّجل اليسرى.',
+    22:'يقول مثل ما يقول المؤذّن، إلا عند «حيَّ على الصلاة» و«حيَّ على الفلاح» فيقول ما يلي.',
+    23:'يقول هذا الذكر عقب تشهّد المؤذّن.',
+    24:'يصلّي على النبي ﷺ بعد الفراغ من إجابة المؤذّن.',
+    25:'في حصن المسلم، تظهر الزيادة الأخيرة بين معقوفين لاختلاف الرواية.',
+    26:'يدعو لنفسه بين الأذان والإقامة بما شاء؛ لم تُعيّن هنا صيغة للدعاء.',
+}
 quran = {4: [(3, 190, 200)], 70: [(112, 1, 4),(113, 1, 5),(114, 1, 6)],
          71: [(2,255,255)], 75: [(2,255,255)], 76: [(112,1,4),(113,1,5),(114,1,6)],
          99: [(112,1,4),(113,1,5),(114,1,6)], 100: [(2,255,255)], 101: [(2,285,286)],
@@ -47,10 +68,19 @@ for item in catalogue['entries']:
             # passage with no fixed repeat, unlike this OpenDua field.
             assert [p['count'] for p in parts] == [3,None]
             parts = [{'arabic': '، '.join(p['arabic'] for p in parts), 'count': None}]
-        assert parts
+        if chapter in batch_two:
+            # The Arabic edition distinguishes instruction-only entries from recitations.
+            assert len(parts) == (0 if no in {24, 26} else 1)
+            assert all(p['count'] is None for p in parts)
+            if no == 25:
+                # The pinned data includes this ending without its variant brackets.
+                text, sep, addition = parts[0]['arabic'].rpartition('، ')
+                assert sep and addition.startswith('إِنَّكَ')
+                parts[0]['arabic'] = f'{text}، [{addition}]'
+        assert parts or (no in {24, 26} and instructions.get(no))
         for p in parts:
             if 'arabic' in p: assert p['arabic'] and all(c not in p['arabic'] for c in '\u202a\u202b\u202c\u202d\u202e')
-        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':notes.get(no),'variant':variant_labels.get(variant['id'])})
+        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':instructions.get(no) or notes.get(no),'variant':contexts.get(no) or variant_labels.get(variant['id'])})
 output['entries'].sort(key=lambda e:e['number'])
 Path('assets/adhkar/catalogue.json').write_text(json.dumps(output,ensure_ascii=False,indent=2)+'\n')
 print(len(output['entries']), len({e['number'] for e in output['entries']}))

@@ -164,6 +164,10 @@ class _AdhkarPageState extends State<AdhkarPage> {
                         (DhikrScope.home, 'المنزل'),
                         (DhikrScope.food, 'الطعام'),
                         (DhikrScope.travel, 'السفر'),
+                        (DhikrScope.clothing, 'اللباس'),
+                        (DhikrScope.purification, 'الخلاء والوضوء'),
+                        (DhikrScope.mosque, 'المسجد'),
+                        (DhikrScope.adhan, 'الأذان'),
                       ])
                         DropdownMenuItem(
                           value: option.$1,
