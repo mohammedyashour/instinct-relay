@@ -198,7 +198,7 @@ class _TasbihPageState extends State<TasbihPage> {
                           math.min(
                             bounds.maxWidth - 42,
                             bounds.maxHeight *
-                                (bounds.maxWidth < 350 ? .32 : .46),
+                                (bounds.maxWidth < 350 ? .33 : .46),
                           ),
                         )
                         .clamp(130.0, 262.0)
@@ -232,22 +232,43 @@ class _TasbihPageState extends State<TasbihPage> {
                                         ),
                                       ),
                                       const SizedBox(height: 4),
-                                      Wrap(
-                                        spacing: 5,
-                                        runSpacing: 5,
-                                        children: [
-                                          for (
-                                            var i = 0;
-                                            i < _phrases.length;
-                                            i++
-                                          )
-                                            _Choice(
-                                              label: _phrases[i],
-                                              selected: _phrase == i,
-                                              onTap: () =>
-                                                  _change(() => _phrase = i),
-                                            ),
-                                        ],
+                                      LayoutBuilder(
+                                        builder: (context, chipBounds) {
+                                          const gap = 6.0;
+                                          final columns =
+                                              chipBounds.maxWidth < 300 ||
+                                                  MediaQuery.textScalerOf(
+                                                        context,
+                                                      ).scale(12) >
+                                                      14
+                                              ? 2
+                                              : 4;
+                                          final itemWidth =
+                                              (chipBounds.maxWidth -
+                                                  (columns - 1) * gap) /
+                                              columns;
+                                          return Wrap(
+                                            spacing: gap,
+                                            runSpacing: gap,
+                                            children: [
+                                              for (
+                                                var i = 0;
+                                                i < _phrases.length;
+                                                i++
+                                              )
+                                                SizedBox(
+                                                  width: itemWidth,
+                                                  child: _Choice(
+                                                    label: _phrases[i],
+                                                    selected: _phrase == i,
+                                                    onTap: () => _change(
+                                                      () => _phrase = i,
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          );
+                                        },
                                       ),
                                     ],
                                   ),
@@ -259,9 +280,13 @@ class _TasbihPageState extends State<TasbihPage> {
                                 child: Text(
                                   reached ? 'تمّ بلوغ الهدف' : 'الذكر الحالي',
                                   style: _style(
-                                    c.palette.isDark
-                                        ? const Color(0xff9cdfc7)
-                                        : quranEmerald,
+                                    reached
+                                        ? (c.palette.isDark
+                                              ? const Color(0xffefd08b)
+                                              : const Color(0xff805917))
+                                        : (c.palette.isDark
+                                              ? const Color(0xff9cdfc7)
+                                              : quranEmerald),
                                     12,
                                     FontWeight.w800,
                                   ),
@@ -416,6 +441,7 @@ class _Choice extends StatelessWidget {
               heightFactor: 1,
               child: Text(
                 label,
+                textAlign: TextAlign.center,
                 style: _style(
                   selected ? Colors.white : c.ink,
                   12,
@@ -454,11 +480,16 @@ class _Dial extends StatelessWidget {
               painter: _Beads(
                 (count / target).clamp(0.0, 1.0),
                 c.palette.isDark ? c.rule : const Color(0xffb9dcce),
+                count >= target
+                    ? (c.palette.isDark
+                          ? const Color(0xffd6ab5c)
+                          : const Color(0xff9a742e))
+                    : quranEmeraldLight,
               ),
             ),
           ),
           Padding(
-            padding: EdgeInsets.all(size * .103),
+            padding: EdgeInsets.all(size * .085),
             child: Semantics(
               button: true,
               label: 'زد العدّاد',
@@ -505,7 +536,7 @@ class _Dial extends StatelessWidget {
                             'من ${_digits(target)}',
                             style: _style(
                               const Color(0xffc2f0e0),
-                              size * .055,
+                              math.max(12, size * .055),
                               FontWeight.w700,
                             ),
                           ),
@@ -530,9 +561,9 @@ class _Dial extends StatelessWidget {
 }
 
 class _Beads extends CustomPainter {
-  const _Beads(this.progress, this.track);
+  const _Beads(this.progress, this.track, this.fill);
   final double progress;
-  final Color track;
+  final Color track, fill;
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
@@ -552,12 +583,14 @@ class _Beads extends CustomPainter {
       canvas.drawCircle(
         point,
         i == 0 ? 4.7 : 3.0,
-        Paint()..color = filled ? quranEmeraldLight : track,
+        Paint()..color = filled ? fill : track,
       );
     }
   }
 
   @override
   bool shouldRepaint(covariant _Beads oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.track != track;
+      oldDelegate.progress != progress ||
+      oldDelegate.track != track ||
+      oldDelegate.fill != fill;
 }

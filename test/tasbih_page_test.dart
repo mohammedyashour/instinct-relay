@@ -27,6 +27,53 @@ void main() {
       final dial = find.bySemanticsLabel('زد العدّاد');
       await open();
       expect(dial.hitTestable(), findsOneWidget);
+      final dialSize = tester.getSize(dial);
+      expect(dialSize.width, greaterThanOrEqualTo(120));
+      expect(dialSize.height, greaterThanOrEqualTo(120));
+      expect(
+        tester
+            .getTopLeft(
+              find
+                  .ancestor(
+                    of: find.text('سبحان الله').first,
+                    matching: find.byType(InkWell),
+                  )
+                  .first,
+            )
+            .dy,
+        tester
+            .getTopLeft(
+              find
+                  .ancestor(
+                    of: find.text('الحمد لله').first,
+                    matching: find.byType(InkWell),
+                  )
+                  .first,
+            )
+            .dy,
+      );
+      expect(
+        tester
+            .getTopLeft(
+              find
+                  .ancestor(
+                    of: find.text('الله أكبر').first,
+                    matching: find.byType(InkWell),
+                  )
+                  .first,
+            )
+            .dy,
+        tester
+            .getTopLeft(
+              find
+                  .ancestor(
+                    of: find.text('أستغفر الله').first,
+                    matching: find.byType(InkWell),
+                  )
+                  .first,
+            )
+            .dy,
+      );
       await tester.tap(find.byTooltip('إيقاف الاهتزاز'));
       await tester.tap(dial);
       await tester.tap(dial);
