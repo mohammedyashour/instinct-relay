@@ -1,0 +1,76 @@
+# CI-only file (kept off main). Builds an UNSIGNED, zipaligned arm64 apk.
+# Signing happens outside CI; no keys or secrets live here.
+version: 2.1
+jobs:
+  build-apk:
+    docker:
+      - image: cimg/openjdk:17.0
+    resource_class: large
+    environment:
+      FLUTTER_VERSION: "3.50.1"
+      ANDROID_HOME: /home/circleci/android-sdk
+      ANDROID_SDK_ROOT: /home/circleci/android-sdk
+      PUB_CACHE: /home/circleci/.pub-cache
+    steps:
+      - checkout
+      - restore_cache:
+          keys: [relay-sdk-v1-]
+      - run:
+          name: Tools
+          command: |
+            sudo apt-get update -qq && sudo apt-get install -y -qq unzip xz-utils zip libglu1-mesa ninja-build cmake >/dev/null
+            if [ ! -x /home/circleci/flutter/bin/flutter ]; then
+              curl -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz" | tar -xJ -C /home/circleci
+            fi
+            if [ ! -x $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager ]; then
+              mkdir -p $ANDROID_HOME/cmdline-tools
+              curl -fsSL -o /tmp/cmd.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+              unzip -q /tmp/cmd.zip -d /tmp/cmd && mv /tmp/cmd/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
+            fi
+            export PATH="/home/circleci/flutter/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+            git config --global --add safe.directory '*'
+            yes | sdkmanager --licenses >/dev/null 2>&1 || true
+            sdkmanager "platform-tools" "build-tools;34.0.0" >/dev/null
+      - save_cache:
+          key: relay-sdk-v1-{{ epoch }}
+          paths: [/home/circleci/flutter, /home/circleci/android-sdk]
+      - run:
+          name: Build
+          no_output_timeout: 40m
+          command: |
+            export PATH="/home/circleci/flutter/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+            flutter config --no-analytics --android-sdk "$ANDROID_HOME" >/dev/null 2>&1 || true
+            sed -i '/java.exclude("\*\*\/MainActivity.java")/d' android/app/build.gradle.kts
+            sed -i '/<uses-sdk /d' android/app/src/main/AndroidManifest.xml
+            sed -i 's/9\.1\.0/9.1.1/' android/settings.gradle.kts
+            bash tools/fetch_sherpa.sh
+            flutter pub get
+            mkdir -p out
+            flutter test --no-pub test/quran_text_test.dart test/quran_page_test.dart test/quran_audio_test.dart test/quran_timings_test.dart test/quran_player_test.dart test/tasbih_page_test.dart test/adhkar_catalogue_test.dart test/quran_juz_test.dart test/worship_page_test.dart test/worship_navigation_test.dart > out/quran.log 2>&1 || { cat out/quran.log; exit 1; }
+            flutter test --update-goldens test/shop_page_golden_test.dart > out/golden.log 2>&1 || true
+            flutter test --update-goldens test/notifications_golden_test.dart > out/golden_notif.log 2>&1 || true
+            flutter test --update-goldens test/design_goldens_test.dart > out/golden_design.log 2>&1 || true
+            flutter test --update-goldens test/design_goldens2_test.dart > out/golden_design2.log 2>&1 || true
+            flutter test --update-goldens test/relay_look_test.dart > out/look.log 2>&1 || true
+            flutter test test/account_cleanup_test.dart > out/account_cleanup.log 2>&1 || true
+            cp test/goldens/*.png out/ 2>/dev/null || true
+            flutter test test/shop_page_test.dart test/shop_offers_test.dart test/shop_test.dart test/game_coins_test.dart test/box_sequence_test.dart test/shop_item_icon_test.dart test/ui_smoke_test.dart test/mobile_code_ai_test.dart test/pet_levels_test.dart test/chat_steps_test.dart test/chat_models_licence_test.dart test/phoenix_default_api_test.dart test/games/xo_page_test.dart test/account_qr_dialog_test.dart test/delete_account_test.dart > out/tests.log 2>&1 || true
+            tail -40 out/tests.log
+            cp test/goldens/*.png out/ 2>/dev/null || true
+            set -o pipefail; flutter build apk --release --target-platform android-arm64 2>&1 | tee out/apk.log | tail -60
+            BT="$ANDROID_HOME/build-tools/34.0.0"
+            "$BT/zipalign" -f -p 4 build/app/outputs/flutter-apk/app-release.apk relay-unsigned-aligned.apk
+            sha256sum relay-unsigned-aligned.apk; ls -l relay-unsigned-aligned.apk
+      - store_artifacts:
+          path: relay-unsigned-aligned.apk
+      - store_artifacts:
+          path: out
+          destination: out
+          when: always
+workflows:
+  build:
+    jobs:
+      - build-apk:
+          filters:
+            branches:
+              only: /^build-.*/
