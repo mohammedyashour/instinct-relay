@@ -25,10 +25,15 @@ enum DhikrScope {
   distress,
   protection,
   faith,
+  family,
+  illness,
+  bereavement,
+  funeral,
 }
 
 class DhikrPart {
-  const DhikrPart(this.arabic, this.count);
+  const DhikrPart(this.arabic, this.count, [this.label]);
+  final String? label;
   final String arabic;
   final int? count;
 }
@@ -119,7 +124,7 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
           (count != null && (count < 1 || count > 100))) {
         throw const FormatException('Invalid adhkar text/repeat');
       }
-      parts.add(DhikrPart(arabic, count));
+      parts.add(DhikrPart(arabic, count, part['label'] as String?));
     }
     const guidanceOnly = {
       24: DhikrScope.adhan,
@@ -132,6 +137,7 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       141: DhikrScope.faith,
       142: DhikrScope.faith,
       143: DhikrScope.faith,
+      149: DhikrScope.illness,
     };
     if (parts.isEmpty &&
         (guidanceOnly[n] != scope ||
@@ -149,7 +155,7 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       ),
     );
   }
-  if (numbers.length != 149 || result.length != 159)
+  if (numbers.length != 170 || result.length != 182)
     throw const FormatException('Incomplete adhkar');
   return List.unmodifiable(result);
 }

@@ -92,6 +92,34 @@ instructions.update({
     143:'قراءة القرآن والأذكار والأدعية الصحيحة.',
     144:'في الحديث: يحرص على ما ينفعه ويستعين بالله، وإذا أصابه شيء فلا يسترسل في قول «لو».',
 })
+care_chapters = {
+    47:('family','التهنئة بالمولود والردّ عليها'), 48:('family','التعويذ للصغار'),
+    49:('illness','عند زيارة المريض'), 50:('illness','فضل زيارة المريض'),
+    51:('illness','عند اشتداد المرض ودنو الأجل'), 52:('bereavement','تلقين المحتضر'),
+    53:('bereavement','عند المصيبة'), 54:('bereavement','عند إغماض الميت'),
+    55:('funeral','الدعاء للميت في صلاة الجنازة'), 56:('funeral','الدعاء للطفل في صلاة الجنازة'),
+    57:('bereavement','التعزية'), 58:('funeral','عند وضع الميت في القبر'),
+    59:('funeral','بعد الدفن'), 60:('funeral','عند زيارة القبور'),
+}
+groups.update({c: group for c,(group,_) in care_chapters.items()})
+care_variant_labels = {
+    (160,'primary'):'الجنازة على طفل · صيغة قصيرة', (160,'alternative'):'الجنازة على طفل · صيغة أخرى',
+    (162,'primary'):'التعزية · لفظ الحديث', (162,'alternative'):'التعزية · صيغة عن بعض أهل العلم',
+}
+instructions.update({
+    145:'تهنئة وردّ ذكرهما أهل العلم، وليسا هنا لفظ حديث نبوي. يبدأ المهنّئ بالدعاء الأول، ويجيبه المهنَّأ بالثاني.',
+    146:'اللفظ بالمثنّى كما ورد في الدعاء للحسن والحسين رضي الله عنهما.',
+    148:'في الحديث: عند عيادة مريض لم يحضر أجله، يقول الدعاء سبع مرات.',
+    149:'في الحديث بيان فضل عيادة المريض: يُغمر العائد بالرحمة، ويصلّي عليه سبعون ألف مَلَك إلى المساء أو الصباح بحسب وقت الزيارة. هذا خبر عن الفضل، وليس دعاءً للقراءة.',
+    151:'مما قالت عائشة رضي الله عنها إن النبي ﷺ قاله في مرض وفاته.',
+    153:'يُلقَّن المحتضر برفق كلمة التوحيد.',
+    154:'تبدأ الصيغة بآخر آية ١٥٦ من سورة البقرة، ثم الدعاء كما في الحديث.',
+    155:'يُذكر اسم المتوفّى موضع «فلان»؛ جاء في الحديث اسم أبي سلمة.',
+    158:'يُذكر اسم المتوفّى موضع «فلان».',
+    161:'ذكره حصن المسلم عن الحسن البصري.',
+    164:'في الحديث: يُستغفر للميت ويُسأل له الثبات بعد دفنه. المعروض مثال للدعاء، لا لفظٌ لازم.',
+})
+optional_forms.update({156,157,158,159,160,161,162})
 quran = {4: [(3, 190, 200)], 70: [(112, 1, 4),(113, 1, 5),(114, 1, 6)],
          71: [(2,255,255)], 75: [(2,255,255)], 76: [(112,1,4),(113,1,5),(114,1,6)],
          99: [(112,1,4),(113,1,5),(114,1,6)], 100: [(2,255,255)], 101: [(2,285,286)],
@@ -113,7 +141,7 @@ for item in catalogue['entries']:
     no = int(item['sourceReference'])
     variants = item.get('variations', [{'id':'standard','steps':item.get('steps', [])}])
     for variant in variants:
-        assert variant['id'] in {'standard','morning','evening',*variant_labels}
+        assert variant['id'] in {'standard','morning','evening',*variant_labels} or (no, variant['id']) in care_variant_labels
         scope = scopes.get(no, groups[chapter]) if variant['id'] not in {'morning','evening'} else variant['id']
         items = [i for s in variant['steps'] if s['type']=='recitation' for i in s['items']]
         parts = [{'arabic':i['dua']['arabic'],'count':i.get('times')} for i in items]
@@ -166,10 +194,26 @@ for item in catalogue['entries']:
                     text = parts[0]['arabic']
                     assert text.count('بِفَضْلِكِ') == 1
                     parts[0]['arabic'] = text.replace('بِفَضْلِكِ', 'بِفَضْلِكَ')
-        assert parts or (no in {24, 26, 114, 115, 133, 138, 140, 141, 142, 143} and instructions.get(no))
+        note = instructions.get(no) or notes.get(no)
+        if chapter in care_chapters:
+            assert [p['count'] for p in parts] == ({145:[None,None], 148:[7], 149:[]}.get(no, [None]))
+            if no == 145:
+                parts[0]['label'] = 'المهنّئ'
+                parts[1]['label'] = 'ردّ المهنَّأ'
+            if no == 154:
+                prefix, sep, prayer = parts[0]['arabic'].partition('، ')
+                assert sep and prayer.startswith('اللَّهُمَّ')
+                parts = [{'arabic':'', 'quranTail':[2,156,'إِنَّا لِلَّهِ'], 'count':None}, {'arabic':prayer, 'count':None}]
+            if no == 155:
+                assert parts[0]['arabic'].count('لِـ{{deceasedName}}') == 1
+                parts[0]['arabic'] = parts[0]['arabic'].replace('لِـ{{deceasedName}}','لِفُلَانٍ')
+            if no == 162:
+                note = ('اللفظ الأخير خطاب لمؤنث؛ يُراعى المخاطَب عند التعزية.' if variant['id']=='primary'
+                        else 'صيغة تعزية ذكرها بعض أهل العلم، وليست لفظ حديث نبوي.')
+        assert parts or (no in {24, 26, 114, 115, 133, 138, 140, 141, 142, 143, 149} and note)
         for p in parts:
             if 'arabic' in p: assert (p['arabic'] or 'quranTail' in p) and all(c not in p['arabic'] for c in '\u202a\u202b\u202c\u202d\u202e')
-        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':instructions.get(no) or notes.get(no),'variant':prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
+        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':note,'variant':care_variant_labels.get((no,variant['id'])) or care_chapters.get(chapter,(None,None))[1] or prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
         if no in optional_forms or no == 40:
             output['entries'][-1]['optional'] = True
 output['entries'].sort(key=lambda e:e['number'])

@@ -174,6 +174,10 @@ class _AdhkarPageState extends State<AdhkarPage> {
                         (DhikrScope.distress, 'الكرب وتيسير الأمور'),
                         (DhikrScope.protection, 'الخوف من الأذى'),
                         (DhikrScope.faith, 'الاستعاذة والاستغفار'),
+                        (DhikrScope.family, 'المولود والأطفال'),
+                        (DhikrScope.illness, 'المرض والعيادة'),
+                        (DhikrScope.bereavement, 'المصيبة والتعزية'),
+                        (DhikrScope.funeral, 'الجنازة والقبور'),
                       ])
                         DropdownMenuItem(
                           value: option.$1,
@@ -292,6 +296,11 @@ class _AdhkarPageState extends State<AdhkarPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 8),
+        if (part.label case final label?)
+          Text(
+            label,
+            style: TextStyle(color: c.secondary, fontWeight: FontWeight.w800),
+          ),
         SelectableText(
           part.arabic,
           textDirection: TextDirection.rtl,

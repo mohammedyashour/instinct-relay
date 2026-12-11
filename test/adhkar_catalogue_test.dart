@@ -8,7 +8,7 @@ void main() {
     'offline catalogue keeps variants, verified Quran verses and repeats',
     () async {
       final entries = await loadAdhkar();
-      expect(entries, hasLength(159));
+      expect(entries, hasLength(182));
       final morning = adhkarFor(entries, DhikrScope.morning).toList();
       final evening = adhkarFor(entries, DhikrScope.evening).toList();
       expect(morning.map((e) => e.number), isNot(contains(96)));
@@ -103,6 +103,40 @@ void main() {
       expect(adhan.last.parts, isEmpty);
       expect(adhan.last.note, contains('لم تُعيّن'));
       final surahs = await loadQuranText();
+      final care = entries
+          .where((e) => e.number >= 145 && e.number <= 165)
+          .toList();
+      expect(
+        care.map((e) => e.number).toSet(),
+        List.generate(21, (i) => 145 + i).toSet(),
+      );
+      DhikrEntry caring(int n) => care.firstWhere((e) => e.number == n);
+      expect(caring(145).parts.map((p) => p.label), [
+        'المهنّئ',
+        'ردّ المهنَّأ',
+      ]);
+      expect(care.where((e) => e.count != null).map((e) => e.number), [148]);
+      expect(caring(148).count, 7);
+      expect(caring(149).parts, isEmpty);
+      final ayah = surahs[1].verses[155];
+      expect(
+        caring(154).parts.first.arabic,
+        '﴿${ayah.substring(ayah.indexOf('إِنَّا لِلَّهِ'))}﴾',
+      );
+      expect(caring(155).arabic, contains('لِفُلَانٍ'));
+      expect(caring(155).arabic, isNot(contains('{{')));
+      for (final number in [160, 162]) {
+        expect(
+          care.where((e) => e.number == number).map((e) => e.variant).toSet(),
+          hasLength(2),
+        );
+      }
+      expect(
+        care.lastWhere((e) => e.number == 162).note,
+        contains('ليست لفظ حديث'),
+      );
+      expect(caring(164).note, contains('لا لفظٌ لازم'));
+
       final hardship = entries
           .where((e) => e.number >= 120 && e.number <= 144)
           .toList();
