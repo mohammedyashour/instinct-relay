@@ -17,7 +17,7 @@ class QuranPage extends StatefulWidget {
 class _QuranPageState extends State<QuranPage> {
   late final Future<List<QuranSurah>> _text = loadQuranText();
   String _query = '';
-  bool _continuous = false;
+  bool _continuous = true;
 
   Future<void> _credits() => showDialog<void>(
     context: context,

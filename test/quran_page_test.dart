@@ -31,11 +31,6 @@ void main() {
     expect(find.byType(ListTile), findsOneWidget);
     await tester.tap(find.byType(ListTile));
     await tester.pumpAndSettle();
-    expect(find.text('آية ١'), findsOneWidget);
-    expect(find.byKey(const Key('quran-opening')), findsOneWidget);
-    expect(find.textContaining('قُلْ هُوَ'), findsOneWidget);
-    await tester.tap(find.text('قراءة متصلة'));
-    await tester.pumpAndSettle();
     final flow = tester.widget<Text>(
       find.byKey(const Key('quran-continuous-text')),
     );
@@ -45,6 +40,11 @@ void main() {
     await tester.tap(find.text('آية آية'));
     await tester.pumpAndSettle();
     expect(find.text('آية ١'), findsOneWidget);
+    expect(find.textContaining('قُلْ هُوَ'), findsOneWidget);
+    await tester.tap(find.text('قراءة متصلة'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('quran-continuous-text')), findsOneWidget);
+    expect(find.text('آية ١'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
