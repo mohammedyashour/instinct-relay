@@ -107,6 +107,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(position, 12960);
+      expect(find.text('0:21'), findsOneWidget);
+      expect(find.text('0:12'), findsOneWidget);
       expect(key.currentState!.canSeekAyah, isTrue);
       expect(observed, contains(3));
       final seek = key.currentState!.seekAyah(4);
@@ -117,7 +119,7 @@ void main() {
       await tester.pump();
       expect(calls.where((c) => c.method == 'create'), hasLength(1));
       expect(find.byTooltip('إيقاف مؤقت'), findsOneWidget);
-      expect(find.byTooltip('سرعة التلاوة'), findsNothing);
+      expect(find.byTooltip('سرعة التلاوة'), findsOneWidget);
       await tester.tap(find.byTooltip('خيارات التلاوة'));
       await tester.pump();
       await tester.tap(find.byTooltip('سرعة التلاوة'));

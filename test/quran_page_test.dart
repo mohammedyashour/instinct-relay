@@ -58,7 +58,7 @@ void main() {
     expect(flow.textSpan!.toPlainText(), contains('قُلْ هُوَ'));
     expect(find.text('آية ١'), findsNothing);
     expect(find.byKey(const Key('quran-opening')), findsOneWidget);
-    await tester.tap(find.text('آية آية'));
+    await tester.tap(find.text('آية بآية'));
     await tester.pumpAndSettle();
     expect(find.text('آية ١'), findsOneWidget);
     expect(find.textContaining('قُلْ هُوَ'), findsOneWidget);
@@ -66,6 +66,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('quran-continuous-text')), findsOneWidget);
     expect(find.text('آية ١'), findsNothing);
+    expect(find.text('—:—'), findsOneWidget);
+    await tester.tap(find.byTooltip('أضف للمفضلة'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('إزالة من المفضلة'), findsOneWidget);
     await tester.tap(find.byTooltip('خيارات التلاوة'));
     await tester.pumpAndSettle();
     expect(find.text('تنزيل السورة'), findsOneWidget);
@@ -77,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('فهرس السور'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('quran-continue')));
     await tester.pumpAndSettle();

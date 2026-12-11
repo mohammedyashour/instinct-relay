@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../services/quran_audio.dart';
 import '../services/quran_timings.dart';
 import '../widgets/quran_design.dart';
+import '../widgets/quran_reader_chrome.dart';
 
 class QuranAudioPanel extends StatefulWidget {
   const QuranAudioPanel({
@@ -41,6 +42,9 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
   QuranReciter _reciter = QuranReciter.catalog.first;
   StreamSubscription<PlayerState>? _subscription;
   StreamSubscription<Duration>? _position;
+  StreamSubscription<Duration>? _durationEvents;
+  Duration _elapsed = Duration.zero;
+  Duration? _total;
   bool _durationVerified = false;
   bool _played = false;
   QuranTimedTrack? _track;
@@ -60,12 +64,23 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
       if (!mounted) return;
       setState(() => _state = state);
       if (state == PlayerState.completed || state == PlayerState.stopped) {
-        setState(() => _durationVerified = false);
+        setState(() {
+          _durationVerified = false;
+          if (state == PlayerState.stopped) {
+            _elapsed = Duration.zero;
+            _total = null;
+          }
+        });
         _updateAyah(null);
       }
     });
     _position = _player.onPositionChanged.listen((time) {
-      if (mounted) _updateAyah(_durationVerified ? _track?.at(time) : null);
+      if (!mounted) return;
+      if (_elapsed.inSeconds != time.inSeconds) setState(() => _elapsed = time);
+      _updateAyah(_durationVerified ? _track?.at(time) : null);
+    });
+    _durationEvents = _player.onDurationChanged.listen((d) {
+      if (mounted && d > Duration.zero) setState(() => _total = d);
     });
     unawaited(_refreshSaved());
   }
@@ -130,13 +145,22 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
             ),
     );
     if (!mounted) return;
-    final duration = track != null ? await _player.getDuration() : null;
+    Duration? duration;
+    try {
+      duration = await _player.getDuration();
+    } catch (_) {
+      /* Unknown duration remains unlabelled. */
+    }
     if (!mounted) return;
     final verified =
         duration != null &&
         track != null &&
         (duration.inMilliseconds - track.durationMs).abs() <= 1000;
-    setState(() => _durationVerified = verified);
+    setState(() {
+      _durationVerified = verified;
+      _total = duration;
+      _elapsed = Duration.zero;
+    });
     final position = ayah != null && verified ? track.startOf(ayah) : null;
     if (position != null) await _player.seek(position);
     if (!mounted) return;
@@ -233,6 +257,7 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
     _download?.close(force: true);
     unawaited(_subscription?.cancel());
     unawaited(_position?.cancel());
+    unawaited(_durationEvents?.cancel());
     unawaited(_player.dispose());
     super.dispose();
   }
@@ -243,148 +268,64 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            IconButton(
-              tooltip: _state == PlayerState.playing ? 'إيقاف مؤقت' : 'تشغيل',
-              onPressed: _busy ? null : _play,
-              icon: Icon(
-                _state == PlayerState.playing
-                    ? Icons.pause_circle_filled
-                    : Icons.play_circle_fill,
-                size: 31,
-                color: c.palette.emerald,
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _reciter.name,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c.ink, fontWeight: FontWeight.w800),
-                  ),
-                  Text(
-                    _ayah != null ? 'الآية $_ayah' : 'تلاوة السورة',
-                    style: TextStyle(color: c.secondary, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            if (_ayah != null)
-              IconButton(
-                tooltip: 'احفظ الآية الحالية',
-                onPressed: () => widget.onSaveAyah(_ayah!),
-                icon: const Icon(Icons.bookmark_add_outlined),
-              ),
-            IconButton(
-              tooltip: widget.expanded ? 'طي أدوات التلاوة' : 'خيارات التلاوة',
-              onPressed: widget.onToggle,
-              icon: Icon(widget.expanded ? Icons.expand_more : Icons.tune),
-            ),
-          ],
+        QuranPlaybackCard(
+          reciter: _reciter.name,
+          ayah: _ayah,
+          playing: _state == PlayerState.playing,
+          busy: _busy,
+          elapsed: _elapsed,
+          total: _total,
+          expanded: widget.expanded,
+          onToggle: widget.onToggle,
+          onPlay: _play,
+          onBookmark: _ayah != null ? () => widget.onSaveAyah(_ayah!) : null,
         ),
         if (widget.expanded) ...[
-          DropdownButtonFormField<QuranReciter>(
-            isExpanded: true,
-            dropdownColor: c.paper,
-            iconEnabledColor: c.gold,
-            style: TextStyle(color: c.ink, fontFamily: 'Cairo', fontSize: 15),
-            initialValue: _reciter,
-            decoration: InputDecoration(
-              labelText: 'القارئ',
-              labelStyle: TextStyle(color: c.secondary),
-              floatingLabelStyle: TextStyle(color: c.secondary),
-              filled: true,
-              fillColor: c.paper,
-            ),
-            items: [
-              for (final reciter in QuranReciter.catalog)
-                DropdownMenuItem(
-                  value: reciter,
-                  child: Text(reciter.name, overflow: TextOverflow.ellipsis),
-                ),
-            ],
-            onChanged: _busy
-                ? null
-                : (reciter) {
-                    if (reciter == null || reciter == _reciter) return;
-                    unawaited(
-                      _action(() async {
-                        final wasPlaying = _state == PlayerState.playing;
-                        final previousAyah = _ayah;
-                        await _player.stop();
-                        if (!mounted) return;
-                        _updateAyah(null);
-                        setState(() {
-                          _reciter = reciter;
-                          _track = null;
-                          _saved = false;
-                        });
-                        await _refreshSaved();
-                        if (wasPlaying && mounted)
-                          await _start(ayah: previousAyah);
-                      }, 'تعذّر تغيير القارئ.'),
-                    );
-                  },
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              PopupMenuButton<double>(
-                enabled: !_busy,
-                tooltip: 'سرعة التلاوة',
-                initialValue: _speed,
-                onSelected: (v) => _action(() async {
-                  if (_state == PlayerState.playing ||
-                      _state == PlayerState.paused)
-                    await _player.setPlaybackRate(v);
-                  if (mounted) setState(() => _speed = v);
-                }, 'تعذّر ضبط سرعة التلاوة.'),
-                itemBuilder: (_) => [
-                  for (final v in [0.75, 1.0, 1.25, 1.5])
-                    PopupMenuItem(
-                      value: v,
-                      child: Text('${v}×', textDirection: TextDirection.ltr),
-                    ),
-                ],
-                child: Chip(
-                  label: Text('${_speed}×', textDirection: TextDirection.ltr),
-                  avatar: const Icon(Icons.speed, size: 18),
-                ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: DropdownButtonFormField<QuranReciter>(
+              isExpanded: true,
+              dropdownColor: c.paper,
+              iconEnabledColor: c.gold,
+              style: TextStyle(color: c.ink, fontFamily: 'Cairo', fontSize: 15),
+              initialValue: _reciter,
+              decoration: InputDecoration(
+                labelText: 'القارئ',
+                labelStyle: TextStyle(color: c.secondary),
+                floatingLabelStyle: TextStyle(color: c.secondary),
+                filled: true,
+                fillColor: c.paper,
               ),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: c.ink,
-                  side: BorderSide(color: c.rule),
-                  textStyle: const TextStyle(
-                    fontFamily: 'Cairo',
-                    fontWeight: FontWeight.w700,
+              items: [
+                for (final reciter in QuranReciter.catalog)
+                  DropdownMenuItem(
+                    value: reciter,
+                    child: Text(reciter.name, overflow: TextOverflow.ellipsis),
                   ),
-                ),
-                onPressed: _busy ? null : (_saved ? null : _save),
-                icon: Icon(
-                  _saved ? Icons.offline_pin_outlined : Icons.download_rounded,
-                ),
-                label: Text(_saved ? 'محفوظة للأوفلاين' : 'تنزيل السورة'),
-              ),
-              if (_saved)
-                IconButton(
-                  tooltip: 'حذف التنزيل',
-                  color: c.gold,
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: _busy
-                      ? null
-                      : () => _action(() async {
+              ],
+              onChanged: _busy
+                  ? null
+                  : (reciter) {
+                      if (reciter == null || reciter == _reciter) return;
+                      unawaited(
+                        _action(() async {
+                          final wasPlaying = _state == PlayerState.playing;
+                          final previousAyah = _ayah;
                           await _player.stop();
-                          await _store.remove(_reciter, widget.surah);
+                          if (!mounted) return;
+                          _updateAyah(null);
+                          setState(() {
+                            _reciter = reciter;
+                            _track = null;
+                            _saved = false;
+                          });
                           await _refreshSaved();
-                        }, 'تعذّر حذف التنزيل.'),
-                ),
-            ],
+                          if (wasPlaying && mounted)
+                            await _start(ayah: previousAyah);
+                        }, 'تعذّر تغيير القارئ.'),
+                      );
+                    },
+            ),
           ),
           if (!_durationVerified &&
               (_state == PlayerState.playing || _state == PlayerState.paused))
@@ -393,6 +334,87 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
               style: TextStyle(color: c.secondary, fontSize: 12),
             ),
         ],
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            PopupMenuButton<double>(
+              enabled: !_busy,
+              tooltip: 'سرعة التلاوة',
+              initialValue: _speed,
+              onSelected: (v) => _action(() async {
+                if (_state == PlayerState.playing ||
+                    _state == PlayerState.paused)
+                  await _player.setPlaybackRate(v);
+                if (mounted) setState(() => _speed = v);
+              }, 'تعذّر ضبط سرعة التلاوة.'),
+              itemBuilder: (_) => [
+                for (final v in [0.75, 1.0, 1.25, 1.5])
+                  PopupMenuItem(
+                    value: v,
+                    child: Text('${v}×', textDirection: TextDirection.ltr),
+                  ),
+              ],
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: c.paper,
+                  border: Border.all(color: c.rule),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.speed, size: 18, color: quranEmerald),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${_speed}×',
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                        color: c.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Icon(Icons.expand_more_rounded, size: 17),
+                  ],
+                ),
+              ),
+            ),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: c.ink,
+                backgroundColor: c.paper,
+                minimumSize: const Size(48, 48),
+                side: BorderSide(color: c.rule),
+                textStyle: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: _busy ? null : (_saved ? null : _save),
+              icon: Icon(
+                _saved ? Icons.offline_pin_outlined : Icons.download_rounded,
+              ),
+              label: Text(_saved ? 'محفوظة للأوفلاين' : 'تنزيل السورة'),
+            ),
+            if (_saved)
+              IconButton(
+                tooltip: 'حذف التنزيل',
+                color: c.gold,
+                icon: const Icon(Icons.delete_outline),
+                onPressed: _busy
+                    ? null
+                    : () => _action(() async {
+                        await _player.stop();
+                        await _store.remove(_reciter, widget.surah);
+                        await _refreshSaved();
+                      }, 'تعذّر حذف التنزيل.'),
+              ),
+          ],
+        ),
         if (_download != null) ...[
           const SizedBox(height: 8),
           LinearProgressIndicator(value: _progress),
@@ -402,7 +424,7 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
           ),
         ],
         if (_error != null)
-          Text(_error!, style: const TextStyle(color: Color(0xffffb4aa))),
+          Text(_error!, style: TextStyle(color: c.palette.danger)),
       ],
     );
   }

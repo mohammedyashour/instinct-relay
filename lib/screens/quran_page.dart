@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../services/quran_text.dart';
 import '../services/quran_bookmark.dart';
 import '../widgets/quran_design.dart';
-import '../widgets/ui_kit.dart';
+import '../widgets/quran_reader_chrome.dart';
 import 'quran_audio_panel.dart';
 
 class QuranPage extends StatefulWidget {
@@ -21,6 +21,7 @@ class _QuranPageState extends State<QuranPage> {
   String _query = '';
   bool _continuous = true;
   QuranBookmark? _bookmark;
+  Set<int> _favorites = {};
 
   @override
   void initState() {
@@ -31,7 +32,12 @@ class _QuranPageState extends State<QuranPage> {
   Future<void> _loadBookmark() async {
     try {
       final bookmark = await QuranBookmark.read();
-      if (mounted) setState(() => _bookmark = bookmark);
+      final favorites = await QuranFavorites.read();
+      if (mounted)
+        setState(() {
+          _bookmark = bookmark;
+          _favorites = favorites;
+        });
     } catch (_) {
       /* Reading remains available without bookmarks. */
     }
@@ -45,6 +51,7 @@ class _QuranPageState extends State<QuranPage> {
           surah: surah,
           continuous: _continuous,
           initialAyah: ayah,
+          favorite: _favorites.contains(surah.number),
           onModeChanged: (value) => _continuous = value,
         ),
       ),
@@ -247,7 +254,9 @@ class _QuranPageState extends State<QuranPage> {
                               style: TextStyle(color: c.secondary),
                             ),
                             trailing: Icon(
-                              Icons.chevron_left_rounded,
+                              _favorites.contains(surah.number)
+                                  ? Icons.star_rounded
+                                  : Icons.chevron_left_rounded,
                               color: c.secondary,
                             ),
                             onTap: () => _openSurah(surah),
@@ -277,11 +286,13 @@ class _SurahReader extends StatefulWidget {
     required this.continuous,
     required this.onModeChanged,
     this.initialAyah,
+    required this.favorite,
   });
   final QuranSurah surah;
   final bool continuous;
   final ValueChanged<bool> onModeChanged;
   final int? initialAyah;
+  final bool favorite;
 
   @override
   State<_SurahReader> createState() => _SurahReaderState();
@@ -293,6 +304,23 @@ class _SurahReaderState extends State<_SurahReader> {
   QuranSurah get surah => widget.surah;
   late final _anchors = List.generate(surah.verses.length, (_) => GlobalKey());
   bool _audioExpanded = false;
+  late bool _favorite = widget.favorite;
+  bool _favoriteWorking = false;
+  Future<void> _toggleFavorite() async {
+    if (_favoriteWorking) return;
+    _favoriteWorking = true;
+    try {
+      await QuranFavorites.set(surah.number, !_favorite);
+      if (mounted) setState(() => _favorite = !_favorite);
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('تعذّر تعديل المفضلة')));
+    } finally {
+      _favoriteWorking = false;
+    }
+  }
+
   final _audioKey = GlobalKey<QuranAudioPanelState>();
   int? _activeAyah;
   int? _markedAyah;
@@ -381,103 +409,55 @@ class _SurahReaderState extends State<_SurahReader> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: c.deep,
-          foregroundColor: c.cream,
-          toolbarHeight: 68,
-          iconTheme: IconThemeData(color: c.cream),
-          title: Text(
-            surah.name,
-            style: TextStyle(
-              fontFamily: 'AmiriQuran',
-              fontSize: 27,
-              color: c.cream,
-            ),
-          ),
-          actions: [
-            IconButton(
-              tooltip: 'انتقل إلى آية',
-              icon: const Icon(Icons.format_list_numbered_rounded),
-              onPressed: () => _pickAyah(save: false),
-            ),
-            IconButton(
-              tooltip: 'احفظ موضع القراءة',
-              icon: const Icon(Icons.bookmark_add_outlined),
-              onPressed: () => _pickAyah(save: true),
-            ),
-          ],
+        appBar: QuranReaderHeader(
+          title: surah.name,
+          favorite: _favorite,
+          onBack: () => Navigator.of(context).pop(),
+          onIndex: () => Navigator.of(context).pop(),
+          onFavorite: _toggleFavorite,
         ),
-        backgroundColor: c.canvas,
+        backgroundColor: c.palette.isDark ? c.canvas : const Color(0xffe8f8f3),
         body: SafeArea(
           child: Column(
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: c.paper,
-                  border: Border(bottom: BorderSide(color: c.rule)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<bool>(
-                      showSelectedIcon: false,
-                      style: ButtonStyle(
-                        textStyle: const WidgetStatePropertyAll(
-                          TextStyle(
-                            fontFamily: 'Cairo',
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        backgroundColor: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.selected)
-                              ? c.deep
-                              : c.paper,
-                        ),
-                        foregroundColor: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.selected)
-                              ? c.cream
-                              : c.ink,
-                        ),
-                        side: WidgetStatePropertyAll(BorderSide(color: c.rule)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 9, 14, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: QuranReaderMode(
+                        continuous: _continuous,
+                        onChanged: (mode) {
+                          setState(() => _continuous = mode);
+                          widget.onModeChanged(mode);
+                        },
                       ),
-                      segments: const [
-                        ButtonSegment(
-                          value: false,
-                          label: Text('آية آية'),
-                          icon: Icon(Icons.view_agenda_outlined, size: 18),
-                        ),
-                        ButtonSegment(
-                          value: true,
-                          label: Text('قراءة متصلة'),
-                          icon: Icon(Icons.subject_rounded, size: 18),
-                        ),
-                      ],
-                      selected: {_continuous},
-                      onSelectionChanged: (values) {
-                        final mode = values.single;
-                        setState(() => _continuous = mode);
-                        widget.onModeChanged(mode);
-                      },
                     ),
-                  ),
+                    IconButton(
+                      tooltip: 'انتقل إلى آية',
+                      icon: const Icon(Icons.format_list_numbered_rounded),
+                      onPressed: () => _pickAyah(save: false),
+                    ),
+                    IconButton(
+                      tooltip: 'احفظ موضع القراءة',
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                      onPressed: () => _pickAyah(save: true),
+                    ),
+                  ],
                 ),
               ),
               Expanded(
-                child: RelayBackdrop(
-                  child: _continuous
-                      ? _flow(c, first)
-                      : _cards(c, first, hasOpening),
-                ),
+                child: _continuous
+                    ? _flow(c, first)
+                    : _cards(c, first, hasOpening),
               ),
-              Material(
-                color: c.paper,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: c.rule)),
+              LayoutBuilder(
+                builder: (context, constraints) => ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * .42,
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 3, 12, 6),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(12, 3, 12, 4),
                     child: QuranAudioPanel(
                       key: _audioKey,
                       surah: surah.number,
@@ -524,23 +504,22 @@ class _SurahReaderState extends State<_SurahReader> {
     ),
   );
 
-  Widget _flow(QuranColors c, ({String opening, String firstVerse}) first) =>
-      ListView(
-        key: const PageStorageKey('quran-flow'),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-        children: [
-          if (first.opening.isNotEmpty) ...[
-            _opening(c, first.opening),
-            const SizedBox(height: 10),
-          ],
-          Container(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
-            decoration: BoxDecoration(
-              color: c.readingPaper,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: c.rule),
-            ),
-            child: Text.rich(
+  Widget _flow(
+    QuranColors c,
+    ({String opening, String firstVerse}) first,
+  ) => ListView(
+    key: const PageStorageKey('quran-flow'),
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+    children: [
+      QuranPaperFrame(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (first.opening.isNotEmpty) ...[
+              _opening(c, first.opening),
+              const SizedBox(height: 10),
+            ],
+            Text.rich(
               key: const Key('quran-continuous-text'),
               TextSpan(
                 children: [
@@ -567,9 +546,11 @@ class _SurahReaderState extends State<_SurahReader> {
               textAlign: TextAlign.start,
               style: _textStyle(c).copyWith(height: 2.08),
             ),
-          ),
-        ],
-      );
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget _verseMarker(QuranColors c, int number) => Semantics(
     label: 'نهاية آية ${_arabicNumber(number)}',
@@ -578,8 +559,10 @@ class _SurahReaderState extends State<_SurahReader> {
       constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
       padding: const EdgeInsets.symmetric(horizontal: 5),
       decoration: BoxDecoration(
-        color: c.badge,
-        border: Border.all(color: c.rule),
+        color: c.palette.isDark ? c.badge : const Color(0xffdef0e7),
+        border: Border.all(
+          color: c.palette.isDark ? c.rule : const Color(0xffcbe7da),
+        ),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Center(
@@ -606,55 +589,59 @@ class _SurahReaderState extends State<_SurahReader> {
   ) => SingleChildScrollView(
     key: const PageStorageKey('quran-ayah-cards'),
     padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (hasOpening) ...[
-          _opening(c, first.opening),
-          const SizedBox(height: 7),
-        ],
-        for (var i = 0; i < surah.verses.length; i++) ...[
-          Container(
-            key: _anchors[i],
-            decoration: BoxDecoration(
-              color: _activeAyah == i + 1 ? c.badge : c.readingPaper,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: c.rule),
-            ),
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'آية ${_arabicNumber(i + 1)}',
-                        style: TextStyle(color: c.secondary),
+    child: QuranPaperFrame(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (hasOpening) ...[
+            _opening(c, first.opening),
+            const SizedBox(height: 7),
+          ],
+          for (var i = 0; i < surah.verses.length; i++) ...[
+            Container(
+              key: _anchors[i],
+              decoration: BoxDecoration(
+                color: _activeAyah == i + 1 ? c.badge : c.paper,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: c.rule),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      _verseMarker(c, i + 1),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'آية ${_arabicNumber(i + 1)}',
+                          style: TextStyle(color: c.secondary),
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'احفظ الآية ${_arabicNumber(i + 1)}',
-                      onPressed: () => _saveAyah(i + 1),
-                      icon: Icon(
-                        _markedAyah == i + 1
-                            ? Icons.bookmark
-                            : Icons.bookmark_border,
-                        size: 19,
+                      IconButton(
+                        tooltip: 'احفظ الآية ${_arabicNumber(i + 1)}',
+                        onPressed: () => _saveAyah(i + 1),
+                        icon: Icon(
+                          _markedAyah == i + 1
+                              ? Icons.bookmark
+                              : Icons.bookmark_border,
+                          size: 19,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                Text(
-                  i == 0 ? first.firstVerse : surah.verses[i],
-                  style: _textStyle(c),
-                ),
-              ],
+                    ],
+                  ),
+                  Text(
+                    i == 0 ? first.firstVerse : surah.verses[i],
+                    style: _textStyle(c),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 7),
+            const SizedBox(height: 7),
+          ],
         ],
-      ],
+      ),
     ),
   );
 }
