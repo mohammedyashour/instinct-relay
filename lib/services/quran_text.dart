@@ -9,6 +9,20 @@ class QuranSurah {
   final String name;
   final String englishName;
   final List<String> verses;
+
+  /// Tanzil stores the unnumbered opening on the same line as verse one.
+  /// Separate only the display; the asset and [verses] stay unchanged.
+  ({String opening, String firstVerse}) get openingDisplay {
+    final first = verses.first;
+    if (number == 1 || number == 9) return (opening: '', firstVerse: first);
+    final prefix = RegExp(r'^بّ?ِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ')
+        .firstMatch(first);
+    if (prefix == null) throw const FormatException('Missing opening Basmala');
+    return (
+      opening: first.substring(0, prefix.end - 1),
+      firstVerse: first.substring(prefix.end),
+    );
+  }
 }
 
 Future<List<QuranSurah>> loadQuranText() async {

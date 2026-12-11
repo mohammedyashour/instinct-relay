@@ -17,6 +17,20 @@ void main() {
       expect(surahs[111].verses.first, startsWith('$basmala '));
       expect(surahs[8].verses.first, isNot(startsWith(basmala)));
       expect(surahs.last.verses.length, 6);
+      for (final s in surahs) {
+        final display = s.openingDisplay;
+        if (s.number == 1 || s.number == 9) {
+          expect(display.opening, isEmpty);
+          expect(display.firstVerse, s.verses.first);
+        } else {
+          expect(display.opening, isNotEmpty);
+          expect('${display.opening} ${display.firstVerse}', s.verses.first);
+          expect(
+            display.opening.startsWith('بّ'),
+            s.number == 95 || s.number == 97,
+          );
+        }
+      }
     },
   );
 

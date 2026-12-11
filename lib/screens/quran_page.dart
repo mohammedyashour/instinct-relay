@@ -160,6 +160,8 @@ class _SurahReader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final first = surah.openingDisplay;
+    final hasOpening = first.opening.isNotEmpty;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -173,7 +175,7 @@ class _SurahReader extends StatelessWidget {
         body: SafeArea(
           child: ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            itemCount: surah.verses.length,
+            itemCount: surah.verses.length + (hasOpening ? 1 : 0),
             separatorBuilder: (_, _) => Divider(color: p.line, height: 1),
             itemBuilder: (context, i) {
               final style = TextStyle(
@@ -182,7 +184,18 @@ class _SurahReader extends StatelessWidget {
                 height: 1.95,
                 color: p.ink,
               );
-              final index = i;
+              if (hasOpening && i == 0) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Text(
+                    first.opening,
+                    key: const Key('quran-opening'),
+                    textAlign: TextAlign.center,
+                    style: style,
+                  ),
+                );
+              }
+              final index = i - (hasOpening ? 1 : 0);
               return Padding(
                 padding: const EdgeInsets.symmetric(
                   vertical: 14,
@@ -197,7 +210,7 @@ class _SurahReader extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      surah.verses[index],
+                      index == 0 ? first.firstVerse : surah.verses[index],
                       textAlign: TextAlign.start,
                       style: style,
                     ),

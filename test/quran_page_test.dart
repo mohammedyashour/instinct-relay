@@ -32,6 +32,7 @@ void main() {
     await tester.tap(find.byType(ListTile));
     await tester.pumpAndSettle();
     expect(find.text('آية ١'), findsOneWidget);
+    expect(find.byKey(const Key('quran-opening')), findsOneWidget);
     expect(find.textContaining('قُلْ هُوَ'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
