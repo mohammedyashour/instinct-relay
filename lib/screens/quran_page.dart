@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/quran_text.dart';
+import '../services/quran_juz.dart';
 import '../services/quran_bookmark.dart';
 import '../widgets/quran_design.dart';
 import '../widgets/quran_reader_chrome.dart';
@@ -18,7 +19,27 @@ class QuranPage extends StatefulWidget {
 
 class _QuranPageState extends State<QuranPage> {
   late final Future<List<QuranSurah>> _text = loadQuranText();
+  late final Future<List<QuranJuz>> _juz = _text.then(loadQuranJuz);
+  final _search = TextEditingController();
   String _query = '';
+  bool _showJuz = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _switchIndex(bool juz) {
+    if (juz == _showJuz) return;
+    FocusScope.of(context).unfocus();
+    _search.clear();
+    setState(() {
+      _query = '';
+      _showJuz = juz;
+    });
+  }
+
   bool _continuous = true;
   QuranBookmark? _bookmark;
   Set<int> _favorites = {};
@@ -67,6 +88,7 @@ class _QuranPageState extends State<QuranPage> {
         child: Text(
           'نص القرآن بالرسم العثماني، إصدار 1.1، من مشروع تنزيل (Tanzil Project). '
           'النص محفوظ كما نشره المصدر دون تعديل.\nhttps://tanzil.net/\n\n'
+          'حدود الأجزاء وترقيم صفحات مصحف المدينة: تنزيل (رخصة CC BY).\nhttps://tanzil.net/docs/quran_metadata\n\n'
           'أسماء السور: AlQuran Cloud.\nhttps://alquran.cloud/credits\n\n'
           'التلاوات من MP3Quran.net.\nhttps://www.mp3quran.net/privacy-en.html\n\n'
           'خط Amiri Quran من مشروع أميري، برخصة SIL Open Font License 1.1.',
@@ -124,16 +146,58 @@ class _QuranPageState extends State<QuranPage> {
                     ),
                   ),
                 ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Row(
+                      children: [
+                        for (final option in [
+                          (false, 'السور'),
+                          (true, 'الأجزاء'),
+                        ]) ...[
+                          Expanded(
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                textStyle: const TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontWeight: FontWeight.w800,
+                                ),
+                                minimumSize: const Size(48, 48),
+                                foregroundColor: _showJuz == option.$1
+                                    ? Colors.white
+                                    : c.ink,
+                                backgroundColor: _showJuz == option.$1
+                                    ? quranEmerald
+                                    : c.paper,
+                                side: BorderSide(
+                                  color: _showJuz == option.$1
+                                      ? quranEmerald
+                                      : c.rule,
+                                ),
+                              ),
+                              onPressed: () => _switchIndex(option.$1),
+                              child: Text(option.$2),
+                            ),
+                          ),
+                          if (!option.$1) const SizedBox(width: 8),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverToBoxAdapter(
                     child: TextField(
+                      controller: _search,
                       onChanged: (value) => setState(() => _query = value),
                       style: TextStyle(color: c.ink),
                       decoration: InputDecoration(
                         fillColor: c.paper,
                         filled: true,
-                        labelText: 'ابحث باسم السورة أو رقمها',
+                        labelText: _showJuz
+                            ? 'ابحث باسم الجزء أو رقمه'
+                            : 'ابحث باسم السورة أو رقمها',
                         labelStyle: TextStyle(color: c.secondary),
                         prefixIconColor: c.gold,
                         prefixIcon: const Icon(Icons.search),
@@ -168,106 +232,199 @@ class _QuranPageState extends State<QuranPage> {
                       ),
                     ),
                   ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(21, 14, 21, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _query.isEmpty ? 'فهرس السور' : 'نتائج البحث',
-                            style: TextStyle(
-                              color: c.ink,
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        if (snapshot.hasData)
-                          Text(
-                            '${_arabicNumber(surahs.length)} سورة',
-                            style: TextStyle(color: c.secondary, fontSize: 12),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (snapshot.hasError || !snapshot.hasData || surahs.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: snapshot.hasError
-                          ? const Text('تعذّر فتح نص المصحف')
-                          : !snapshot.hasData
-                          ? const CircularProgressIndicator()
-                          : const Text('لم يُعثر على سورة بهذا الاسم'),
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    sliver: SliverList.separated(
-                      itemCount: surahs.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 6),
-                      itemBuilder: (context, i) {
-                        final surah = surahs[i];
-                        return Material(
-                          color: c.paper,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            side: BorderSide(color: c.rule),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 13,
-                            ),
-                            leading: Container(
-                              width: 43,
-                              height: 42,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: c.badge,
-                                border: Border.all(
-                                  color: c.gold.withValues(alpha: .55),
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                _arabicNumber(surah.number),
-                                style: TextStyle(
-                                  color: c.ink,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            title: Text(
-                              surah.name,
+                if (_showJuz)
+                  _juzSliver(snapshot.data ?? [], c)
+                else ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(21, 14, 21, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _query.isEmpty ? 'فهرس السور' : 'نتائج البحث',
                               style: TextStyle(
-                                fontFamily: 'AmiriQuran',
-                                fontSize: 24,
                                 color: c.ink,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                            subtitle: Text(
-                              '${_arabicNumber(surah.verses.length)} آية',
-                              style: TextStyle(color: c.secondary),
-                            ),
-                            trailing: Icon(
-                              _favorites.contains(surah.number)
-                                  ? Icons.star_rounded
-                                  : Icons.chevron_left_rounded,
-                              color: c.secondary,
-                            ),
-                            onTap: () => _openSurah(surah),
                           ),
-                        );
-                      },
+                          if (snapshot.hasData)
+                            Text(
+                              '${_arabicNumber(surahs.length)} سورة',
+                              style: TextStyle(
+                                color: c.secondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
+                  if (snapshot.hasError || !snapshot.hasData || surahs.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: snapshot.hasError
+                            ? const Text('تعذّر فتح نص المصحف')
+                            : !snapshot.hasData
+                            ? const CircularProgressIndicator()
+                            : const Text('لم يُعثر على سورة بهذا الاسم'),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      sliver: SliverList.separated(
+                        itemCount: surahs.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 6),
+                        itemBuilder: (context, i) {
+                          final surah = surahs[i];
+                          return Material(
+                            color: c.paper,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(color: c.rule),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 13,
+                              ),
+                              leading: Container(
+                                width: 43,
+                                height: 42,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: c.badge,
+                                  border: Border.all(
+                                    color: c.gold.withValues(alpha: .55),
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  _arabicNumber(surah.number),
+                                  style: TextStyle(
+                                    color: c.ink,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              title: Text(
+                                surah.name,
+                                style: TextStyle(
+                                  fontFamily: 'AmiriQuran',
+                                  fontSize: 24,
+                                  color: c.ink,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${_arabicNumber(surah.verses.length)} آية',
+                                style: TextStyle(color: c.secondary),
+                              ),
+                              trailing: Icon(
+                                _favorites.contains(surah.number)
+                                    ? Icons.star_rounded
+                                    : Icons.chevron_left_rounded,
+                                color: c.secondary,
+                              ),
+                              onTap: () => _openSurah(surah),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+
+  Widget _juzSliver(List<QuranSurah> surahs, QuranColors c) =>
+      FutureBuilder<List<QuranJuz>>(
+        future: _juz,
+        builder: (context, snapshot) {
+          if (!snapshot.hasData || surahs.isEmpty)
+            return SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Center(
+                  child: snapshot.hasError
+                      ? const Text('تعذّر فتح فهرس الأجزاء')
+                      : const CircularProgressIndicator(),
+                ),
+              ),
+            );
+          final query = _query.trim();
+          final numeric = int.tryParse(
+            query.runes
+                .map(
+                  (n) => n >= 0x660 && n <= 0x669
+                      ? '${n - 0x660}'
+                      : n >= 0x6f0 && n <= 0x6f9
+                      ? '${n - 0x6f0}'
+                      : String.fromCharCode(n),
+                )
+                .join(),
+          );
+          final list = snapshot.data!
+              .where(
+                (j) =>
+                    query.isEmpty ||
+                    (numeric != null
+                        ? j.number == numeric
+                        : normalizeQuranSearch(j.commonName ?? '')
+                              .contains(normalizeQuranSearch(query))),
+              )
+              .toList();
+          if (list.isEmpty)
+            return const SliverToBoxAdapter(
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('لم يُعثر على جزء بهذا الاسم أو الرقم'),
+                ),
+              ),
+            );
+          return SliverPadding(
+            padding: const EdgeInsets.all(16),
+            sliver: SliverList.separated(
+              itemCount: list.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 7),
+              itemBuilder: (_, i) {
+                final juz = list[i];
+                final starting = surahs[juz.surah - 1];
+                final next = juz.number == 30
+                    ? null
+                    : snapshot.data![juz.number];
+                return _JuzTile(
+                  juz: juz,
+                  starting: starting,
+                  onOpen: () => _openJuz(juz, next, surahs),
+                );
+              },
+            ),
+          );
+        },
+      );
+
+  Future<void> _openJuz(
+    QuranJuz juz,
+    QuranJuz? next,
+    List<QuranSurah> surahs,
+  ) async {
+    FocusScope.of(context).unfocus();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => _JuzContents(
+          juz: juz,
+          next: next,
+          surahs: surahs,
+          onOpen: (surah, ayah) => _openSurah(surah, ayah: ayah),
         ),
       ),
     );
@@ -279,6 +436,123 @@ String _arabicNumber(int number) => number
     .split('')
     .map((char) => '٠١٢٣٤٥٦٧٨٩'[int.parse(char)])
     .join();
+
+class _JuzTile extends StatelessWidget {
+  const _JuzTile({
+    required this.juz,
+    required this.starting,
+    required this.onOpen,
+  });
+  final QuranJuz juz;
+  final QuranSurah starting;
+  final VoidCallback onOpen;
+  @override
+  Widget build(BuildContext context) {
+    final c = QuranColors(context);
+    return Material(
+      color: c.paper,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(17),
+        side: BorderSide(color: c.rule),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: c.badge,
+          foregroundColor: c.ink,
+          child: Text(_arabicNumber(juz.number)),
+        ),
+        title: Text(
+          juz.commonName == null
+              ? 'الجزء ${_arabicNumber(juz.number)}'
+              : 'جزء ${juz.commonName}',
+          style: TextStyle(color: c.ink, fontWeight: FontWeight.w800),
+        ),
+        subtitle: Text(
+          '${starting.name} · الآية ${_arabicNumber(juz.ayah)} · ص ${_arabicNumber(juz.page)}',
+          style: TextStyle(color: c.secondary),
+        ),
+        trailing: Icon(Icons.chevron_left_rounded, color: c.secondary),
+        onTap: onOpen,
+      ),
+    );
+  }
+}
+
+class _JuzContents extends StatelessWidget {
+  const _JuzContents({
+    required this.juz,
+    required this.next,
+    required this.surahs,
+    required this.onOpen,
+  });
+  final QuranJuz juz;
+  final QuranJuz? next;
+  final List<QuranSurah> surahs;
+  final void Function(QuranSurah, int) onOpen;
+  @override
+  Widget build(BuildContext context) {
+    final c = QuranColors(context);
+    final endSurah = next == null
+        ? surahs.length
+        : next!.surah - (next!.ayah == 1 ? 1 : 0);
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: c.canvas,
+        appBar: AppBar(
+          title: Text(
+            juz.commonName == null
+                ? 'الجزء ${_arabicNumber(juz.number)}'
+                : 'جزء ${juz.commonName}',
+          ),
+          backgroundColor: quranEmerald,
+          foregroundColor: Colors.white,
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              'سور وآيات هذا الجزء',
+              style: TextStyle(
+                color: c.ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 9),
+            for (var num = juz.surah; num <= endSurah; num++)
+              Builder(
+                builder: (context) {
+                  final surah = surahs[num - 1];
+                  final from = num == juz.surah ? juz.ayah : 1;
+                  final to = num == next?.surah
+                      ? next!.ayah - 1
+                      : surah.verses.length;
+                  return Card(
+                    child: ListTile(
+                      title: Text(
+                        surah.name,
+                        style: const TextStyle(
+                          fontFamily: 'AmiriQuran',
+                          fontSize: 24,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'الآيات ${_arabicNumber(from)} إلى ${_arabicNumber(to)}',
+                      ),
+                      trailing: const Icon(Icons.chevron_left_rounded),
+                      onTap: () => onOpen(surah, from),
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _SurahReader extends StatefulWidget {
   const _SurahReader({
