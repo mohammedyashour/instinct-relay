@@ -6,7 +6,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('offline catalogue keeps variants, verified Quran verses and repeats', () async {
     final entries = await loadAdhkar();
-    expect(entries, hasLength(252));
+    expect(entries, hasLength(280));
     final morning = adhkarFor(entries, DhikrScope.morning).toList();
     final evening = adhkarFor(entries, DhikrScope.evening).toList();
     expect(morning.map((e) => e.number), isNot(contains(96)));
@@ -64,6 +64,7 @@ void main() {
       182,
       183,
       187,
+      246,
     ]);
     final weather = adhkarFor(entries, DhikrScope.weather).toList();
     expect(weather.map((e) => e.number), List.generate(9, (i) => 166 + i));
@@ -105,6 +106,26 @@ void main() {
       isTrue,
     );
     final surahs = await loadQuranText();
+    expect(
+      entries.map((e) => e.number).toSet(),
+      List.generate(267, (i) => i + 1).toSet(),
+    );
+    expect(
+      entries.expand((e) => e.parts).every((p) => !p.arabic.contains('{{')),
+      isTrue,
+    );
+    DhikrEntry finalEntry(int n) => entries.firstWhere((e) => e.number == n);
+    expect(finalEntry(243).parts.map((p) => p.count), [3, 7]);
+    expect(finalEntry(258).count, 100);
+    expect(finalEntry(255).count, 10);
+    expect(finalEntry(248).parts, isEmpty);
+    expect(finalEntry(261).note, contains('لا يلزم البدء'));
+    expect(finalEntry(264).parts.map((p) => p.label), [
+      'أفضل الدعاء في الحديث',
+      'أفضل الذكر في الحديث',
+    ]);
+    expect(finalEntry(267).parts, isEmpty);
+
     final pilgrim = adhkarFor(entries, DhikrScope.pilgrimage).toList();
     expect(pilgrim.map((e) => e.number), [233, 234, 235, 236, 237, 238, 239]);
     expect(pilgrim[3].parts.map((p) => p.count), [null, null, null, 3]);

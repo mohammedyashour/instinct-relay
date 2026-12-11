@@ -194,6 +194,29 @@ instructions.update({
  238:'في حديث جابر: يستقبل القبلة عند المشعر الحرام ويدعو الله ويكبّره ويهلّله ويوحّده حتى يسفر، ثم يدفع قبل طلوع الشمس. لا صيغة مركّبة ثابتة في البند.',
  239:'يكبّر مع كل حصاة. ورد الوقوف والدعاء بعد الجمرة الأولى والثانية دون الثالثة.',
 })
+closing_chapters = {122:('daily','عند التعجّب أو الفزع'), 123:('daily','عند خبرٍ سارّ'),
+ 124:('illness','عند ألم في الجسد'), 125:('protection','إذا خشي أن يصيب شيئًا بالعين'),
+ 126:('protection','عند الفزع'), 127:('food','عند الذبح أو النحر'),
+ 128:('faith','لردّ كيد الشيطان'), 129:('remembrance','التوبة والاستغفار'),
+ 130:('remembrance','فضل الذكر'), 131:('remembrance','التسبيح باليد'),
+ 132:('sleep','آداب أوّل الليل')}
+groups.update({c:group for c,(group,_) in closing_chapters.items()})
+instructions.update({
+ 242:'ورد أن النبي ﷺ كان يسجد شكرًا لله عند ورود ما يسرّه؛ لا ذكر محدد في هذا البند.',
+ 243:'في الحديث: يضع يده على موضع الألم، ويقول التسمية ثلاثًا ثم الاستعاذة سبعًا. هذا دعاء، لا بديل عن الرعاية الطبية.',
+ 244:'يدعو بالبركة إذا أعجبه شيء من أخيه أو ماله أو نفسه. لم تُعيّن صيغة في هذا البند.',
+ 246:'الصيغة المعروضة تجمع التسمية والتكبير والدعاء بالقبول، والزيادة المعقوفة كما في حصن المسلم.',
+ 248:'في حديث البخاري أن النبي ﷺ كان يستغفر الله ويتوب إليه أكثر من سبعين مرة في اليوم. هذا خبر عن عمله، وليس عدّادًا لعبارة محددة في هذا البند.',
+ 249:'في حديث مسلم حثٌّ على التوبة، وذكر النبي ﷺ أنه يتوب إلى الله مائة مرة في اليوم؛ لا صيغة محدّدة هنا.',
+ 251:'في الحديث حثٌّ على أن يكون المرء من الذاكرين في جوف الليل الآخر.',
+ 252:'في الحديث: أقرب ما يكون العبد من ربّه وهو ساجد؛ فأكثروا الدعاء. لا صيغة محددة هنا.',
+ 253:'في حديث مسلم أن النبي ﷺ كان يستغفر الله في اليوم مائة مرة؛ لا صيغة محددة في هذا البند.',
+ 254:'في اليوم كما في الحديث.', 255:'هذا البند يذكر عشر مرات؛ لا يُدمج مع البند ٩٣.',
+ 258:'في حديث مسلم: يسبّح مائة مرة، فيكتب له ألف حسنة أو يحطّ عنه ألف خطيئة.',
+ 261:'لا يلزم البدء بواحدة بعينها من هذه الكلمات الأربع.',
+ 266:'عن عبد الله بن عمرو رضي الله عنهما أنه رأى النبي ﷺ يعقد التسبيح بيده، وفي لفظ: بيمينه. لا عدد محدد هنا.',
+ 267:'في الحديث تُضمّ الصبيان عند إقبال الليل، ثم يُتركون بعد مضي جزء منه. ويُذكر اسم الله عند إغلاق الأبواب وإيكاء الأسقية وتغطية الآنية، وتُطفأ المصابيح.',
+})
 quran = {4: [(3, 190, 200)], 70: [(112, 1, 4),(113, 1, 5),(114, 1, 6)],
          71: [(2,255,255)], 75: [(2,255,255)], 76: [(112,1,4),(113,1,5),(114,1,6)],
          99: [(112,1,4),(113,1,5),(114,1,6)], 100: [(2,255,255)], 101: [(2,285,286)],
@@ -326,12 +349,28 @@ for item in catalogue['entries']:
                          {'arabic':'أَبْدَأُ بِمَا بَدَأَ اللَّهُ بِهِ','count':None},
                          {'arabic':'لَا إِلَهَ إِلَّا اللَّهُ، اللَّهُ أَكْبَرُ','count':None,'label':'عند الصفا والمروة'},
                          {'arabic':'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ، أَنْجَزَ وَعْدَهُ، وَنَصَرَ عَبْدَهُ، وَهَزَمَ الْأَحْزَابَ وَحْدَهُ','count':3,'label':'التهليل؛ يدعو بين المرّات'}]
-        assert parts or (no in {24, 26, 114, 115, 133, 138, 140, 141, 142, 143, 149, 185, 199, *range(219,227), 228, 229, 238} and note)
+        if chapter in closing_chapters:
+            only = [242,244,248,249,251,252,253,266,267]
+            expected = {**{i:[] for i in only},243:[3,7],254:[100],255:[10],258:[],262:[None,None],264:[None,None]}.get(no,[None])
+            assert [p['count'] for p in parts] == expected
+            if no == 243:
+                parts[0]['label'] = 'التسمية'
+                parts[1]['label'] = 'الاستعاذة'
+            if no == 258:
+                parts = [{'arabic':'سُبْحَانَ اللَّهِ','count':100}]
+            if no == 262:
+                parts[0]['label'] = 'الثناء على الله'
+                parts[1]['label'] = 'دعاء السائل لنفسه'
+            if no == 264:
+                parts[0]['label'] = 'أفضل الدعاء في الحديث'
+                parts[1]['label'] = 'أفضل الذكر في الحديث'
+        assert parts or (no in {24, 26, 114, 115, 133, 138, 140, 141, 142, 143, 149, 185, 199, *range(219,227), 228, 229, 238, 242, 244, 248, 249, 251, 252, 253, 266, 267} and note)
         for p in parts:
             if 'arabic' in p: assert (p['arabic'] or 'quranTail' in p) and all(c not in p['arabic'] for c in '\u202a\u202b\u202c\u202d\u202e')
-        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':note,'variant':pilgrimage_chapters.get(chapter,(None,None))[1] or travel_contexts.get(no) or social_chapters.get(chapter,(None,None))[1] or weather_chapters.get(chapter,(None,None))[1] or care_variant_labels.get((no,variant['id'])) or care_chapters.get(chapter,(None,None))[1] or prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
+        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':note,'variant':closing_chapters.get(chapter,(None,None))[1] or pilgrimage_chapters.get(chapter,(None,None))[1] or travel_contexts.get(no) or social_chapters.get(chapter,(None,None))[1] or weather_chapters.get(chapter,(None,None))[1] or care_variant_labels.get((no,variant['id'])) or care_chapters.get(chapter,(None,None))[1] or prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
         if no in optional_forms or no == 40:
             output['entries'][-1]['optional'] = True
 output['entries'].sort(key=lambda e:e['number'])
 Path('assets/adhkar/catalogue.json').write_text(json.dumps(output,ensure_ascii=False,indent=2)+'\n')
+assert sorted({e['number'] for e in output['entries']}) == list(range(1,268))
 print(len(output['entries']), len({e['number'] for e in output['entries']}))

@@ -183,6 +183,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
                         (DhikrScope.social, 'المجالس والتعامل مع الناس'),
                         (DhikrScope.praise, 'الصلاة على النبي ﷺ'),
                         (DhikrScope.pilgrimage, 'الحج والعمرة'),
+                        (DhikrScope.remembrance, 'الذكر والاستغفار'),
                       ])
                         DropdownMenuItem(
                           value: option.$1,

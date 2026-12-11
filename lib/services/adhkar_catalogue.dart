@@ -34,6 +34,7 @@ enum DhikrScope {
   social,
   praise,
   pilgrimage,
+  remembrance,
 }
 
 class DhikrPart {
@@ -161,6 +162,10 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       228: DhikrScope.daily,
       229: DhikrScope.daily,
       238: DhikrScope.pilgrimage,
+      242: DhikrScope.daily,
+      244: DhikrScope.protection,
+      for (final n in [248, 249, 251, 252, 253, 266]) n: DhikrScope.remembrance,
+      267: DhikrScope.sleep,
     };
     if (parts.isEmpty &&
         (guidanceOnly[n] != scope ||
@@ -178,7 +183,7 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       ),
     );
   }
-  if (numbers.length != 239 || result.length != 252)
+  if (numbers.length != 267 || result.length != 280)
     throw const FormatException('Incomplete adhkar');
   return List.unmodifiable(result);
 }
