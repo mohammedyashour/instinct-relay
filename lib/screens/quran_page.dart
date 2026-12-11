@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../services/quran_text.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
+import 'quran_audio_panel.dart';
 
 class QuranPage extends StatefulWidget {
   const QuranPage({super.key, required this.onBack});
@@ -27,6 +28,7 @@ class _QuranPageState extends State<QuranPage> {
           'نص القرآن بالرسم العثماني، إصدار 1.1، من مشروع تنزيل (Tanzil Project). '
           'النص محفوظ كما نشره المصدر دون تعديل.\nhttps://tanzil.net/\n\n'
           'أسماء السور: AlQuran Cloud.\nhttps://alquran.cloud/credits\n\n'
+          'التلاوات من MP3Quran.net.\nhttps://www.mp3quran.net/privacy-en.html\n\n'
           'خط Amiri Quran من مشروع أميري، برخصة SIL Open Font License 1.1.',
         ),
       ),
@@ -170,6 +172,27 @@ class _SurahReader extends StatelessWidget {
             surah.name,
             style: const TextStyle(fontFamily: 'AmiriQuran', fontSize: 28),
           ),
+          actions: [
+            IconButton(
+              tooltip: 'استمع للتلاوة',
+              icon: const Icon(Icons.headphones_rounded),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                showDragHandle: true,
+                isScrollControlled: true,
+                useSafeArea: true,
+                builder: (context) => Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: SafeArea(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                      child: QuranAudioPanel(surah: surah.number),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         backgroundColor: p.canvas,
         body: SafeArea(
