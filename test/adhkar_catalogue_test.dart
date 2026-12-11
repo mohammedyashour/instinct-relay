@@ -8,7 +8,7 @@ void main() {
     'offline catalogue keeps variants, verified Quran verses and repeats',
     () async {
       final entries = await loadAdhkar();
-      expect(entries, hasLength(182));
+      expect(entries, hasLength(200));
       final morning = adhkarFor(entries, DhikrScope.morning).toList();
       final evening = adhkarFor(entries, DhikrScope.evening).toList();
       expect(morning.map((e) => e.number), isNot(contains(96)));
@@ -48,7 +48,37 @@ void main() {
         [33, 33, 34],
       );
       expect(adhkarFor(entries, DhikrScope.waking), hasLength(4));
-      expect(adhkarFor(entries, DhikrScope.food), hasLength(6));
+      final food = adhkarFor(entries, DhikrScope.food).toList();
+      expect(food.map((e) => e.number), [
+        178,
+        178,
+        179,
+        179,
+        180,
+        181,
+        182,
+        183,
+        187,
+      ]);
+      final weather = adhkarFor(entries, DhikrScope.weather).toList();
+      expect(weather.map((e) => e.number), List.generate(9, (i) => 166 + i));
+      expect(weather.every((e) => e.count == null), isTrue);
+      expect(
+        weather.firstWhere((e) => e.number == 168).note,
+        contains('عبد الله بن الزبير'),
+      );
+      expect(
+        weather.firstWhere((e) => e.number == 170).arabic.split('أَغِثْنَا'),
+        hasLength(4),
+      );
+      final fasting = adhkarFor(entries, DhikrScope.fasting).toList();
+      expect(fasting.map((e) => e.number), [175, 176, 177, 184, 185, 186]);
+      expect(
+        fasting.firstWhere((e) => e.number == 177).note,
+        contains('عبد الله بن عمرو'),
+      );
+      expect(fasting.firstWhere((e) => e.number == 185).parts, isEmpty);
+      expect(fasting.last.arabic.split('صَائِمٌ'), hasLength(3));
       expect(adhkarFor(entries, DhikrScope.travel).map((e) => e.variant), [
         'عند السفر',
         'عند الرجوع من السفر',

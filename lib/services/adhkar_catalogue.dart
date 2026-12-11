@@ -29,6 +29,8 @@ enum DhikrScope {
   illness,
   bereavement,
   funeral,
+  weather,
+  fasting,
 }
 
 class DhikrPart {
@@ -138,6 +140,7 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       142: DhikrScope.faith,
       143: DhikrScope.faith,
       149: DhikrScope.illness,
+      185: DhikrScope.fasting,
     };
     if (parts.isEmpty &&
         (guidanceOnly[n] != scope ||
@@ -155,7 +158,7 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       ),
     );
   }
-  if (numbers.length != 170 || result.length != 182)
+  if (numbers.length != 188 || result.length != 200)
     throw const FormatException('Incomplete adhkar');
   return List.unmodifiable(result);
 }

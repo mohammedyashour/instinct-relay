@@ -120,6 +120,24 @@ instructions.update({
     164:'في الحديث: يُستغفر للميت ويُسأل له الثبات بعد دفنه. المعروض مثال للدعاء، لا لفظٌ لازم.',
 })
 optional_forms.update({156,157,158,159,160,161,162})
+weather_chapters = {
+    61:('weather','عند هبوب الريح'), 62:('weather','عند سماع الرعد'),
+    63:('weather','دعاء الاستسقاء'), 64:('weather','عند نزول المطر'),
+    65:('weather','بعد نزول المطر'), 66:('weather','عند طلب انصراف المطر عن موضع الضرر'),
+    67:('fasting','عند رؤية الهلال'), 68:('fasting','عند الإفطار'),
+    71:('food','دعاء الضيف لصاحب الطعام'), 72:('food','لمن سقاه أو عرض عليه الشراب'),
+    73:('fasting','لأهل البيت بعد الإفطار عندهم'), 74:('fasting','إذا دُعي إلى طعام وهو صائم'),
+    75:('fasting','إذا سابّه أحد وهو صائم'), 76:('food','عند رؤية أول الثمر'),
+}
+groups.update({c: group for c,(group,_) in weather_chapters.items()})
+instructions.update({
+    168:'أورده حصن المسلم عن عبد الله بن الزبير عند سماع الرعد، لا كدعاء مرفوع إلى النبي ﷺ.',
+    170:'ورد الطلب ثلاث مرات في نص هذه الصيغة؛ لا يلزم تكرار النص المعروض ثلاث مرات أخرى.',
+    177:'هذا الدعاء من قول عبد الله بن عمرو عند الإفطار كما في رواية ابن ماجه.',
+    185:'إذا دُعي إلى طعام فليُجب؛ فإن كان صائمًا دعا لأهل الطعام، وإن كان مفطرًا أكل. لا يذكر هذا البند لفظًا معيّنًا للدعاء.',
+    186:'في الصيغة المعروضة تكررت العبارة في النص نفسه.',
+})
+optional_forms.update({166,167,169,170,171,176,177})
 quran = {4: [(3, 190, 200)], 70: [(112, 1, 4),(113, 1, 5),(114, 1, 6)],
          71: [(2,255,255)], 75: [(2,255,255)], 76: [(112,1,4),(113,1,5),(114,1,6)],
          99: [(112,1,4),(113,1,5),(114,1,6)], 100: [(2,255,255)], 101: [(2,285,286)],
@@ -210,10 +228,12 @@ for item in catalogue['entries']:
             if no == 162:
                 note = ('اللفظ الأخير خطاب لمؤنث؛ يُراعى المخاطَب عند التعزية.' if variant['id']=='primary'
                         else 'صيغة تعزية ذكرها بعض أهل العلم، وليست لفظ حديث نبوي.')
-        assert parts or (no in {24, 26, 114, 115, 133, 138, 140, 141, 142, 143, 149} and note)
+        if chapter in weather_chapters:
+            assert [p['count'] for p in parts] == ([] if no == 185 else [None])
+        assert parts or (no in {24, 26, 114, 115, 133, 138, 140, 141, 142, 143, 149, 185} and note)
         for p in parts:
             if 'arabic' in p: assert (p['arabic'] or 'quranTail' in p) and all(c not in p['arabic'] for c in '\u202a\u202b\u202c\u202d\u202e')
-        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':note,'variant':care_variant_labels.get((no,variant['id'])) or care_chapters.get(chapter,(None,None))[1] or prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
+        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':note,'variant':weather_chapters.get(chapter,(None,None))[1] or care_variant_labels.get((no,variant['id'])) or care_chapters.get(chapter,(None,None))[1] or prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
         if no in optional_forms or no == 40:
             output['entries'][-1]['optional'] = True
 output['entries'].sort(key=lambda e:e['number'])
