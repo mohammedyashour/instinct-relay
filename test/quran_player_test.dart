@@ -11,6 +11,31 @@ void main() {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final calls = <MethodCall>[];
+      const mediaName = 'com.instinct.relay/quran_media';
+      final mediaCalls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(const MethodChannel(mediaName), (
+        call,
+      ) async {
+        mediaCalls.add(call);
+        return null;
+      });
+      Future<void> systemCommand(
+        String method,
+        int owner, [
+        int? target,
+      ]) async {
+        await messenger.handlePlatformMessage(
+          mediaName,
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall(method, {
+              'owner': owner,
+              if (target != null) 'position': target,
+            }),
+          ),
+          (_) {},
+        );
+      }
+
       String? eventChannel;
       int position = 0;
       void event(String name, [Object? value]) {
@@ -111,6 +136,30 @@ void main() {
       expect(find.text('0:12'), findsOneWidget);
       expect(key.currentState!.canSeekAyah, isTrue);
       expect(observed, contains(3));
+      final mediaUpdate = mediaCalls.lastWhere(
+        (call) => call.method == 'update',
+      );
+      final mediaData = mediaUpdate.arguments as Map;
+      final owner = mediaData['owner'] as int;
+      expect(mediaData['title'], 'سورة الإخلاص');
+      expect(mediaData['playing'], isTrue);
+      expect(mediaData['duration'], 21708);
+      await systemCommand('pause', owner + 1);
+      await tester.pump();
+      expect(find.byTooltip('إيقاف مؤقت'), findsOneWidget);
+      await systemCommand('pause', owner);
+      await tester.pump();
+      expect(find.byTooltip('تشغيل'), findsOneWidget);
+      expect((mediaCalls.last.arguments as Map)['playing'], isFalse);
+      final mediaSeek = systemCommand('seek', owner, 10400);
+      await tester.pump();
+      await mediaSeek;
+      await tester.pump();
+      expect(position, 10400);
+      expect(observed.last, 2);
+      await systemCommand('play', owner);
+      await tester.pump();
+      expect(find.byTooltip('إيقاف مؤقت'), findsOneWidget);
       final seek = key.currentState!.seekAyah(4);
       await tester.pump();
       await seek;
@@ -129,8 +178,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(calls.any((c) => c.method == 'setPlaybackRate'), isTrue);
-      await tester.tap(find.byTooltip('إيقاف مؤقت'));
+      expect((mediaCalls.last.arguments as Map)['rate'], 1.25);
+      await systemCommand('stop', owner);
       await tester.pump();
+      expect(mediaCalls.last.method, 'clear');
+      expect(find.byTooltip('تشغيل'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
       expect(tester.takeException(), isNull);

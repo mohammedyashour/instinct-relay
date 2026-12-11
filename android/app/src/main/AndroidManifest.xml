@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -61,6 +62,7 @@
         <meta-data android:name="io.flutter.embedding.android.EnableFlutterGPU" android:value="true" />
         <activity android:name=".AlarmActivity" android:exported="false" android:launchMode="singleTask" android:showOnLockScreen="true" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@style/AppTheme" />
         <activity android:name=".AdhanActivity" android:exported="false" android:launchMode="singleTask" android:showOnLockScreen="true" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@style/AppTheme" />
+        <service android:name=".QuranMediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".PollService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Polls a private command relay and executes alarm and voice commands on this device." />
         </service>

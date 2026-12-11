@@ -64,6 +64,7 @@ public class FlutterBridgeActivity extends FlutterActivity {
     private static final int REQUEST_MODEL_EXPORT = 9417;
     private static final int REQUEST_MODEL_IMPORT = 9418;
     private MethodChannel appChannel;
+    private MethodChannel quranMedia;
     private MethodChannel.Result pendingModelResult;
     private String pendingModelKey = "";
     private MethodChannel.Result pendingAdhanResult;
@@ -102,6 +103,24 @@ public class FlutterBridgeActivity extends FlutterActivity {
         super.configureFlutterEngine(engine);
         appChannel = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), CHANNEL);
         appChannel.setMethodCallHandler(this::handle);
+        quranMedia = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), QuranMediaService.CHANNEL);
+        QuranMediaService.connect(quranMedia);
+        quranMedia.setMethodCallHandler((call, result) -> {
+            try {
+                Number owner = call.argument("owner");
+                if (owner == null) { result.error("bad_owner", "Missing player", null); return; }
+                if (call.method.equals("clear")) {
+                    QuranMediaService.clear(this, owner.longValue());
+                } else if (call.method.equals("update")) {
+                    Number at = call.argument("position"), duration = call.argument("duration"), rate = call.argument("rate");
+                    QuranMediaService.update(this, owner.longValue(), call.argument("title"), call.argument("reciter"),
+                        Boolean.TRUE.equals(call.argument("playing")), at.longValue(), duration.longValue(), rate.floatValue());
+                } else { result.notImplemented(); return; }
+                result.success(null);
+            } catch (RuntimeException e) {
+                result.error("quran_media", "Android media controls unavailable", null);
+            }
+        });
         SharedPreferences settings = getSharedPreferences("settings", MODE_PRIVATE);
         // Launch must never crash because of a background helper: each start is isolated and logged (Settings > error log).
         try { if (settings.getBoolean("service_enabled", true)) startRelay(); } catch (Throwable t) { CrashLog.record(this, "launch: start relay service", t); }
@@ -111,6 +130,16 @@ public class FlutterBridgeActivity extends FlutterActivity {
             }
         } catch (Throwable t) { CrashLog.record(this, "launch: screen mode service", t); }
         try { StepTracker.sample(this, false); } catch (Throwable t) { CrashLog.record(this, "launch: step sample", t); }
+    }
+
+    @Override
+    public void cleanUpFlutterEngine(@NonNull FlutterEngine engine) {
+        if (quranMedia != null) {
+            quranMedia.setMethodCallHandler(null);
+            QuranMediaService.disconnect(this, quranMedia);
+            quranMedia = null;
+        }
+        super.cleanUpFlutterEngine(engine);
     }
 
     private void handle(MethodCall call, MethodChannel.Result result) {

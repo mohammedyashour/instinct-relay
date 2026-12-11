@@ -5,6 +5,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 import '../services/quran_audio.dart';
+import '../services/quran_media_controls.dart';
 import '../services/quran_timings.dart';
 import '../widgets/quran_design.dart';
 import '../widgets/quran_reader_chrome.dart';
@@ -39,6 +40,8 @@ class QuranAudioPanel extends StatefulWidget {
 class QuranAudioPanelState extends State<QuranAudioPanel> {
   final _store = QuranAudioStore();
   final _player = AudioPlayer();
+  final _media = QuranMediaControls();
+  Future<void> _transport = Future<void>.value();
   QuranReciter _reciter = QuranReciter.catalog.first;
   StreamSubscription<PlayerState>? _subscription;
   StreamSubscription<Duration>? _position;
@@ -60,6 +63,13 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
   @override
   void initState() {
     super.initState();
+    _media.bind(_mediaCommand);
+    // Frame callbacks stop when Android hides the Flutter UI. A timer keeps
+    // media position and verified ayah state in sync while the screen is off.
+    _player.positionUpdater = TimerPositionUpdater(
+      getPosition: _player.getCurrentPosition,
+      interval: const Duration(milliseconds: 200),
+    );
     _subscription = _player.onPlayerStateChanged.listen((state) {
       if (!mounted) return;
       setState(() => _state = state);
@@ -72,17 +82,84 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
           }
         });
         _updateAyah(null);
+        unawaited(_media.clear());
+      } else {
+        _syncMedia();
       }
     });
     _position = _player.onPositionChanged.listen((time) {
       if (!mounted) return;
-      if (_elapsed.inSeconds != time.inSeconds) setState(() => _elapsed = time);
+      if (_elapsed.inSeconds != time.inSeconds) {
+        setState(() => _elapsed = time);
+        _syncMedia();
+      }
       _updateAyah(_durationVerified ? _track?.at(time) : null);
     });
     _durationEvents = _player.onDurationChanged.listen((d) {
-      if (mounted && d > Duration.zero) setState(() => _total = d);
+      if (mounted && d > Duration.zero) {
+        setState(() => _total = d);
+        _syncMedia();
+      }
     });
     unawaited(_refreshSaved());
+  }
+
+  void _syncMedia() {
+    if (_state != PlayerState.playing && _state != PlayerState.paused) return;
+    unawaited(
+      _media.update(
+        title: 'سورة ${widget.surahName}',
+        reciter: _reciter.name,
+        playing: _state == PlayerState.playing,
+        at: _elapsed,
+        duration: _total,
+        speed: _speed,
+      ),
+    );
+  }
+
+  // Serialize native and inline transport commands. Downloading doesn't block
+  // pause or resume from the notification, and never starts a second player.
+  Future<void> _enqueue(Future<void> Function() run) {
+    final next = _transport.then((_) async {
+      if (mounted) await run();
+    });
+    _transport = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return next;
+  }
+
+  Future<void> _mediaCommand(String command, Duration? target) async {
+    try {
+      await _enqueue(() async {
+        if (_state != PlayerState.playing && _state != PlayerState.paused)
+          return;
+        switch (command) {
+          case 'play':
+            if (_state == PlayerState.paused) await _player.resume();
+          case 'pause':
+            if (_state == PlayerState.playing) await _player.pause();
+          case 'stop':
+            await _player.stop();
+          case 'seek':
+            final total = _total;
+            if (target == null || total == null || total <= Duration.zero)
+              return;
+            final at = Duration(
+              milliseconds: target.inMilliseconds.clamp(
+                0,
+                total.inMilliseconds,
+              ),
+            );
+            await _player.seek(at);
+            if (!mounted) return;
+            setState(() => _elapsed = at);
+            _updateAyah(_durationVerified ? _track?.at(at) : null);
+            _syncMedia();
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'تعذّر التحكم بالتلاوة.');
+    }
   }
 
   Future<File?> _savedFile(QuranReciter reciter) async {
@@ -170,11 +247,17 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
     if (_speed != 1) await _player.setPlaybackRate(_speed);
   }
 
-  Future<void> _play() => _action(() async {
-    if (_state == PlayerState.playing) return _player.pause();
-    if (_state == PlayerState.paused) return _player.resume();
-    await _start(ayah: !_played ? widget.initialAyah : null);
-  }, 'تعذّر تشغيل التلاوة. تأكّد من الإنترنت أو نزّل السورة أولاً.');
+  Future<void> _play() => _action(
+    () => _enqueue(() async {
+      if (_state == PlayerState.playing) return _player.pause();
+      if (_state == PlayerState.paused) return _player.resume();
+      await _player.setAudioContext(
+        AudioContext(android: const AudioContextAndroid(stayAwake: true)),
+      );
+      if (mounted) await _start(ayah: !_played ? widget.initialAyah : null);
+    }),
+    'تعذّر تشغيل التلاوة. تأكّد من الإنترنت أو نزّل السورة أولاً.',
+  );
 
   bool get canSeekAyah =>
       _track != null &&
@@ -184,7 +267,10 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
   Future<void> seekAyah(int ayah) async {
     final start = canSeekAyah ? _track?.startOf(ayah) : null;
     if (start == null) return;
-    await _action(() => _player.seek(start), 'تعذّر الانتقال في التلاوة.');
+    await _action(
+      () => _enqueue(() => _player.seek(start)),
+      'تعذّر الانتقال في التلاوة.',
+    );
   }
 
   Future<void> _save() async {
@@ -255,6 +341,8 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
   @override
   void dispose() {
     _download?.close(force: true);
+    unawaited(_media.clear());
+    _media.unbind();
     unawaited(_subscription?.cancel());
     unawaited(_position?.cancel());
     unawaited(_durationEvents?.cancel());
@@ -308,21 +396,24 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
                   : (reciter) {
                       if (reciter == null || reciter == _reciter) return;
                       unawaited(
-                        _action(() async {
-                          final wasPlaying = _state == PlayerState.playing;
-                          final previousAyah = _ayah;
-                          await _player.stop();
-                          if (!mounted) return;
-                          _updateAyah(null);
-                          setState(() {
-                            _reciter = reciter;
-                            _track = null;
-                            _saved = false;
-                          });
-                          await _refreshSaved();
-                          if (wasPlaying && mounted)
-                            await _start(ayah: previousAyah);
-                        }, 'تعذّر تغيير القارئ.'),
+                        _action(
+                          () => _enqueue(() async {
+                            final wasPlaying = _state == PlayerState.playing;
+                            final previousAyah = _ayah;
+                            await _player.stop();
+                            if (!mounted) return;
+                            _updateAyah(null);
+                            setState(() {
+                              _reciter = reciter;
+                              _track = null;
+                              _saved = false;
+                            });
+                            await _refreshSaved();
+                            if (wasPlaying && mounted)
+                              await _start(ayah: previousAyah);
+                          }),
+                          'تعذّر تغيير القارئ.',
+                        ),
                       );
                     },
             ),
@@ -344,12 +435,18 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
               enabled: !_busy,
               tooltip: 'سرعة التلاوة',
               initialValue: _speed,
-              onSelected: (v) => _action(() async {
-                if (_state == PlayerState.playing ||
-                    _state == PlayerState.paused)
-                  await _player.setPlaybackRate(v);
-                if (mounted) setState(() => _speed = v);
-              }, 'تعذّر ضبط سرعة التلاوة.'),
+              onSelected: (v) => _action(
+                () => _enqueue(() async {
+                  if (_state == PlayerState.playing ||
+                      _state == PlayerState.paused)
+                    await _player.setPlaybackRate(v);
+                  if (mounted) {
+                    setState(() => _speed = v);
+                    _syncMedia();
+                  }
+                }),
+                'تعذّر ضبط سرعة التلاوة.',
+              ),
               itemBuilder: (_) => [
                 for (final v in [0.75, 1.0, 1.25, 1.5])
                   PopupMenuItem(
