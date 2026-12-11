@@ -50,7 +50,10 @@ class QuranAudioStore {
   }
 
   Future<void> remove(QuranReciter reciter, int surah) async {
-    await (await saved(reciter, surah))?.delete();
+    final file = await _file(reciter, surah);
+    if (await file.exists()) await file.delete();
+    final timings = File('${file.path}.timings');
+    if (await timings.exists()) await timings.delete();
   }
 
   Future<File> download(
@@ -59,6 +62,7 @@ class QuranAudioStore {
     required HttpClient client,
     required void Function(double?) progress,
     Uri? testUri,
+    Uri? audioUri,
   }) async {
     final file = await _file(reciter, surah);
     await file.parent.create(recursive: true);
@@ -66,7 +70,7 @@ class QuranAudioStore {
     final temp = File('${scratch.path}/audio.part');
     try {
       final request = await client
-          .getUrl(testUri ?? reciter.audio(surah))
+          .getUrl(testUri ?? audioUri ?? reciter.audio(surah))
           .timeout(const Duration(seconds: 20));
       request.followRedirects = false;
       final response = await request.close().timeout(

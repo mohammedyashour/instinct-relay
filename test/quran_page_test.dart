@@ -1,11 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:instinct_relay/screens/quran_page.dart';
 import 'package:instinct_relay/theme/app_theme.dart';
 
 void main() {
   testWidgets('opens the surah reader from the offline index', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    for (final channel in [
+      'xyz.luan/audioplayers.global',
+      'xyz.luan/audioplayers.global/events',
+      'xyz.luan/audioplayers',
+      'com.instinct.relay/app',
+    ]) {
+      messenger.setMockMethodCallHandler(MethodChannel(channel), (call) async {
+        if (call.method == 'create') {
+          final id = (call.arguments as Map)['playerId'];
+          messenger.setMockMethodCallHandler(
+            MethodChannel('xyz.luan/audioplayers/events/$id'),
+            (_) async => null,
+          );
+        }
+        return null;
+      });
+    }
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 852);
     addTearDown(tester.view.resetPhysicalSize);
@@ -45,6 +66,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('quran-continuous-text')), findsOneWidget);
     expect(find.text('آية ١'), findsNothing);
+    await tester.tap(find.byTooltip('خيارات التلاوة'));
+    await tester.pumpAndSettle();
+    expect(find.text('تنزيل السورة'), findsOneWidget);
+    expect(find.byKey(const Key('quran-continuous-text')), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    await tester.tap(find.byTooltip('طي أدوات التلاوة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('احفظ موضع القراءة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('quran-continue')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('quran-continuous-text')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
