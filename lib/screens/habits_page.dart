@@ -102,7 +102,8 @@ class HabitsPage extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF6C578).withValues(alpha: 0.2),
+                            color: const Color(0xFFF6C578)
+                                .withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -169,7 +170,9 @@ class HabitsPage extends StatelessWidget {
                       strokeWidth: 7,
                       strokeCap: StrokeCap.round,
                       backgroundColor: p.mintSoft,
-                      color: completed == visibleIndices.length ? p.amber : p.emerald,
+                      color: completed == visibleIndices.length
+                          ? p.amber
+                          : p.emerald,
                     ),
                     Text(
                       '$completed/${visibleIndices.length}',
@@ -312,22 +315,24 @@ class HabitsPage extends StatelessWidget {
                                   : p.muted,
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              isDone
-                                  ? 'تمت اليوم · سلسلة $streak يوم'
-                                  : isRest
-                                  ? 'يوم راحة · سلسلة $streak يوم'
-                                  : 'سلسلة $streak يوم',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isDone
-                                    ? p.emerald
+                            Flexible(
+                              child: Text(
+                                isDone
+                                    ? 'تمت اليوم · سلسلة $streak يوم'
                                     : isRest
-                                    ? p.amber
-                                    : p.muted,
-                                fontWeight: (isDone || isRest)
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
+                                    ? 'يوم راحة · سلسلة $streak يوم'
+                                    : 'سلسلة $streak يوم',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDone
+                                      ? p.emerald
+                                      : isRest
+                                      ? p.amber
+                                      : p.muted,
+                                  fontWeight: (isDone || isRest)
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
                               ),
                             ),
                           ],

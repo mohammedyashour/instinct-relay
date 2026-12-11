@@ -26,10 +26,12 @@ List<QuranJuz> parseQuranJuz(String data, List<QuranSurah> surahs) {
     throw const FormatException('Expected 30 juz boundaries');
   final result = <QuranJuz>[];
   for (final row in rows) {
-    final r = (row as List).cast<int>();
+    if (row is! List || row.length != 3 || row.any((item) => item is! int)) {
+      throw const FormatException('Invalid juz boundary');
+    }
+    final r = row.cast<int>();
     final s = r[0], a = r[1], p = r[2];
-    if (r.length != 3 ||
-        s < 1 ||
+    if (s < 1 ||
         s > surahs.length ||
         a < 1 ||
         a > surahs[s - 1].verses.length ||
