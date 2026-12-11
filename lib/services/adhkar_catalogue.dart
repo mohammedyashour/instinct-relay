@@ -118,7 +118,14 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
         final verse = surahs[(tail[0] as int) - 1].verses[(tail[1] as int) - 1];
         final start = verse.indexOf(tail[2] as String);
         if (start < 0) throw const FormatException('Missing Qur’an ending');
-        final excerpt = '﴿${verse.substring(start)}﴾';
+        final later = tail.length == 4
+            ? surahs[(tail[0] as int) - 1].verses.sublist(
+                tail[1] as int,
+                tail[3] as int,
+              )
+            : const <String>[];
+        final excerpt =
+            '﴿${[verse.substring(start), ...later].join('\u00a0۝ ')}﴾';
         arabic = arabic.isEmpty ? excerpt : '$arabic $excerpt';
       }
       if (n == 75)
@@ -160,7 +167,7 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       ),
     );
   }
-  if (numbers.length != 206 || result.length != 218)
+  if (numbers.length != 217 || result.length != 229)
     throw const FormatException('Incomplete adhkar');
   return List.unmodifiable(result);
 }

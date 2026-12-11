@@ -159,6 +159,14 @@ instructions.update({
     202:'في أصل الرواية قاله المقترض للمُقرض بعد ردّ القرض، لا عند استلامه.',
     204:'المعروض ردٌّ بالمفرد. وفي أثر عائشة في حصن المسلم ورد الردّ على جماعة بلفظ الجمع.',
 })
+travel_contexts = {206:'عند ركوب وسيلة السفر',208:'عند دخول بلدة',209:'عند دخول السوق',210:'إذا عثرت وسيلة النقل',211:'دعاء المسافر لمن يودّعه',212:'دعاء المقيم للمسافر',213:'دعاء المقيم للمسافر',214:'عند الصعود والنزول في السفر',215:'دعاء المسافر عند السَّحَر',216:'عند النزول في منزل أثناء السفر',217:'عند الرجوع من الحج أو العمرة أو الغزو'}
+groups.update({c:'travel' for c in range(95,106)})
+instructions.update({
+    206:'في النص حمدٌ وتكبيرٌ مكرّران كما في الرواية، وليس عدًّا إضافيًّا.',
+    209:'أورده حصن المسلم من رواية في ذكر دخول السوق؛ اختلف أهل الحديث في ثبوتها.',
+    214:'عن جابر رضي الله عنه: كانوا يكبّرون عند الصعود، ويسبّحون عند النزول.',
+    217:'ثبت عن ابن عمر أن النبي ﷺ كان يكبّر ثلاثًا على كل مرتفع عند الرجوع من الحج أو العمرة أو الغزو، ثم يقول هذا الذكر.',
+})
 quran = {4: [(3, 190, 200)], 70: [(112, 1, 4),(113, 1, 5),(114, 1, 6)],
          71: [(2,255,255)], 75: [(2,255,255)], 76: [(112,1,4),(113,1,5),(114,1,6)],
          99: [(112,1,4),(113,1,5),(114,1,6)], 100: [(2,255,255)], 101: [(2,285,286)],
@@ -257,10 +265,32 @@ for item in catalogue['entries']:
             if no == 188:
                 for part,label in zip(parts, ['العاطس','مَن سمعه','ردّ العاطس']):
                     part['label'] = label
+        if no in {206,207}:
+            assert all(p['count'] is None for p in parts)
+            before, mark, rest = parts[0]['arabic'].partition('﴿')
+            _, endmark, after = rest.partition('﴾')
+            assert mark and endmark and before and after
+            before = before.strip().lstrip('(').rstrip('، ')
+            after = after.lstrip('، (').rstrip(')')
+            parts = ([{'arabic':before,'count':None},
+                      {'arabic':'','quranTail':[43,13,'سُبْحَٰنَ',14],'count':None},
+                      {'arabic':after,'count':None}] + parts[1:])
+            if no == 207 and variant['id'] == 'returning':
+                parts[-1]['label'] = 'زيادة عند الرجوع'
+        if no == 209:
+            text = parts[0]['arabic']
+            assert text.count('لاِ يَمُوتُ') == 1
+            parts[0]['arabic'] = text.replace('لاِ يَمُوتُ','لَا يَمُوتُ')
+        if no == 214:
+            assert not parts
+            parts = [{'arabic':'اللَّهُ أَكْبَرُ','count':None,'label':'عند الصعود'},
+                     {'arabic':'سُبْحَانَ اللَّهِ','count':None,'label':'عند النزول'}]
+        if no == 217:
+            parts.insert(0, {'arabic':'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ','count':None,'label':'التكبير على المرتفع'})
         assert parts or (no in {24, 26, 114, 115, 133, 138, 140, 141, 142, 143, 149, 185, 199} and note)
         for p in parts:
             if 'arabic' in p: assert (p['arabic'] or 'quranTail' in p) and all(c not in p['arabic'] for c in '\u202a\u202b\u202c\u202d\u202e')
-        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':note,'variant':social_chapters.get(chapter,(None,None))[1] or weather_chapters.get(chapter,(None,None))[1] or care_variant_labels.get((no,variant['id'])) or care_chapters.get(chapter,(None,None))[1] or prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
+        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':note,'variant':travel_contexts.get(no) or social_chapters.get(chapter,(None,None))[1] or weather_chapters.get(chapter,(None,None))[1] or care_variant_labels.get((no,variant['id'])) or care_chapters.get(chapter,(None,None))[1] or prayer_positions.get(chapter) or difficulty_chapters.get(chapter, (None,None))[1] or contexts.get(no) or variant_labels.get(variant['id'])})
         if no in optional_forms or no == 40:
             output['entries'][-1]['optional'] = True
 output['entries'].sort(key=lambda e:e['number'])
