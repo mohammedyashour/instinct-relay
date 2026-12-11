@@ -1582,6 +1582,14 @@ class _ImportantSectionsCarouselState
       route: 'tasbih',
     ),
     _SectionTileDef(
+      title: 'الأذكار',
+      subtitle: 'أذكار الصباح والمساء',
+      icon: Icons.auto_awesome_rounded,
+      accent: Color(0xFF006B55),
+      tintBg: Color(0xFFDDF1E9),
+      route: 'adhkar',
+    ),
+    _SectionTileDef(
       title: 'التذكيرات',
       subtitle: 'تنبيهات مهمة',
       icon: Icons.bar_chart_rounded,

@@ -1,0 +1,5 @@
+OpenDua dataset v0.0.5 (https://opendua.org), by Ihsan Labs at the Human Development Fund. Based on Hisn al-Muslim by Sa'id ibn Ali ibn Wahf al-Qahtani. OpenDua editorial text, dataset structure and the recitation by Muhammad Jumah are licensed CC BY 4.0. OpenDua makes no ownership claim over the underlying religious texts.
+Data licence: https://opendua.org/licence/data
+Licence: https://creativecommons.org/licenses/by/4.0/
+
+Relay uses the Arabic data and selected repeat metadata, not OpenDua's audio. Context filters were checked against Hisn al-Muslim as indexed by https://sunnah.com/hisn, and editorial instructions and alternative repeat for entry 92 are displayed separately. Quran verses in entries 75 and 76 use the unchanged in-app Tanzil Uthmani text rather than the catalogue's renderings (https://tanzil.net/).
