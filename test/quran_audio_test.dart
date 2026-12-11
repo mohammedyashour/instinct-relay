@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:instinct_relay/services/quran_audio.dart';
 
+// Use an explicit client for the local test server, regardless of whether
+// another Flutter test has installed its normal HTTP-blocking override.
+class _LoopbackHttp extends HttpOverrides {}
+
 void main() {
   test('matches catalog editions and bounds chapter numbers', () {
     expect(QuranReciter.catalog.map((c) => c.audio(112).path), [
@@ -19,7 +23,8 @@ void main() {
     () async {
       final folder = await Directory.systemTemp.createTemp('relay-recitation-');
       final listener = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      final client = HttpClient();
+      final client = _LoopbackHttp().createHttpClient(null)
+        ..findProxy = (_) => 'DIRECT';
       addTearDown(() async {
         client.close(force: true);
         await listener.close(force: true);
