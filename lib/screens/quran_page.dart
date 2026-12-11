@@ -17,6 +17,7 @@ class QuranPage extends StatefulWidget {
 class _QuranPageState extends State<QuranPage> {
   late final Future<List<QuranSurah>> _text = loadQuranText();
   String _query = '';
+  bool _continuous = false;
 
   Future<void> _credits() => showDialog<void>(
     context: context,
@@ -199,7 +200,12 @@ class _QuranPageState extends State<QuranPage> {
                               FocusScope.of(context).unfocus();
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
-                                  builder: (_) => _SurahReader(surah: surah),
+                                  builder: (_) => _SurahReader(
+                                    surah: surah,
+                                    continuous: _continuous,
+                                    onModeChanged: (value) =>
+                                        _continuous = value,
+                                  ),
                                 ),
                               );
                             },
@@ -223,10 +229,24 @@ String _arabicNumber(int number) => number
     .map((char) => '٠١٢٣٤٥٦٧٨٩'[int.parse(char)])
     .join();
 
-class _SurahReader extends StatelessWidget {
-  const _SurahReader({required this.surah});
-
+class _SurahReader extends StatefulWidget {
+  const _SurahReader({
+    required this.surah,
+    required this.continuous,
+    required this.onModeChanged,
+  });
   final QuranSurah surah;
+  final bool continuous;
+  final ValueChanged<bool> onModeChanged;
+
+  @override
+  State<_SurahReader> createState() => _SurahReaderState();
+}
+
+class _SurahReaderState extends State<_SurahReader> {
+  late bool _continuous = widget.continuous;
+
+  QuranSurah get surah => widget.surah;
 
   @override
   Widget build(BuildContext context) {
@@ -278,67 +298,196 @@ class _SurahReader extends StatelessWidget {
         ),
         backgroundColor: c.canvas,
         body: SafeArea(
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-            itemCount: surah.verses.length + (hasOpening ? 1 : 0),
-            separatorBuilder: (_, _) => const SizedBox(height: 6),
-            itemBuilder: (context, i) {
-              final style = TextStyle(
-                fontFamily: 'AmiriQuran',
-                fontSize: 30,
-                height: 1.95,
-                color: c.ink,
-              );
-              if (hasOpening && i == 0) {
-                return Container(
-                  decoration: BoxDecoration(
-                    color: c.badge,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: c.rule),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 12,
-                    horizontal: 10,
-                  ),
-                  child: Text(
-                    first.opening,
-                    key: const Key('quran-opening'),
-                    textAlign: TextAlign.center,
-                    style: style,
-                  ),
-                );
-              }
-              final index = i - (hasOpening ? 1 : 0);
-              return Container(
+          child: Column(
+            children: [
+              DecoratedBox(
                 decoration: BoxDecoration(
                   color: c.paper,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: c.rule),
+                  border: Border(bottom: BorderSide(color: c.rule)),
                 ),
-                padding: const EdgeInsets.symmetric(
-                  vertical: 10,
-                  horizontal: 14,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'آية ${_arabicNumber(index + 1)}',
-                      style: TextStyle(color: c.secondary),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      style: ButtonStyle(
+                        textStyle: const WidgetStatePropertyAll(
+                          TextStyle(
+                            fontFamily: 'Cairo',
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        backgroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.selected)
+                              ? QuranColors.deep
+                              : c.paper,
+                        ),
+                        foregroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.selected)
+                              ? QuranColors.cream
+                              : c.ink,
+                        ),
+                        side: WidgetStatePropertyAll(BorderSide(color: c.rule)),
+                      ),
+                      segments: const [
+                        ButtonSegment(
+                          value: false,
+                          label: Text('آية آية'),
+                          icon: Icon(Icons.view_agenda_outlined, size: 18),
+                        ),
+                        ButtonSegment(
+                          value: true,
+                          label: Text('قراءة متصلة'),
+                          icon: Icon(Icons.subject_rounded, size: 18),
+                        ),
+                      ],
+                      selected: {_continuous},
+                      onSelectionChanged: (values) {
+                        final mode = values.single;
+                        setState(() => _continuous = mode);
+                        widget.onModeChanged(mode);
+                      },
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      index == 0 ? first.firstVerse : surah.verses[index],
-                      textAlign: TextAlign.start,
-                      style: style,
-                    ),
-                  ],
+                  ),
                 ),
-              );
-            },
+              ),
+              Expanded(
+                child: _continuous
+                    ? _flow(c, first)
+                    : _cards(c, first, hasOpening),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+
+  TextStyle _textStyle(QuranColors c) => TextStyle(
+    fontFamily: 'AmiriQuran',
+    fontSize: 30,
+    height: 1.95,
+    color: c.ink,
+  );
+
+  Widget _opening(QuranColors c, String text) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+    decoration: BoxDecoration(
+      color: c.badge,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: c.rule),
+    ),
+    child: Text(
+      text,
+      key: const Key('quran-opening'),
+      textAlign: TextAlign.center,
+      style: _textStyle(c),
+    ),
+  );
+
+  Widget _flow(QuranColors c, ({String opening, String firstVerse}) first) =>
+      ListView(
+        key: const PageStorageKey('quran-flow'),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+        children: [
+          if (first.opening.isNotEmpty) ...[
+            _opening(c, first.opening),
+            const SizedBox(height: 10),
+          ],
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+            decoration: BoxDecoration(
+              color: c.paper,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: c.rule),
+            ),
+            child: Text.rich(
+              key: const Key('quran-continuous-text'),
+              TextSpan(
+                children: [
+                  for (var i = 0; i < surah.verses.length; i++) ...[
+                    TextSpan(text: i == 0 ? first.firstVerse : surah.verses[i]),
+                    const TextSpan(text: '\u00a0'),
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: _verseMarker(c, i + 1),
+                    ),
+                    if (i != surah.verses.length - 1) const TextSpan(text: ' '),
+                  ],
+                ],
+              ),
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.start,
+              style: _textStyle(c).copyWith(height: 2.08),
+            ),
+          ),
+        ],
+      );
+
+  Widget _verseMarker(QuranColors c, int number) => Semantics(
+    label: 'نهاية آية ${_arabicNumber(number)}',
+    excludeSemantics: true,
+    child: Container(
+      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      decoration: BoxDecoration(
+        color: c.badge,
+        border: Border.all(color: c.rule),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          _arabicNumber(number),
+          style: TextStyle(
+            fontFamily: 'Cairo',
+            color: c.ink,
+            fontSize: 12,
+            height: 1.25,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _cards(
+    QuranColors c,
+    ({String opening, String firstVerse}) first,
+    bool hasOpening,
+  ) => ListView.separated(
+    key: const PageStorageKey('quran-ayah-cards'),
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+    itemCount: surah.verses.length + (hasOpening ? 1 : 0),
+    separatorBuilder: (_, _) => const SizedBox(height: 6),
+    itemBuilder: (context, i) {
+      if (hasOpening && i == 0) return _opening(c, first.opening);
+      final index = i - (hasOpening ? 1 : 0);
+      return Container(
+        decoration: BoxDecoration(
+          color: c.paper,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: c.rule),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'آية ${_arabicNumber(index + 1)}',
+              style: TextStyle(color: c.secondary),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              index == 0 ? first.firstVerse : surah.verses[index],
+              textAlign: TextAlign.start,
+              style: _textStyle(c),
+            ),
+          ],
+        ),
+      );
+    },
+  );
 }

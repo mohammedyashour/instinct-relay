@@ -34,6 +34,17 @@ void main() {
     expect(find.text('آية ١'), findsOneWidget);
     expect(find.byKey(const Key('quran-opening')), findsOneWidget);
     expect(find.textContaining('قُلْ هُوَ'), findsOneWidget);
+    await tester.tap(find.text('قراءة متصلة'));
+    await tester.pumpAndSettle();
+    final flow = tester.widget<Text>(
+      find.byKey(const Key('quran-continuous-text')),
+    );
+    expect(flow.textSpan!.toPlainText(), contains('قُلْ هُوَ'));
+    expect(find.text('آية ١'), findsNothing);
+    expect(find.byKey(const Key('quran-opening')), findsOneWidget);
+    await tester.tap(find.text('آية آية'));
+    await tester.pumpAndSettle();
+    expect(find.text('آية ١'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
