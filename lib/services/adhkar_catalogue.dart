@@ -19,6 +19,7 @@ enum DhikrScope {
   purification,
   mosque,
   adhan,
+  inPrayer,
 }
 
 class DhikrPart {
@@ -34,11 +35,13 @@ class DhikrEntry {
     this.parts,
     this.note,
     this.variant,
+    this.optional,
   );
   final int number;
   final DhikrScope scope;
   final List<DhikrPart> parts;
   final String? note, variant;
+  final bool optional;
   String get arabic => parts.map((p) => p.arabic).join('\n\n');
   int? get count => parts.length == 1 ? parts.single.count : null;
 }
@@ -98,6 +101,12 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
       var arabic = verses == null
           ? part['arabic'] as String
           : _quranPart(surahs, verses);
+      if (part['quranTail'] case final List<dynamic> tail) {
+        final verse = surahs[(tail[0] as int) - 1].verses[(tail[1] as int) - 1];
+        final start = verse.indexOf(tail[2] as String);
+        if (start < 0) throw const FormatException('Missing Qur’an ending');
+        arabic = '$arabic ﴿${verse.substring(start)}﴾';
+      }
       if (n == 75)
         arabic = 'أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ\n\n$arabic';
       if (arabic.trim().isEmpty ||
@@ -119,10 +128,11 @@ List<DhikrEntry> parseAdhkar(String raw, List<QuranSurah> surahs) {
         List.unmodifiable(parts),
         row['note'] as String?,
         variant,
+        row['optional'] == true,
       ),
     );
   }
-  if (numbers.length != 76 || result.length != 85)
+  if (numbers.length != 115 || result.length != 124)
     throw const FormatException('Incomplete adhkar');
   return List.unmodifiable(result);
 }

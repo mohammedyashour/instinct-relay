@@ -34,6 +34,25 @@ instructions = {
     25:'في حصن المسلم، تظهر الزيادة الأخيرة بين معقوفين لاختلاف الرواية.',
     26:'يدعو لنفسه بين الأذان والإقامة بما شاء؛ لم تُعيّن هنا صيغة للدعاء.',
 }
+prayer_positions = {
+    16:'الاستفتاح بعد التكبير', 17:'في الركوع', 18:'عند الرفع من الركوع',
+    19:'في السجود', 20:'بين السجدتين', 21:'في سجود التلاوة',
+    22:'التشهّد', 23:'الصلاة على النبي ﷺ بعد التشهّد',
+    24:'بعد التشهّد الأخير وقبل السلام',
+}
+groups.update({chapter: 'inPrayer' for chapter in prayer_positions})
+option_ranges = [(27,32), (33,37), (41,47), (48,49), (50,51), (53,54), (55,65)]
+optional_forms = {n for a,b in option_ranges for n in range(a,b+1)}
+prayer_repeats = {31:[3,3,3,None],33:[3],41:[3]}
+instructions.update({
+    30:'ورد في استفتاح صلاة الليل.',
+    32:'ورد في التهجّد. ما بين المعقوفين ألفاظ من روايات مختلفة؛ هذه صيغة النسخة المعروضة.',
+    36:'الزيادة المعقوفة من رواية أخرى كما في حصن المسلم.',
+    38:'يُقال حال الرفع من الركوع.',
+    39:'حمدٌ بعد الرفع من الركوع.',
+    40:'زيادة في الثناء بعد الرفع من الركوع؛ ليست خطوة لازمة بعد الذكر السابق.',
+    59:'أورده حصن المسلم هنا قبل السلام؛ الحديث يذكر دُبُر كل صلاة.',
+})
 quran = {4: [(3, 190, 200)], 70: [(112, 1, 4),(113, 1, 5),(114, 1, 6)],
          71: [(2,255,255)], 75: [(2,255,255)], 76: [(112,1,4),(113,1,5),(114,1,6)],
          99: [(112,1,4),(113,1,5),(114,1,6)], 100: [(2,255,255)], 101: [(2,285,286)],
@@ -77,10 +96,22 @@ for item in catalogue['entries']:
                 text, sep, addition = parts[0]['arabic'].rpartition('، ')
                 assert sep and addition.startswith('إِنَّكَ')
                 parts[0]['arabic'] = f'{text}، [{addition}]'
+        if chapter in prayer_positions:
+            assert [p['count'] for p in parts] == prayer_repeats.get(no, [None])
+            if no in {35,43}:
+                # Normalize the inconsistent vowel marks to the cited Muslim wording.
+                parts[0]['arabic'] = 'سُبُّوحٌ، قُدُّوسٌ، رَبُّ الْمَلَائِكَةِ وَالرُّوحِ'
+            if no == 50:
+                text, sep, quote = parts[0]['arabic'].partition('﴿')
+                assert sep and quote.endswith('﴾')
+                parts[0]['arabic'] = text.rstrip()
+                parts[0]['quranTail'] = [23,14,'فَتَبَارَكَ']
         assert parts or (no in {24, 26} and instructions.get(no))
         for p in parts:
             if 'arabic' in p: assert p['arabic'] and all(c not in p['arabic'] for c in '\u202a\u202b\u202c\u202d\u202e')
-        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':instructions.get(no) or notes.get(no),'variant':contexts.get(no) or variant_labels.get(variant['id'])})
+        output['entries'].append({'number':no,'scope':scope,'parts':parts,'note':instructions.get(no) or notes.get(no),'variant':prayer_positions.get(chapter) or contexts.get(no) or variant_labels.get(variant['id'])})
+        if no in optional_forms or no == 40:
+            output['entries'][-1]['optional'] = True
 output['entries'].sort(key=lambda e:e['number'])
 Path('assets/adhkar/catalogue.json').write_text(json.dumps(output,ensure_ascii=False,indent=2)+'\n')
 print(len(output['entries']), len({e['number'] for e in output['entries']}))

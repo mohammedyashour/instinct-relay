@@ -168,6 +168,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
                         (DhikrScope.purification, 'الخلاء والوضوء'),
                         (DhikrScope.mosque, 'المسجد'),
                         (DhikrScope.adhan, 'الأذان'),
+                        (DhikrScope.inPrayer, 'داخل الصلاة'),
                       ])
                         DropdownMenuItem(
                           value: option.$1,
@@ -229,6 +230,17 @@ class _AdhkarPageState extends State<AdhkarPage> {
                                   style: TextStyle(
                                     color: c.secondary,
                                     fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                              if (entry.optional) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  'صيغة اختيارية · ليست خطوة في ترتيب ثابت',
+                                  style: TextStyle(
+                                    color: c.secondary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ],
