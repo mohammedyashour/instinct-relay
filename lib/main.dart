@@ -20,6 +20,7 @@ import 'screens/home_page.dart';
 import 'screens/quran_page.dart';
 import 'screens/tasbih_page.dart';
 import 'screens/adhkar_page.dart';
+import 'screens/worship_page.dart';
 import 'screens/log_page.dart';
 import 'screens/memory_page.dart';
 import 'screens/notifications_page.dart';
@@ -327,11 +328,17 @@ class _RelayShellState extends State<RelayShell> with WidgetsBindingObserver {
     }
   }
 
+  static const _worshipChildren = {'quran', 'tasbih', 'adhkar', 'habits'};
+  bool _fromWorship = false;
+
   void _go(String page) {
     if (_page == page) return;
     FocusManager.instance.primaryFocus?.unfocus();
     HapticFeedback.selectionClick();
-    setState(() => _page = page);
+    setState(() {
+      _fromWorship = _page == 'worship' && _worshipChildren.contains(page);
+      _page = page;
+    });
     _refresh();
   }
 
@@ -359,6 +366,7 @@ class _RelayShellState extends State<RelayShell> with WidgetsBindingObserver {
   };
 
   String _backTarget() {
+    if (_fromWorship && _worshipChildren.contains(_page)) return 'worship';
     return switch (_page) {
       'models' || 'account' || 'profile_edit' => 'settings',
       'notifications' => 'home',
@@ -477,9 +485,12 @@ class _RelayShellState extends State<RelayShell> with WidgetsBindingObserver {
         builder: (context, _) => HabitsPage(data: _data, onChanged: _refresh),
       ),
       'reminders' => RemindersPage(onChanged: _refresh),
-      'quran' => QuranPage(onBack: () => _go('home')),
-      'tasbih' => TasbihPage(onBack: () => _go('home')),
-      'adhkar' => AdhkarPage(onBack: () => _go('home')),
+      'worship' => WorshipPage(data: _data, onBack: () => _go('home'), onOpen: _go, onPrayerTimes: () async {
+        try { await RelayApi.openPrayer(); } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح مواقيت الصلاة'))); }
+      }),
+      'quran' => QuranPage(onBack: () => _go(_backTarget())),
+      'tasbih' => TasbihPage(onBack: () => _go(_backTarget())),
+      'adhkar' => AdhkarPage(onBack: () => _go(_backTarget())),
       'settings' => SettingsPage(
         data: _data,
         onChanged: _refresh,
@@ -587,7 +598,7 @@ class _RelayShellState extends State<RelayShell> with WidgetsBindingObserver {
       ),
     };
 
-    final hideNavBar = _page == 'phoenix' || _page == 'tasbih' || _page == 'adhkar';
+    final hideNavBar = _page == 'phoenix' || _page == 'tasbih' || _page == 'adhkar' || _page == 'worship';
     final showTopBar =
         _page != 'phoenix' &&
         _page != 'chat' &&
@@ -595,6 +606,7 @@ class _RelayShellState extends State<RelayShell> with WidgetsBindingObserver {
         _page != 'quran' &&
         _page != 'tasbih' &&
         _page != 'adhkar' &&
+        _page != 'worship' &&
         _page != 'pet' &&
         _page != 'levels' &&
         _page != 'steps' &&

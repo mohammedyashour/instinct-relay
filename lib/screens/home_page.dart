@@ -1566,28 +1566,12 @@ class _ImportantSectionsCarouselState
 
   static const _tiles = [
     _SectionTileDef(
-      title: 'المصحف',
-      subtitle: 'قراءة بدون إنترنت',
-      icon: Icons.menu_book_rounded,
+      title: 'العبادات',
+      subtitle: 'المصحف والأذكار والصلاة',
+      icon: Icons.mosque_rounded,
       accent: Color(0xFF047857),
       tintBg: Color(0xFFD1FAE5),
-      route: 'quran',
-    ),
-    _SectionTileDef(
-      title: 'المسبحة',
-      subtitle: 'عدّاد الذكر',
-      icon: Icons.radio_button_checked_rounded,
-      accent: Color(0xFF006B55),
-      tintBg: Color(0xFFDDF1E9),
-      route: 'tasbih',
-    ),
-    _SectionTileDef(
-      title: 'الأذكار',
-      subtitle: 'أذكار الصباح والمساء',
-      icon: Icons.auto_awesome_rounded,
-      accent: Color(0xFF006B55),
-      tintBg: Color(0xFFDDF1E9),
-      route: 'adhkar',
+      route: 'worship',
     ),
     _SectionTileDef(
       title: 'التذكيرات',
