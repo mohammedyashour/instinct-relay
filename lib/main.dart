@@ -18,6 +18,7 @@ import 'screens/chat_page.dart';
 import 'screens/habits_page.dart';
 import 'screens/home_page.dart';
 import 'screens/quran_page.dart';
+import 'screens/tasbih_page.dart';
 import 'screens/log_page.dart';
 import 'screens/memory_page.dart';
 import 'screens/notifications_page.dart';
@@ -476,6 +477,7 @@ class _RelayShellState extends State<RelayShell> with WidgetsBindingObserver {
       ),
       'reminders' => RemindersPage(onChanged: _refresh),
       'quran' => QuranPage(onBack: () => _go('home')),
+      'tasbih' => TasbihPage(onBack: () => _go('home')),
       'settings' => SettingsPage(
         data: _data,
         onChanged: _refresh,
@@ -583,12 +585,13 @@ class _RelayShellState extends State<RelayShell> with WidgetsBindingObserver {
       ),
     };
 
-    final hideNavBar = _page == 'phoenix';
+    final hideNavBar = _page == 'phoenix' || _page == 'tasbih';
     final showTopBar =
         _page != 'phoenix' &&
         _page != 'chat' &&
         _page != 'notifications' &&
         _page != 'quran' &&
+        _page != 'tasbih' &&
         _page != 'pet' &&
         _page != 'levels' &&
         _page != 'steps' &&

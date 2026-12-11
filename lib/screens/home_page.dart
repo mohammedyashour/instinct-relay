@@ -1574,6 +1574,14 @@ class _ImportantSectionsCarouselState
       route: 'quran',
     ),
     _SectionTileDef(
+      title: 'المسبحة',
+      subtitle: 'عدّاد الذكر',
+      icon: Icons.radio_button_checked_rounded,
+      accent: Color(0xFF006B55),
+      tintBg: Color(0xFFDDF1E9),
+      route: 'tasbih',
+    ),
+    _SectionTileDef(
       title: 'التذكيرات',
       subtitle: 'تنبيهات مهمة',
       icon: Icons.bar_chart_rounded,
