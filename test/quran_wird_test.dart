@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:instinct_relay/screens/quran_wird_page.dart';
+import 'package:instinct_relay/main.dart';
 import 'package:instinct_relay/services/quran_wird.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,12 +42,14 @@ void main() {
       addTearDown(t.view.reset);
       final saves = <Map>[];
       var enabled = false;
+      var settingsOpens = 0;
       var minutes = -1;
       final calls =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       calls.setMockMethodCallHandler(
         const MethodChannel('com.instinct.relay/app'),
         (call) async {
+          if (call.method == 'quranWirdNotificationSettings') settingsOpens++;
           if (call.method == 'quranWirdSet') {
             final params = call.arguments as Map;
             saves.add(params);
@@ -85,13 +88,67 @@ void main() {
       expect(saves.single['enabled'], isTrue);
       await t.ensureVisible(find.text('فعّل الإشعارات'));
       expect(find.text('فعّل الإشعارات'), findsOneWidget);
+      await t.pumpAndSettle();
+      await t.tap(find.text('فعّل الإشعارات'));
+      await t.pumpAndSettle();
+      expect(settingsOpens, 1);
       await t.ensureVisible(find.byType(SwitchListTile));
+      await t.pumpAndSettle();
       await t.tap(find.byType(SwitchListTile));
       await t.pumpAndSettle();
       expect(saves.last['enabled'], isFalse);
       expect(t.takeException(), isNull);
     },
   );
+  testWidgets('notification route opens Wird in the signed-in app shell', (
+    t,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    var pending = true;
+    final calls =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    calls.setMockMethodCallHandler(
+      const MethodChannel('com.instinct.relay/app'),
+      (call) async {
+        if (call.method == 'authState')
+          return {'signedIn': true, 'profileDone': true};
+        if (call.method == 'dashboard') return <String, dynamic>{};
+        if (call.method == 'quranWirdState')
+          return {'enabled': true, 'minutes': 1140, 'canNotify': true};
+        if (call.method == 'takeRoute' && pending) {
+          pending = false;
+          return 'quran_wird';
+        }
+        return null;
+      },
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        home: RelayShell(
+          themeMode: ThemeMode.light,
+          onThemeChanged: (_) {},
+          onToggleTheme: _noop,
+        ),
+      ),
+    );
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 400));
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+    }
+    expect(find.byType(QuranWirdPage), findsOneWidget);
+    expect(find.text('تذكير الورد اليومي'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('quran-wird')), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump();
+  });
 }
 
 void _noop() {}
