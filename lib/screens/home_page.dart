@@ -1566,6 +1566,14 @@ class _ImportantSectionsCarouselState
 
   static const _tiles = [
     _SectionTileDef(
+      title: 'المصحف',
+      subtitle: 'قراءة بدون إنترنت',
+      icon: Icons.menu_book_rounded,
+      accent: Color(0xFF047857),
+      tintBg: Color(0xFFD1FAE5),
+      route: 'quran',
+    ),
+    _SectionTileDef(
       title: 'التذكيرات',
       subtitle: 'تنبيهات مهمة',
       icon: Icons.bar_chart_rounded,

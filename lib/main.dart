@@ -17,6 +17,7 @@ import 'screens/auth_page.dart';
 import 'screens/chat_page.dart';
 import 'screens/habits_page.dart';
 import 'screens/home_page.dart';
+import 'screens/quran_page.dart';
 import 'screens/log_page.dart';
 import 'screens/memory_page.dart';
 import 'screens/notifications_page.dart';
@@ -474,6 +475,7 @@ class _RelayShellState extends State<RelayShell> with WidgetsBindingObserver {
         builder: (context, _) => HabitsPage(data: _data, onChanged: _refresh),
       ),
       'reminders' => RemindersPage(onChanged: _refresh),
+      'quran' => QuranPage(onBack: () => _go('home')),
       'settings' => SettingsPage(
         data: _data,
         onChanged: _refresh,
@@ -586,6 +588,7 @@ class _RelayShellState extends State<RelayShell> with WidgetsBindingObserver {
         _page != 'phoenix' &&
         _page != 'chat' &&
         _page != 'notifications' &&
+        _page != 'quran' &&
         _page != 'pet' &&
         _page != 'levels' &&
         _page != 'steps' &&
