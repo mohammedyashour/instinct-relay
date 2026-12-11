@@ -21,7 +21,7 @@ final class Route {
     /** Screens a notification may open (must exist in the Dart shell). */
     private static boolean known(String r) {
         switch (r == null ? "" : r) {
-            case "home": case "reminders": case "chat": case "habits": case "settings":
+            case "quran_wird": case "home": case "reminders": case "chat": case "habits": case "settings":
             case "notifications": case "phoenix": case "steps": case "account": case "pet":
             case "levels": case "log": case "models": case "games": case "images": case "memory":
                 return true;

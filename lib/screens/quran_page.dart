@@ -10,9 +10,12 @@ import '../services/quran_bookmark.dart';
 import '../widgets/quran_design.dart';
 import '../widgets/quran_reader_chrome.dart';
 import 'quran_audio_panel.dart';
+import 'quran_wird_page.dart';
+import '../services/quran_wird.dart';
 
 class QuranPage extends StatefulWidget {
-  const QuranPage({super.key, required this.onBack});
+  const QuranPage({super.key, required this.onBack, this.openWird = false});
+  final bool openWird;
 
   final VoidCallback onBack;
 
@@ -51,6 +54,10 @@ class _QuranPageState extends State<QuranPage> {
   void initState() {
     super.initState();
     _loadBookmark();
+    if (widget.openWird)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openWird();
+      });
   }
 
   Future<void> _loadBookmark() async {
@@ -91,6 +98,28 @@ class _QuranPageState extends State<QuranPage> {
       ),
     );
     if (mounted) await _loadBookmark();
+  }
+
+  Future<void> _openWird() async {
+    final proceed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) =>
+            QuranWirdPage(onContinue: () => Navigator.pop(context, true)),
+      ),
+    );
+    if (!mounted || proceed != true) return;
+    final latest = _resume;
+    if (latest == null) return;
+    final text = await _text;
+    if (mounted &&
+        latest.surah <= text.length &&
+        latest.ayah <= text[latest.surah - 1].verses.length) {
+      await _openSurah(
+        text[latest.surah - 1],
+        ayah: latest.ayah,
+        reciter: latest.reciter,
+      );
+    }
   }
 
   Future<void> _credits() => showDialog<void>(
@@ -209,6 +238,21 @@ class _QuranPageState extends State<QuranPage> {
                       ),
                     ),
                   ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  sliver: SliverToBoxAdapter(
+                    child: Card(
+                      child: ListTile(
+                        key: const Key('quran-wird'),
+                        leading: const Icon(Icons.calendar_today_outlined),
+                        title: const Text('الورد اليومي'),
+                        subtitle: const Text('هدف القراءة والتذكير'),
+                        trailing: const Icon(Icons.chevron_left_rounded),
+                        onTap: _openWird,
+                      ),
+                    ),
+                  ),
+                ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -716,6 +760,103 @@ class _SurahReaderState extends State<_SurahReader> {
     }
   }
 
+  Future<void> _markWird() async {
+    try {
+      final goal = await QuranWird.read();
+      if (!mounted) return;
+      final ayah = _viewAyah ?? widget.initialAyah ?? 1;
+      if (goal.target == 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('حدّد هدفك من صفحة الورد اليومي أولًا.'),
+          ),
+        );
+        return;
+      }
+      final page = goal.pages
+          ? await QuranWird.pageOf(surah.number, ayah)
+          : null;
+      if (!mounted) return;
+      var from = ayah, through = ayah;
+      final selection = await showDialog<(int, int)>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialog) => AlertDialog(
+            title: const Text('سجّل قراءتك'),
+            content: page != null
+                ? Text('صفحة ${_arabicNumber(page)} من مصحف المدينة')
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(surah.name),
+                      DropdownButton<int>(
+                        isExpanded: true,
+                        value: from,
+                        items: [
+                          for (var n = 1; n <= surah.verses.length; n++)
+                            DropdownMenuItem(
+                              value: n,
+                              child: Text('من آية ${_arabicNumber(n)}'),
+                            ),
+                        ],
+                        onChanged: (n) {
+                          if (n != null)
+                            setDialog(() {
+                              from = n;
+                              if (through < from) through = from;
+                            });
+                        },
+                      ),
+                      DropdownButton<int>(
+                        isExpanded: true,
+                        value: through,
+                        items: [
+                          for (var n = from; n <= surah.verses.length; n++)
+                            DropdownMenuItem(
+                              value: n,
+                              child: Text('إلى آية ${_arabicNumber(n)}'),
+                            ),
+                        ],
+                        onChanged: (n) {
+                          if (n != null) setDialog(() => through = n);
+                        },
+                      ),
+                    ],
+                  ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, (from, through)),
+                child: const Text('قرأتها'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (selection == null || !mounted) return;
+      final added = await QuranWird.mark(
+        surah.number,
+        selection.$1,
+        selection.$2,
+      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(added ? 'انضافت لورد اليوم' : 'مسجّلة لليوم من قبل'),
+          ),
+        );
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('تعذّر تسجيل القراءة.')));
+    }
+  }
+
   Future<void> _pickAyah({required bool save}) async {
     final value = await showDialog<int>(
       context: context,
@@ -794,6 +935,11 @@ class _SurahReaderState extends State<_SurahReader> {
                           widget.onModeChanged(mode);
                         },
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'سجّل القراءة للورد',
+                      icon: const Icon(Icons.check_circle_outline),
+                      onPressed: _markWird,
                     ),
                     IconButton(
                       tooltip: 'انتقل إلى آية',

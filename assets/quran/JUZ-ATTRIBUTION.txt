@@ -2,3 +2,4 @@ Juz boundaries and Madani page numbers are derived from Tanzil Quran Metadata v1
 Copyright (C) 2008-2009 Tanzil.info. Source marked CC BY.
 https://tanzil.net/docs/quran_metadata
 Conversion: selected the 30 juz start pairs and added the containing page from the page-start table of the same edition. The Quran text asset is unchanged.
+Relay also derives the 604 page-start pairs for the reading goal from the same metadata. Pages refer to the Madani edition even in continuous text mode.

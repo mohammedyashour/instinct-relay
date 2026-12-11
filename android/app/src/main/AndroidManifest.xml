@@ -99,6 +99,7 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths" />
         </provider>
         <receiver android:name=".AdhanReceiver" android:exported="false" />
+        <receiver android:name=".QuranWirdAlarm" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

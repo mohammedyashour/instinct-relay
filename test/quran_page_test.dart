@@ -50,8 +50,8 @@ void main() {
     expect(find.text('المصحف'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '١١٢');
     await tester.pumpAndSettle();
-    expect(find.byType(ListTile), findsOneWidget);
-    await tester.tap(find.byType(ListTile));
+    expect(find.byType(ListTile), findsNWidgets(2));
+    await tester.tap(find.byType(ListTile).last);
     await tester.pumpAndSettle();
     final flow = tester.widget<Text>(
       find.byKey(const Key('quran-continuous-text')),

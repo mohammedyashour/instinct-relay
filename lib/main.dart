@@ -488,7 +488,10 @@ class _RelayShellState extends State<RelayShell> with WidgetsBindingObserver {
       'worship' => WorshipPage(data: _data, onBack: () => _go('home'), onOpen: _go, onPrayerTimes: () async {
         try { await RelayApi.openPrayer(); } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح مواقيت الصلاة'))); }
       }),
-      'quran' => QuranPage(onBack: () => _go(_backTarget())),
+      'quran' || 'quran_wird' => QuranPage(
+        openWird: _page == 'quran_wird',
+        onBack: () => _go(_backTarget()),
+      ),
       'tasbih' => TasbihPage(onBack: () => _go(_backTarget())),
       'adhkar' => AdhkarPage(onBack: () => _go(_backTarget())),
       'settings' => SettingsPage(
@@ -604,6 +607,7 @@ class _RelayShellState extends State<RelayShell> with WidgetsBindingObserver {
         _page != 'chat' &&
         _page != 'notifications' &&
         _page != 'quran' &&
+        _page != 'quran_wird' &&
         _page != 'tasbih' &&
         _page != 'adhkar' &&
         _page != 'worship' &&

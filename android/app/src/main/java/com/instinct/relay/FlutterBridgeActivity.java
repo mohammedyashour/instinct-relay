@@ -142,10 +142,29 @@ public class FlutterBridgeActivity extends FlutterActivity {
         super.cleanUpFlutterEngine(engine);
     }
 
+    private MethodChannel.Result wirdPermissionResult;
+
     private void handle(MethodCall call, MethodChannel.Result result) {
         try {
             switch (call.method) {
                 case "takeRoute": { String r = Route.pending; Route.pending = null; result.success(r); break; }
+                case "quranWirdState": result.success(QuranWirdAlarm.state(this)); break;
+                case "quranWirdSet": {
+                    Number minutes = call.argument("minutes");
+                    QuranWirdAlarm.set(this, Boolean.TRUE.equals(call.argument("enabled")), minutes == null ? -1 : minutes.intValue());
+                    result.success(QuranWirdAlarm.state(this)); break;
+                }
+                case "quranWirdNotificationSettings": {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        wirdPermissionResult = result;
+                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 32);
+                        break;
+                    } else {
+                        startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    }
+                    result.success(true); break;
+                }
                 case "dashboard": result.success(dashboard()); break;
                 case "codeAiStart": {
                     Number mt = call.argument("maxTokens"), tp = call.argument("temp");
@@ -395,6 +414,12 @@ public class FlutterBridgeActivity extends FlutterActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 32 && wirdPermissionResult != null) {
+            MethodChannel.Result cb = wirdPermissionResult;
+            wirdPermissionResult = null;
+            cb.success(true);
+            return;
+        }
         if (requestCode == REQUEST_STEPS && pendingStepsResult != null) {
             MethodChannel.Result cb = pendingStepsResult;
             pendingStepsResult = null;
