@@ -44,6 +44,7 @@ void main() {
       },
     );
     await mount(t, scale: 2);
+    await t.scrollUntilVisible(find.text('غير مسموح بها'), 240);
     expect(find.text('غير مسموح بها'), findsOneWidget);
     expect(find.text('لم تُنشأ بعد أو غير معروفة'), findsWidgets);
     await t.scrollUntilVisible(find.text('جدول إشعار تجربة للورد'), 330);
@@ -69,8 +70,13 @@ void main() {
       await mount(t);
       expect(calls.any((c) => c.method == 'reminderTestAlert'), isFalse);
       final settings = find.text('إعدادات الإشعارات');
-      await t.scrollUntilVisible(settings, 200);
-      await t.tap(settings);
+      await t.dragUntilVisible(
+        settings.hitTestable(),
+        find.byType(ListView),
+        const Offset(0, -175),
+      );
+      await t.pumpAndSettle();
+      await t.tap(settings.hitTestable());
       await t.pumpAndSettle();
       expect(calls.last.arguments, {'kind': 'notifications'});
       expect(
@@ -80,9 +86,13 @@ void main() {
       await t.pump(const Duration(seconds: 5));
       await t.pumpAndSettle();
       final test = find.text('جدول إشعار تجربة للورد');
-      await t.scrollUntilVisible(test, 300);
-      await t.ensureVisible(test);
-      await t.tap(test);
+      await t.dragUntilVisible(
+        test.hitTestable(),
+        find.byType(ListView),
+        const Offset(0, -200),
+      );
+      await t.pumpAndSettle();
+      await t.tap(test.hitTestable());
       await t.pumpAndSettle();
       expect(calls.where((c) => c.method == 'reminderTestAlert').length, 1);
       expect(calls.last.method, 'reminderHealth');

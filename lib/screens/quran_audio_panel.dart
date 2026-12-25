@@ -510,11 +510,39 @@ class QuranAudioPanelState extends State<QuranAudioPanel>
           onPlay: _play,
           onBookmark: _ayah != null ? () => widget.onSaveAyah(_ayah!) : null,
         ),
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 8, top: 4),
-          child: Text(
-            sourceLabel,
-            style: TextStyle(color: c.secondary, fontSize: 12),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Container(
+            margin: const EdgeInsetsDirectional.only(start: 6, top: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: c.badge,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: c.rule),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(
+                    local == true
+                        ? Icons.offline_pin_outlined
+                        : _network == 'offline'
+                        ? Icons.cloud_off_outlined
+                        : Icons.cloud_outlined,
+                    size: 15,
+                    color: c.secondary,
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    sourceLabel,
+                    style: TextStyle(color: c.ink, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         if (_startedAtBeginning &&

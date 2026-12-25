@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/relay_api.dart';
 import '../services/safe_call.dart';
+import '../theme/app_theme.dart';
 
 /// Read-only settings and timestamps, plus an opt-in notification smoke test.
 class ReminderHealthPage extends StatefulWidget {
@@ -82,17 +83,113 @@ class _ReminderHealthPageState extends State<ReminderHealthPage>
     String unknown = 'غير معروف',
   }) {
     final value = _data?[key];
+    final palette = context.palette;
+    final tone = value == true
+        ? palette.emerald
+        : value == false
+        ? palette.danger
+        : palette.muted;
     return ListTile(
-      title: Text(title),
+      contentPadding: const EdgeInsetsDirectional.only(start: 2, end: 2),
+      leading: _glyph(
+        value == true
+            ? Icons.check_circle_outline_rounded
+            : value == false
+            ? Icons.error_outline_rounded
+            : Icons.info_outline_rounded,
+        tone,
+      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text(
         value == true
             ? yes
             : value == false
             ? no
             : unknown,
+        style: TextStyle(color: tone),
       ),
     );
   }
+
+  Widget _glyph(IconData icon, Color tone) => ExcludeSemantics(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(13),
+        color: tone.withValues(alpha: .12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(9),
+        child: Icon(icon, color: tone, size: 19),
+      ),
+    ),
+  );
+
+  Widget _section(String title, IconData icon, List<Widget> children) {
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: palette.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              _glyph(icon, palette.emerald),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  Widget _hero() => Container(
+    padding: const EdgeInsets.all(19),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(26),
+      gradient: const LinearGradient(
+        begin: AlignmentDirectional.topStart,
+        end: AlignmentDirectional.bottomEnd,
+        colors: [Color(0xff096b54), Color(0xff073e37)],
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _glyph(Icons.notifications_active_outlined, Colors.white),
+        const SizedBox(height: 9),
+        Semantics(
+          header: true,
+          child: Text(
+            'حالة التذكيرات على جهازك',
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'هذه إعدادات الجهاز الآن. ما بتضمن وصول التنبيه، وأندرويد مش دايماً بيوضح سبب تأخّره أو غيابه.',
+          style: TextStyle(color: Color(0xffdcf5eb), height: 1.55),
+        ),
+      ],
+    ),
+  );
 
   Widget _stamp(String title, String key) {
     final value = _data?[key];
@@ -103,7 +200,11 @@ class _ReminderHealthPageState extends State<ReminderHealthPage>
       date =
           '${strings.formatMediumDate(time)}، ${strings.formatTimeOfDay(TimeOfDay.fromDateTime(time))}';
     }
-    return ListTile(title: Text(title), subtitle: Text(date));
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(date),
+    );
   }
 
   @override
@@ -128,105 +229,114 @@ class _ReminderHealthPageState extends State<ReminderHealthPage>
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             if (_loading) const LinearProgressIndicator(),
-            const Text(
-              'هذه إعدادات الجهاز الآن. ما بتضمن وصول التنبيه، وأندرويد مش دايماً بيوضح سبب تأخّره أو غيابه.',
-            ),
+            _hero(),
+            const SizedBox(height: 14),
             if (!_loading && data == null)
               const ListTile(
                 title: Text('تعذّر قراءة الإعدادات. جرّب التحديث.'),
               ),
             if (data != null) ...[
-              _status(
-                'إشعارات التطبيق',
-                'notifications',
-                'مسموح بها',
-                'غير مسموح بها',
-              ),
-              _status(
-                'قناة التذكيرات العامة',
-                'normalChannel',
-                'مفعّلة',
-                'متوقّفة',
-                unknown: 'لم تُنشأ بعد أو غير معروفة',
-              ),
-              _status(
-                'قناة وضع التركيز الصامت',
-                'focusChannel',
-                'مفعّلة',
-                'متوقّفة',
-                unknown: 'لم تُنشأ بعد أو غير معروفة',
-              ),
-              _status(
-                'قناة تذكير الورد',
-                'wirdChannel',
-                'مفعّلة',
-                'متوقّفة',
-                unknown: 'لم تُنشأ بعد أو غير معروفة',
-              ),
-              OutlinedButton(
-                style: outlineStyle,
-                onPressed: () => _open(
-                  'notifications',
-                  'افتح إعدادات الجهاز ← التطبيقات ← Relay ← الإشعارات.',
-                ),
-                child: const Text('إعدادات الإشعارات'),
-              ),
-              if (data['exactApplicable'] == true) ...[
+              _section('الإشعارات والقنوات', Icons.notifications_none_rounded, [
                 _status(
-                  'المنبّهات الدقيقة',
-                  'exact',
+                  'إشعارات التطبيق',
+                  'notifications',
                   'مسموح بها',
                   'غير مسموح بها',
                 ),
-                const Text(
-                  'هذا الإذن للمنبّهات اللي تحتاج وقت دقيق؛ تذكير الورد ما بعتمد عليه.',
+                _status(
+                  'قناة التذكيرات العامة',
+                  'normalChannel',
+                  'مفعّلة',
+                  'متوقّفة',
+                  unknown: 'لم تُنشأ بعد أو غير معروفة',
+                ),
+                _status(
+                  'قناة وضع التركيز الصامت',
+                  'focusChannel',
+                  'مفعّلة',
+                  'متوقّفة',
+                  unknown: 'لم تُنشأ بعد أو غير معروفة',
+                ),
+                _status(
+                  'قناة تذكير الورد',
+                  'wirdChannel',
+                  'مفعّلة',
+                  'متوقّفة',
+                  unknown: 'لم تُنشأ بعد أو غير معروفة',
                 ),
                 OutlinedButton(
                   style: outlineStyle,
                   onPressed: () => _open(
-                    'exact',
-                    'افتح إعدادات الجهاز ← وصول خاص للتطبيقات ← المنبّهات والتذكيرات.',
+                    'notifications',
+                    'افتح إعدادات الجهاز ← التطبيقات ← Relay ← الإشعارات.',
                   ),
-                  child: const Text('إعدادات المنبّهات الدقيقة'),
+                  child: const Text('إعدادات الإشعارات'),
                 ),
-              ],
-              _status(
-                'تحسين البطارية في أندرويد',
-                'batteryExempt',
-                'التطبيق مستثنى',
-                'التحسين مفعّل للتطبيق',
-              ),
-              OutlinedButton(
-                style: outlineStyle,
-                onPressed: () => _open(
-                  'battery',
-                  'افتح إعدادات الجهاز ← البطارية ← تحسين البطارية.',
+              ]),
+              const SizedBox(height: 12),
+              _section('إعدادات أندرويد', Icons.tune_rounded, [
+                if (data['exactApplicable'] == true) ...[
+                  _status(
+                    'المنبّهات الدقيقة',
+                    'exact',
+                    'مسموح بها',
+                    'غير مسموح بها',
+                  ),
+                  const Text(
+                    'هذا الإذن للمنبّهات اللي تحتاج وقت دقيق؛ تذكير الورد ما بعتمد عليه.',
+                  ),
+                  OutlinedButton(
+                    style: outlineStyle,
+                    onPressed: () => _open(
+                      'exact',
+                      'افتح إعدادات الجهاز ← وصول خاص للتطبيقات ← المنبّهات والتذكيرات.',
+                    ),
+                    child: const Text('إعدادات المنبّهات الدقيقة'),
+                  ),
+                ],
+                _status(
+                  'تحسين البطارية في أندرويد',
+                  'batteryExempt',
+                  'التطبيق مستثنى',
+                  'التحسين مفعّل للتطبيق',
                 ),
-                child: const Text('إعدادات تحسين البطارية'),
-              ),
-              const Divider(),
-              _stamp('موعد الورد المسجّل عند آخر جدولة', 'next_wird_at'),
-              _stamp('آخر إشعار ورد أرسله التطبيق للنظام', 'last_wird_post_at'),
-              _stamp('آخر موعد مسجّل لتجربة الورد', 'last_test_at'),
-              _stamp(
-                'آخر إشعار تجربة أرسله التطبيق للنظام',
-                'last_test_post_at',
-              ),
-              const Text(
-                'التجربة تستخدم نفس قناة إشعار الورد، من غير ما تغيّر وردك أو موعده. بتفحص الإشعار وفتح الصفحة، مش عمل التذكير بعد إعادة التشغيل.',
-              ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(textStyle: labelStyle),
-                onPressed:
-                    _testing ||
-                        data['notifications'] != true ||
-                        data['wirdChannel'] == false
-                    ? null
-                    : _test,
-                icon: const Icon(Icons.notifications_active_outlined),
-                label: const Text('جدول إشعار تجربة للورد'),
-              ),
+                OutlinedButton(
+                  style: outlineStyle,
+                  onPressed: () => _open(
+                    'battery',
+                    'افتح إعدادات الجهاز ← البطارية ← تحسين البطارية.',
+                  ),
+                  child: const Text('إعدادات تحسين البطارية'),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              _section('تجربة وسجلّ الورد', Icons.history_rounded, [
+                _stamp('موعد الورد المسجّل عند آخر جدولة', 'next_wird_at'),
+                _stamp(
+                  'آخر إشعار ورد أرسله التطبيق للنظام',
+                  'last_wird_post_at',
+                ),
+                _stamp('آخر موعد مسجّل لتجربة الورد', 'last_test_at'),
+                _stamp(
+                  'آخر إشعار تجربة أرسله التطبيق للنظام',
+                  'last_test_post_at',
+                ),
+                const Text(
+                  'التجربة تستخدم نفس قناة إشعار الورد، من غير ما تغيّر وردك أو موعده. بتفحص الإشعار وفتح الصفحة، مش عمل التذكير بعد إعادة التشغيل.',
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(textStyle: labelStyle),
+                  onPressed:
+                      _testing ||
+                          data['notifications'] != true ||
+                          data['wirdChannel'] == false
+                      ? null
+                      : _test,
+                  icon: const Icon(Icons.notifications_active_outlined),
+                  label: const Text('جدول إشعار تجربة للورد'),
+                ),
+              ]),
             ],
           ],
         ),
