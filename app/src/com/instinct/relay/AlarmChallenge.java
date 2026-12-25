@@ -10,6 +10,7 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -43,10 +44,17 @@ final class AlarmChallenge {
         return b;
     }
 
+    static boolean offersMathFallback(String kind) {
+        return "swipe".equals(kind) || "sudoku".equals(kind)
+                || "shake".equals(kind) || "steps".equals(kind);
+    }
+
     static View build(final Activity a, String kind, String level, final Done done) {
         final int L = lvl(level);
         switch (kind) {
             case "math": return math(a, L, done);
+            case "swipe": return swipe(a, L, done);
+            case "sudoku": return sudoku(a, L, done);
             case "shake": return motion(a, "shake", L, done);
             case "steps": return motion(a, "steps", L, done);
             case "phrase": return phrase(a, L, done);
@@ -79,7 +87,8 @@ final class AlarmChallenge {
                 in.setText(t); in.setSelection(t.length());
             } });
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = Ui.dp(a, 84); lp.height = Ui.dp(a, 52); lp.setMargins(Ui.dp(a, 5), Ui.dp(a, 4), Ui.dp(a, 5), Ui.dp(a, 4));
+            lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+            lp.width = 0; lp.height = Ui.dp(a, 52); lp.setMargins(Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4));
             g.addView(b, lp);
         }
         return g;
@@ -115,7 +124,7 @@ final class AlarmChallenge {
             next.run();
             q.setTextColor(Color.rgb(214, 249, 232));
         } });
-        box.addView(prog); box.addView(q); box.addView(in, new LinearLayout.LayoutParams(-1, -2)); box.addView(keypad(a, in)); box.addView(ok, new LinearLayout.LayoutParams(-1, Ui.dp(a, 60)));
+        box.addView(prog); box.addView(q); box.addView(in, new LinearLayout.LayoutParams(-1, -2)); box.addView(keypad(a, in), new LinearLayout.LayoutParams(-1, -2)); box.addView(ok, new LinearLayout.LayoutParams(-1, Ui.dp(a, 60)));
         next.run();
         return box;
     }
@@ -123,7 +132,8 @@ final class AlarmChallenge {
     // ---- shake / steps ----
     private static View motion(final Activity a, final String kind, final int L, final Done done) {
         final SensorManager sm = (SensorManager) a.getSystemService(Context.SENSOR_SERVICE);
-        Sensor det = "steps".equals(kind) && StepTracker.permitted(a) ? sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) : null;
+        Sensor det = sm != null && "steps".equals(kind) && StepTracker.permitted(a)
+                ? sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) : null;
         final boolean steps = det != null;
         final int target = steps ? new int[]{20, 50, 100}[L] : new int[]{15, 30, 50}[L];
         final LinearLayout box = new LinearLayout(a);
@@ -134,7 +144,7 @@ final class AlarmChallenge {
         if ("steps".equals(kind) && !steps) box.addView(text(a, "عدّاد الخطوات غير مفعّل، صار التحدي هزّ الجوال.", 13, false));
         final int[] n = {0};
         final long[] last = {0};
-        final Sensor use = steps ? det : sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        final Sensor use = steps ? det : sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
         final SensorEventListener ls = new SensorEventListener() {
             @Override public void onSensorChanged(SensorEvent e) {
                 if (steps) n[0]++;
@@ -148,15 +158,151 @@ final class AlarmChallenge {
             }
             @Override public void onAccuracyChanged(Sensor s, int acc) {}
         };
-        if (use != null) {
-            sm.registerListener(ls, use, steps ? SensorManager.SENSOR_DELAY_NORMAL : SensorManager.SENSOR_DELAY_GAME);
+        if (use != null && sm.registerListener(ls, use, steps ? SensorManager.SENSOR_DELAY_NORMAL : SensorManager.SENSOR_DELAY_GAME)) {
             box.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                 @Override public void onViewAttachedToWindow(View v) {}
                 @Override public void onViewDetachedFromWindow(View v) { sm.unregisterListener(ls); }
             });
-        } else box.addView(text(a, "الجوال بدون حسّاس حركة. استخدم الإيقاف الطارئ بعد 10 دقائق.", 13, false));
+        } else box.addView(text(a, "حسّاس الحركة غير متاح. جرّب المسائل الحسابية بدل الهزّ.", 13, false));
         return box;
     }
+
+    // ---- swipe ----
+    private static View swipe(final Activity a, int level, final Done done) {
+        final FajrChallengeRules.Swipe rules = new FajrChallengeRules.Swipe(level);
+        final LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(text(a, "اسحب من اليمين لليسار لإيقاف المنبه", 19, true));
+        final TextView progress = text(a, "", 16, true);
+        progress.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        final Runnable update = () -> progress.setText("تمّ " + rules.count() + " من " + rules.target);
+        update.run();
+        box.addView(progress);
+        final TextView pad = text(a, "اسحب هنا  ←", 22, true);
+        pad.setBackground(Ui.rounded(0x3346E2A5, 24, a));
+        pad.setPadding(Ui.dp(a, 12), Ui.dp(a, 24), Ui.dp(a, 12), Ui.dp(a, 24));
+        // The adjacent math option is the input alternative; a TalkBack gesture isn't required.
+        pad.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        pad.setOnTouchListener(new View.OnTouchListener() {
+            private float startX, startY;
+            private boolean tracking;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        tracking = true;
+                        startX = e.getX(); startY = e.getY();
+                        return true;
+                    case MotionEvent.ACTION_POINTER_DOWN:
+                    case MotionEvent.ACTION_CANCEL:
+                        tracking = false;
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if (tracking && rules.record(e.getX() - startX, e.getY() - startY, v.getWidth())) {
+                            update.run();
+                            if (rules.complete()) done.solved();
+                        }
+                        tracking = false;
+                        return true;
+                    default: return true;
+                }
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(a, 14);
+        box.addView(pad, lp);
+        return box;
+    }
+
+    // ---- mini-Sudoku ----
+    private static View sudoku(final Activity a, int level, final Done done) {
+        final FajrChallengeRules.Sudoku rules = new FajrChallengeRules.Sudoku(level, R);
+        final LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(text(a, "سودوكو مصغّرة", 22, true));
+        box.addView(text(a, "ضع الأرقام من ١ إلى ٤ بلا تكرار في كل صف وعمود ومربّع صغير.", 15, false));
+        final TextView feedback = text(a, "اختر خانة ثم اضغط الرقم.", 15, false);
+        feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        final Button[] cells = new Button[16];
+        final int[] selected = {-1};
+        final LinearLayout board = new LinearLayout(a);
+        board.setOrientation(LinearLayout.VERTICAL);
+        board.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        Runnable update = () -> {
+            for (int i = 0; i < cells.length; i++) {
+                Button cell = cells[i];
+                if (cell == null) continue;
+                int v = rules.cell(i);
+                String digit = v == 0 ? "" : arabicDigit(v);
+                boolean fixed = rules.given(i), active = i == selected[0];
+                cell.setText(digit);
+                cell.setSelected(active);
+                cell.setContentDescription("الصف " + arabicDigit(i / 4 + 1) + "، العمود "
+                        + arabicDigit(i % 4 + 1) + "، " + (v == 0 ? "فارغ" : digit)
+                        + (fixed ? "، ثابت" : "") + (active ? "، محدّد" : ""));
+                cell.setTextColor(active ? Color.rgb(7, 57, 48) : Color.WHITE);
+                android.graphics.drawable.GradientDrawable background = Ui.rounded(
+                        active ? 0xFF87F3C5 : fixed ? 0x555DD3A4 : 0x2246E2A5, 9, a);
+                background.setStroke(Ui.dp(a, active ? 2 : 1), active ? 0xFFF6FFFD : 0x66C6F5E1);
+                cell.setBackground(background);
+            }
+        };
+        for (int row = 0; row < 4; row++) {
+            LinearLayout line = new LinearLayout(a);
+            LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(-1, -2);
+            if (row == 2) lineParams.topMargin = Ui.dp(a, 5);
+            board.addView(line, lineParams);
+            for (int col = 0; col < 4; col++) {
+                final int i = row * 4 + col;
+                Button cell = button(a, "");
+                cell.setPadding(0, 0, 0, 0);
+                cell.setMinWidth(0);
+                cells[i] = cell;
+                if (!rules.given(i)) cell.setOnClickListener(v -> {
+                    selected[0] = i;
+                    feedback.setText("اختر الرقم للخانة المحدّدة.");
+                    update.run();
+                });
+                else cell.setClickable(false);
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
+                cp.setMarginStart(Ui.dp(a, col == 2 ? 5 : 2));
+                cp.setMarginEnd(Ui.dp(a, 2));
+                cp.topMargin = Ui.dp(a, 3);
+                line.addView(cell, cp);
+            }
+        }
+        update.run();
+        box.addView(board);
+        box.addView(feedback);
+        LinearLayout numbers = new LinearLayout(a);
+        for (int digit = 1; digit <= 4; digit++) {
+            final int value = digit;
+            Button key = button(a, arabicDigit(value));
+            key.setPadding(0, 0, 0, 0);
+            key.setMinWidth(0);
+            key.setContentDescription("أدخل الرقم " + arabicDigit(value));
+            key.setOnClickListener(v -> {
+                if (selected[0] < 0) feedback.setText("اختر خانة فارغة أولاً.");
+                else {
+                    rules.fill(selected[0], value);
+                    feedback.setText("تمّ إدخال " + arabicDigit(value) + "؛ يمكنك تعديل الخانة.");
+                    update.run();
+                }
+            });
+            LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(0, -2, 1f);
+            kp.setMargins(Ui.dp(a, 3), Ui.dp(a, 6), Ui.dp(a, 3), Ui.dp(a, 6));
+            numbers.addView(key, kp);
+        }
+        box.addView(numbers);
+        Button submit = button(a, "تأكيد الحل");
+        submit.setOnClickListener(v -> {
+            if (rules.solved()) done.solved();
+            else feedback.setText(rules.complete() ? "الحل غير صحيح. راجع الأرقام وحاول مرة ثانية." : "أكمل الخانات أولاً.");
+        });
+        box.addView(submit, new LinearLayout.LayoutParams(-1, -2));
+        return box;
+    }
+
+    private static String arabicDigit(int n) { return String.valueOf((char) ('٠' + n)); }
 
     // ---- phrase ----
     private static View phrase(final Activity a, int L, final Done done) {

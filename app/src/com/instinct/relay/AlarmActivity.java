@@ -1,6 +1,7 @@
 package com.instinct.relay;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -10,7 +11,9 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -21,17 +24,21 @@ public class AlarmActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView clock;
     private TextView emergency;
+    private long presentedFajrStart;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             clock.setText(new SimpleDateFormat("HH:mm", Locale.US).format(new Date()));
             if (!PollService.alarmActive) { finish(); return; }
-            if (emergency != null && Adhan.emergencyAvailable()) emergency.setVisibility(View.VISIBLE);
+            if (emergency != null && emergency.getVisibility() != View.VISIBLE && Adhan.emergencyAvailable()) {
+                emergency.setVisibility(View.VISIBLE);
+            }
             h.postDelayed(this, 1000);
         }
     };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        presentedFajrStart = Adhan.fajrActive ? Adhan.fajrStartedAt : 0;
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
@@ -70,12 +77,14 @@ public class AlarmActivity extends Activity {
 
         clock = new TextView(this);
         clock.setTextColor(Color.WHITE);
-        clock.setTextSize(84);
+        clock.setTextSize(64);
+        clock.setSingleLine(true);
+        clock.setAutoSizeTextTypeUniformWithConfiguration(32, 64, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
         clock.setTypeface(Typeface.create("sans-serif-light", Typeface.BOLD));
         clock.setGravity(Gravity.CENTER);
         clock.setLetterSpacing(-0.04f);
         clock.setPadding(0, Ui.dp(this, 26), 0, Ui.dp(this, 8));
-        root.addView(clock);
+        root.addView(clock, new LinearLayout.LayoutParams(-1, Ui.dp(this, 105)));
 
         final boolean ch = Adhan.challengeOn();
         TextView sub = new TextView(this);
@@ -85,21 +94,41 @@ public class AlarmActivity extends Activity {
         sub.setGravity(Gravity.CENTER);
         root.addView(sub);
 
-        View panel = ch ? AlarmChallenge.build(this, Adhan.challenge, Adhan.level, new AlarmChallenge.Done() {
-            @Override public void solved() { PollService.stopAll(); finish(); }
-        }) : null;
-        if (panel != null) {
+        if (ch) {
+            final AlarmChallenge.Done dismiss = () -> { PollService.stopAll(); finish(); };
+            String kind = Adhan.challenge;
+            View chosen = AlarmChallenge.build(this, kind, Adhan.level, dismiss);
+            final View panel = chosen != null ? chosen : AlarmChallenge.build(this, "math", Adhan.level, dismiss);
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
             pl.topMargin = Ui.dp(this, 22);
             root.addView(panel, pl);
-            // safety: never lock the user out. The emergency stop shows after 10 minutes of ringing.
-            final TextView em = new TextView(this);
+            if (AlarmChallenge.offersMathFallback(kind)) {
+                Button fallback = new Button(this);
+                fallback.setText("استخدم المسائل الحسابية بدلًا من هذا التحدي");
+                fallback.setAllCaps(false);
+                fallback.setTextColor(Color.WHITE);
+                fallback.setBackground(Ui.rounded(0x3357C9A3, 20, this));
+                fallback.setOnClickListener(v -> {
+                    int index = root.indexOfChild(panel);
+                    root.removeView(panel);
+                    View math = AlarmChallenge.build(this, "math", Adhan.level, dismiss);
+                    root.addView(math, index, pl);
+                    root.removeView(fallback);
+                    math.announceForAccessibility("تحدّي المسائل الحسابية");
+                });
+                LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2);
+                fl.topMargin = Ui.dp(this, 18);
+                root.addView(fallback, fl);
+            }
+            // Never lock the user out. The emergency stop appears after 10 minutes of ringing.
+            final Button em = new Button(this);
+            em.setAllCaps(false);
             em.setText("إيقاف طارئ");
             em.setTextSize(16); em.setTextColor(Color.WHITE); em.setGravity(Gravity.CENTER);
             em.setBackground(Ui.rounded(0x55FFFFFF, 20, this));
             em.setVisibility(View.GONE);
             em.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.stopAll(); finish(); } });
-            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(this, 52));
+            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, -2);
             el.topMargin = Ui.dp(this, 28);
             root.addView(em, el);
             emergency = em;
@@ -119,8 +148,19 @@ public class AlarmActivity extends Activity {
             lp.topMargin = Ui.dp(this, 56);
             root.addView(stop, lp);
         }
-        setContentView(root);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(Ui.PRIMARY_DARK);
+        scroll.addView(root, new ScrollView.LayoutParams(-1, -2));
+        setContentView(scroll);
         tick.run();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        long currentFajrStart = Adhan.fajrActive ? Adhan.fajrStartedAt : 0;
+        if (currentFajrStart != presentedFajrStart) recreate();
     }
 
     @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); super.onDestroy(); }

@@ -390,7 +390,7 @@ final class Adhan {
         challenge = st.getString("alarmChallenge", "none");
         level = st.getString("challengeLevel", "easy");
         fajrActive = true;
-        fajrStartedAt = System.currentTimeMillis();
+        fajrStartedAt = android.os.SystemClock.elapsedRealtime();
         PollService.alarmActive = true;
         PollService.alarmReason = "منبه الفجر";
         try {
@@ -414,7 +414,7 @@ final class Adhan {
     }
 
     static boolean challengeOn() { return fajrActive && !"none".equals(challenge); }
-    static boolean emergencyAvailable() { return System.currentTimeMillis() - fajrStartedAt > 10 * 60000L; }
+    static boolean emergencyAvailable() { return fajrActive && android.os.SystemClock.elapsedRealtime() - fajrStartedAt >= 10 * 60000L; }
 
     static String nextText(Context c) {
         List<Ev> evs = plan(c);

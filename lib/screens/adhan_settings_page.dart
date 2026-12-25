@@ -30,6 +30,8 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
     ('none', 'بدون تحدي', 'يتوقف المنبه بضغطة زر.', Icons.alarm_off_rounded),
     ('math', 'مسألة حسابية', 'حل مسألة حساب بسيطة لإيقاف المنبه.', Icons.calculate_rounded),
     ('shake', 'هز الجوال', 'هز الجوال عدد من المرات حتى يسكت.', Icons.vibration_rounded),
+    ('swipe', 'السحب', 'اسحب من اليمين لليسار عدة مرات.', Icons.swipe_left_rounded),
+    ('sudoku', 'سودوكو مصغّرة', 'أكمل شبكة ٤ × ٤ بالأرقام من ١ إلى ٤.', Icons.grid_view_rounded),
     ('phrase', 'كتابة جملة', 'اكتب جملة تظهر على الشاشة بدون أخطاء.', Icons.keyboard_rounded),
     ('steps', 'امشِ خطوات', 'امشِ عدد خطوات محدد، يحتاج إذن النشاط البدني.', Icons.directions_walk_rounded),
     ('sequence', 'ترتيب الأرقام', 'اضغط الأرقام بالترتيب الصحيح.', Icons.pin_rounded),
@@ -627,31 +629,35 @@ class _AdhanSettingsPageState extends State<AdhanSettingsPage> {
     final selected = _challenge == c.$1;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: SurfaceCard(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          setState(() => _challenge = c.$1);
-          _set('alarmChallenge', c.$1);
-        },
-        child: Row(
-          children: [
-            Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                color: selected ? p.emerald : p.muted),
-            const SizedBox(width: 10),
-            Icon(c.$4, color: p.emerald, size: 22),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(c.$2, style: _t(p, 14, FontWeight.w800)),
-                  const SizedBox(height: 2),
-                  Text(c.$3, style: TextStyle(color: p.muted, fontSize: 12, height: 1.4)),
-                ],
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: SurfaceCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => _challenge = c.$1);
+            _set('alarmChallenge', c.$1);
+          },
+          child: Row(
+            children: [
+              Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                  color: selected ? p.emerald : p.muted),
+              const SizedBox(width: 10),
+              Icon(c.$4, color: p.emerald, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(c.$2, style: _t(p, 14, FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(c.$3, style: TextStyle(color: p.muted, fontSize: 12, height: 1.4)),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
