@@ -38,7 +38,10 @@ public class AlarmActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        presentedFajrStart = Adhan.fajrActive ? Adhan.fajrStartedAt : 0;
+        final boolean fajr = Adhan.fajrActive;
+        presentedFajrStart = fajr ? Adhan.fajrStartedAt : 0;
+        final FajrChallengeRules.Placement placement = fajr ? new FajrChallengeRules.Placement(Adhan.fajrLayoutSlot) : null;
+        final boolean largeText = getResources().getConfiguration().fontScale > 1.4f;
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
@@ -46,7 +49,7 @@ public class AlarmActivity extends Activity {
         getWindow().setNavigationBarColor(Ui.PRIMARY_DARK);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER);
+        root.setGravity(fajr ? Gravity.TOP | Gravity.CENTER_HORIZONTAL : Gravity.CENTER);
         root.setBackground(new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{Color.rgb(6, 36, 29), Color.rgb(11, 79, 62), Color.rgb(7, 32, 27)}));
@@ -100,7 +103,7 @@ public class AlarmActivity extends Activity {
             View chosen = AlarmChallenge.build(this, kind, Adhan.level, dismiss);
             final View panel = chosen != null ? chosen : AlarmChallenge.build(this, "math", Adhan.level, dismiss);
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
-            pl.topMargin = Ui.dp(this, 22);
+            place(pl, placement, 22, largeText);
             root.addView(panel, pl);
             if (AlarmChallenge.offersMathFallback(kind)) {
                 Button fallback = new Button(this);
@@ -117,7 +120,7 @@ public class AlarmActivity extends Activity {
                     math.announceForAccessibility("تحدّي المسائل الحسابية");
                 });
                 LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2);
-                fl.topMargin = Ui.dp(this, 18);
+                place(fl, placement, 18, largeText, false);
                 root.addView(fallback, fl);
             }
             // Never lock the user out. The emergency stop appears after 10 minutes of ringing.
@@ -128,12 +131,10 @@ public class AlarmActivity extends Activity {
             em.setBackground(Ui.rounded(0x55FFFFFF, 20, this));
             em.setVisibility(View.GONE);
             em.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { PollService.stopAll(); finish(); } });
-            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, -2);
-            el.topMargin = Ui.dp(this, 28);
-            root.addView(em, el);
             emergency = em;
         } else {
-            TextView stop = new TextView(this);
+            Button stop = new Button(this);
+            stop.setAllCaps(false);
             stop.setText("إيقاف المنبه");
             stop.setTextSize(20);
             stop.setTypeface(Typeface.DEFAULT_BOLD);
@@ -144,16 +145,42 @@ public class AlarmActivity extends Activity {
             stop.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { PollService.stopAll(); finish(); }
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 68));
-            lp.topMargin = Ui.dp(this, 56);
+            stop.setMinimumHeight(Ui.dp(this, 68));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            place(lp, placement, 56, largeText);
             root.addView(stop, lp);
         }
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(Ui.PRIMARY_DARK);
         scroll.addView(root, new ScrollView.LayoutParams(-1, -2));
-        setContentView(scroll);
+        if (emergency == null) setContentView(scroll);
+        else {
+            LinearLayout shell = new LinearLayout(this);
+            shell.setOrientation(LinearLayout.VERTICAL);
+            shell.setBackgroundColor(Ui.PRIMARY_DARK);
+            shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+            // The safety control is deliberately outside the shuffled/scrollable region.
+            LinearLayout.LayoutParams footer = new LinearLayout.LayoutParams(-1, -2);
+            footer.setMargins(p, Ui.dp(this, 8), p, Ui.dp(this, 12));
+            shell.addView(emergency, footer);
+            setContentView(shell);
+        }
         tick.run();
+    }
+
+    private void place(LinearLayout.LayoutParams lp, FajrChallengeRules.Placement placement,
+                       int normalTopDp, boolean largeText) {
+        place(lp, placement, normalTopDp, largeText, true);
+    }
+
+    private void place(LinearLayout.LayoutParams lp, FajrChallengeRules.Placement placement,
+                       int normalTopDp, boolean largeText, boolean firstControl) {
+        lp.topMargin = Ui.dp(this, placement != null && firstControl ? placement.topDp : normalTopDp);
+        if (placement != null && !largeText) {
+            lp.leftMargin = Ui.dp(this, placement.leftDp);
+            lp.rightMargin = Ui.dp(this, placement.rightDp);
+        }
     }
 
     @Override protected void onNewIntent(Intent intent) {

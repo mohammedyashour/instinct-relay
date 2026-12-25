@@ -5,6 +5,7 @@ import java.util.Random;
 /** Run directly on a JVM. These checks cover rules, not Android touch dispatch or the lock screen. */
 public final class FajrChallengeRulesTest {
     public static void main(String[] args) {
+        checkPlacements();
         int generated = 0;
         for (int level = 0; level < 3; level++) {
             FajrChallengeRules.Swipe swipe = new FajrChallengeRules.Swipe(level);
@@ -38,6 +39,30 @@ public final class FajrChallengeRulesTest {
             }
         }
         System.out.println("Swipe rules passed at all 3 levels; " + generated + " generated Sudoku puzzles verified unique and solvable.");
+    }
+
+    private static void checkPlacements() {
+        Random random = new Random(7);
+        for (int initial : new int[]{-1, 0, 1, 2, 100}) {
+            int previous = initial;
+            boolean[] seen = new boolean[3];
+            for (int ring = 0; ring < 1000; ring++) {
+                int next = FajrChallengeRules.Placement.nextSlot(previous, random);
+                check(next >= 0 && next < 3 && next != previous, "consecutive layout repeated");
+                seen[next] = true;
+                FajrChallengeRules.Placement first = new FajrChallengeRules.Placement(next);
+                FajrChallengeRules.Placement reopened = new FajrChallengeRules.Placement(next);
+                check(first.topDp == reopened.topDp && first.leftDp == reopened.leftDp
+                        && first.rightDp == reopened.rightDp, "ring layout moved on reopen");
+                if (previous >= 0 && previous < 3) {
+                    FajrChallengeRules.Placement before = new FajrChallengeRules.Placement(previous);
+                    check(Math.abs(first.topDp - before.topDp) >= 64, "control position did not move enough");
+                }
+                previous = next;
+            }
+            check(seen[0] && seen[1] && seen[2], "layout never selected");
+        }
+        System.out.println("5,000 Fajr ring transitions passed; controls don't repeat and same-ring coordinates stay stable.");
     }
 
     private static int countSolutions(int[] board, int[] answer) {

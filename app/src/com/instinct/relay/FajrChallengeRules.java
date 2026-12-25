@@ -6,6 +6,27 @@ import java.util.Random;
 final class FajrChallengeRules {
     private FajrChallengeRules() {}
 
+    static final class Placement {
+        private static final int COUNT = 3;
+        final int slot;
+        final int topDp;
+        final int leftDp;
+        final int rightDp;
+
+        Placement(int slot) {
+            this.slot = slot < 0 || slot >= COUNT ? 1 : slot;
+            topDp = 12 + this.slot * 64;
+            leftDp = (2 - this.slot) * 12;
+            rightDp = this.slot * 12;
+        }
+
+        static int nextSlot(int previous, Random random) {
+            if (previous < 0 || previous >= COUNT) return random.nextInt(COUNT);
+            int slot = random.nextInt(COUNT - 1);
+            return slot >= previous ? slot + 1 : slot;
+        }
+    }
+
     static final class Swipe {
         final int target;
         private int done;

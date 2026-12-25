@@ -42,6 +42,9 @@ final class Adhan {
     // state read by AlarmActivity / AdhanActivity
     static volatile boolean fajrActive = false;
     static volatile long fajrStartedAt = 0;
+    static volatile int fajrLayoutSlot = 1;
+    private static final String FAJR_LAYOUT_KEY = "fajrLastLayoutSlot";
+    private static final java.util.Random FAJR_LAYOUT_RANDOM = new java.util.Random();
     static volatile String challenge = "none", level = "easy";
     static volatile boolean adhanActive = false;
     static volatile String adhanName = "";
@@ -389,8 +392,12 @@ final class Adhan {
         SharedPreferences st = s(c);
         challenge = st.getString("alarmChallenge", "none");
         level = st.getString("challengeLevel", "easy");
-        fajrActive = true;
+        // Pick once per ring, not when opening, rotating, or resuming the screen.
+        int previousSlot = st.getInt(FAJR_LAYOUT_KEY, -1);
+        fajrLayoutSlot = FajrChallengeRules.Placement.nextSlot(previousSlot, FAJR_LAYOUT_RANDOM);
+        st.edit().putInt(FAJR_LAYOUT_KEY, fajrLayoutSlot).apply();
         fajrStartedAt = android.os.SystemClock.elapsedRealtime();
+        fajrActive = true;
         PollService.alarmActive = true;
         PollService.alarmReason = "منبه الفجر";
         try {
