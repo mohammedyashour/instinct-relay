@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import '../services/quran_audio.dart';
 import '../services/quran_media_controls.dart';
 import '../services/quran_timings.dart';
+import '../services/relay_api.dart';
+import '../services/safe_call.dart';
 import '../widgets/quran_design.dart';
 import '../widgets/quran_reader_chrome.dart';
 
@@ -41,7 +43,8 @@ class QuranAudioPanel extends StatefulWidget {
   State<QuranAudioPanel> createState() => QuranAudioPanelState();
 }
 
-class QuranAudioPanelState extends State<QuranAudioPanel> {
+class QuranAudioPanelState extends State<QuranAudioPanel>
+    with WidgetsBindingObserver {
   final _store = QuranAudioStore();
   final _player = AudioPlayer();
   final _media = QuranMediaControls();
@@ -64,6 +67,10 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
   HttpClient? _download;
   PlayerState _state = PlayerState.stopped;
   bool _saved = false;
+  bool _fileChecked = false;
+  bool? _sourceLocal;
+  String _network = 'unknown';
+  int? _expectedBytes;
   bool _busy = false;
   double? _progress;
   String? _error;
@@ -71,6 +78,7 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _media.bind(_mediaCommand);
     // Frame callbacks stop when Android hides the Flutter UI. A timer keeps
     // media position and verified ayah state in sync while the screen is off.
@@ -115,6 +123,21 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
       }
     });
     unawaited(_refreshSaved());
+    unawaited(_refreshNetwork());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshSaved());
+      unawaited(_refreshNetwork());
+    }
+  }
+
+  Future<String> _refreshNetwork() async {
+    final state = await safeCall(RelayApi.quranAudioNetwork, 'unknown');
+    if (mounted && _network != state) setState(() => _network = state);
+    return state;
   }
 
   void _syncMedia() {
@@ -205,7 +228,12 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
   Future<void> _refreshSaved() async {
     final reciter = _reciter;
     final file = await _savedFile(reciter);
-    if (mounted && reciter == _reciter) setState(() => _saved = file != null);
+    if (mounted && reciter == _reciter) {
+      setState(() {
+        _saved = file != null;
+        _fileChecked = true;
+      });
+    }
   }
 
   Future<void> _action(Future<void> Function() run, String error) async {
@@ -242,6 +270,28 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
 
   Future<void> _start({int? ayah}) async {
     final file = await _savedFile(_reciter);
+    if (!mounted) return;
+    final expectedLocal = _saved;
+    setState(() {
+      _saved = file != null;
+      _fileChecked = true;
+    });
+    if (file == null && expectedLocal) {
+      setState(
+        () => _error = 'ملف التنزيل مش موجود. نزّل من جديد أو اضغط تشغيل للبث.',
+      );
+      return;
+    }
+    if (file == null && await _refreshNetwork() == 'offline') {
+      if (mounted) {
+        setState(
+          () => _error =
+              'ما في اتصال. البث يحتاج إنترنت؛ التلاوة المنزّلة تشتغل بدونه.',
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
     final track = file == null
         ? await widget.loadOnline(_reciter, widget.surah, widget.verseCount)
         : await QuranTimingSource.offline(
@@ -293,6 +343,7 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
     if (!mounted) return;
     await _player.resume();
     if (!mounted) return;
+    setState(() => _sourceLocal = file != null);
     _played = true;
     if (_speed != 1) await _player.setPlaybackRate(_speed);
   }
@@ -306,7 +357,14 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
       }
       if (_state == PlayerState.paused) return _player.resume();
       await _player.setAudioContext(
-        AudioContext(android: const AudioContextAndroid(stayAwake: true)),
+        AudioContext(
+          android: const AudioContextAndroid(
+            stayAwake: true,
+            contentType: AndroidContentType.speech,
+            usageType: AndroidUsageType.media,
+            audioFocus: AndroidAudioFocus.gain,
+          ),
+        ),
       );
       if (mounted) await _start(ayah: !_played ? widget.initialAyah : null);
     }),
@@ -349,11 +407,18 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
     );
     if (!mounted || confirm != true) return;
     await _action(() async {
+      final network = await _refreshNetwork();
+      if (!mounted) return;
+      if (network == 'offline') {
+        setState(() => _error = 'اتصل بالإنترنت لتنزّل تلاوة السورة.');
+        return;
+      }
       final client = HttpClient()
         ..connectionTimeout = const Duration(seconds: 15);
       setState(() {
         _download = client;
         _progress = null;
+        _expectedBytes = null;
       });
       try {
         final track = await widget.loadOnline(
@@ -367,6 +432,11 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
           widget.surah,
           client: client,
           audioUri: track?.uri,
+          availableBytes: () =>
+              safeCall<int?>(RelayApi.quranAudioFreeBytes, null),
+          expectedBytes: (size) {
+            if (mounted) setState(() => _expectedBytes = size);
+          },
           progress: (value) {
             if (mounted &&
                 (_progress == null ||
@@ -385,6 +455,9 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
           }
         }
         if (mounted) setState(() => _saved = true);
+      } on QuranAudioStorageFull {
+        if (mounted)
+          setState(() => _error = 'المساحة المتاحة ما بتكفي لتنزيل التلاوة.');
       } finally {
         client.close(force: true);
         if (mounted) setState(() => _download = null);
@@ -394,6 +467,7 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _download?.close(force: true);
     unawaited(_media.clear());
     _media.unbind();
@@ -407,6 +481,20 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
   @override
   Widget build(BuildContext context) {
     final c = QuranColors(context);
+    final active =
+        _state == PlayerState.playing || _state == PlayerState.paused;
+    final local = active && _sourceLocal != null
+        ? _sourceLocal
+        : _fileChecked
+        ? _saved
+        : null;
+    final sourceLabel = switch (local) {
+      true => 'تلاوة محفوظة · بدون إنترنت',
+      false when _network == 'offline' && !active =>
+        'غير منزّلة · البث يحتاج إنترنت',
+      false => 'بث عبر الإنترنت',
+      null => 'جاري فحص التنزيل…',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -421,6 +509,13 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
           onToggle: widget.onToggle,
           onPlay: _play,
           onBookmark: _ayah != null ? () => widget.onSaveAyah(_ayah!) : null,
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 8, top: 4),
+          child: Text(
+            sourceLabel,
+            style: TextStyle(color: c.secondary, fontSize: 12),
+          ),
         ),
         if (_startedAtBeginning &&
             (_state == PlayerState.playing || _state == PlayerState.paused))
@@ -467,6 +562,8 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
                               _reciter = reciter;
                               _track = null;
                               _saved = false;
+                              _fileChecked = false;
+                              _sourceLocal = null;
                             });
                             await _refreshSaved();
                             if (wasPlaying && mounted)
@@ -576,7 +673,9 @@ class QuranAudioPanelState extends State<QuranAudioPanel> {
           const SizedBox(height: 8),
           LinearProgressIndicator(value: _progress),
           Text(
-            'جاري تنزيل التلاوة. خلّي الصفحة مفتوحة.',
+            _expectedBytes == null
+                ? 'جاري تنزيل التلاوة. خلّي الصفحة مفتوحة.'
+                : 'جاري تنزيل التلاوة (${(_expectedBytes! / (1024 * 1024)).toStringAsFixed(1)} م.ب). خلّي الصفحة مفتوحة.',
             style: TextStyle(color: c.ink),
           ),
         ],

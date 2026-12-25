@@ -25,6 +25,10 @@ class QuranReciter {
   }
 }
 
+class QuranAudioStorageFull implements Exception {
+  const QuranAudioStorageFull();
+}
+
 class QuranAudioStore {
   QuranAudioStore({Future<Directory> Function()? directory})
     : _directory = directory ?? _appDirectory;
@@ -63,6 +67,8 @@ class QuranAudioStore {
     required void Function(double?) progress,
     Uri? testUri,
     Uri? audioUri,
+    Future<int?> Function()? availableBytes,
+    void Function(int?)? expectedBytes,
   }) async {
     final file = await _file(reciter, surah);
     await file.parent.create(recursive: true);
@@ -83,6 +89,11 @@ class QuranAudioStore {
           count > maxBytes) {
         throw const HttpException('Unexpected recitation response');
       }
+      final free = await availableBytes?.call();
+      if (free != null && (free <= 0 || (count > 0 && count > free))) {
+        throw const QuranAudioStorageFull();
+      }
+      expectedBytes?.call(count > 0 ? count : null);
       var downloaded = 0;
       final sink = await temp.open(mode: FileMode.write);
       try {
@@ -90,6 +101,9 @@ class QuranAudioStore {
           const Duration(seconds: 25),
         )) {
           downloaded += bytes.length;
+          if (free != null && downloaded > free) {
+            throw const QuranAudioStorageFull();
+          }
           if (downloaded > maxBytes || (count >= 0 && downloaded > count)) {
             throw const HttpException('Recitation exceeds expected size');
           }

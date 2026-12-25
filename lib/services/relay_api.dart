@@ -49,10 +49,27 @@ class RelayApi {
   static Future<void> clearMemory() =>
       _channel.invokeMethod<void>('clearMemory');
 
+  static Future<Map<String, dynamic>> reminderHealth() async =>
+      _map(await _channel.invokeMethod<Object?>('reminderHealth'));
+
+  static Future<bool> reminderTestAlert() async =>
+      (await _channel.invokeMethod<bool>('reminderTestAlert')) ?? false;
+
+  static Future<bool> reminderHealthSettings(String kind) async =>
+      (await _channel.invokeMethod<bool>('reminderHealthSettings', {
+        'kind': kind,
+      })) ?? false;
+
   static Future<void> clearFinishedReminders() =>
       _channel.invokeMethod<void>('clearFinishedReminders');
 
   static Future<Object?> memory() => _channel.invokeMethod<Object?>('memory');
+
+  static Future<String> quranAudioNetwork() async =>
+      (await _channel.invokeMethod<String>('quranAudioNetwork')) ?? 'unknown';
+
+  static Future<int?> quranAudioFreeBytes() =>
+      _channel.invokeMethod<int>('quranAudioFreeBytes');
 
   static Future<String> filesDir() async =>
       (await _channel.invokeMethod<String>('filesDir')) ?? '';

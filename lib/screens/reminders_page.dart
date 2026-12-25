@@ -5,6 +5,7 @@ import '../services/relay_api.dart';
 import '../services/safe_call.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
+import 'reminder_health_page.dart';
 
 enum _ReminderFilter { all, pending, done }
 
@@ -41,7 +42,9 @@ class _RemindersPageState extends State<RemindersPage> {
   /// Re-reads the native list, applies one change to it, and saves. This
   /// keeps reminders created elsewhere (voice, WhatsApp) instead of
   /// overwriting them with this page's stale copy.
-  Future<void> _mutate(void Function(List<Map<String, dynamic>> fresh) apply) async {
+  Future<void> _mutate(
+    void Function(List<Map<String, dynamic>> fresh) apply,
+  ) async {
     final fresh = await safeCall(
       () => RelayApi.collection('rem'),
       List<Map<String, dynamic>>.from(_items),
@@ -272,7 +275,8 @@ class _RemindersPageState extends State<RemindersPage> {
     final doneCount = sorted.where((r) => r['done'] == true).length;
 
     final visible = switch (_filter) {
-      _ReminderFilter.pending => sorted.where((r) => r['done'] != true).toList(),
+      _ReminderFilter.pending =>
+        sorted.where((r) => r['done'] != true).toList(),
       _ReminderFilter.done => sorted.where((r) => r['done'] == true).toList(),
       _ReminderFilter.all => sorted,
     };
@@ -281,45 +285,59 @@ class _RemindersPageState extends State<RemindersPage> {
       children: [
         PageHeader(
           title: 'التذكيرات',
-          subtitle: 'تعمل بالخلفية حتى لو التطبيق مغلق',
-          trailing: PressableScale(
-            onTap: _add,
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: p.emerald,
-                borderRadius: BorderRadius.circular(15),
+          subtitle: 'أضف تذكيراتك وتابع مواعيدها',
+          trailing: IconButton.filled(
+            tooltip: 'أضف تذكيراً',
+            onPressed: _add,
+            style: IconButton.styleFrom(
+              backgroundColor: p.emerald,
+              foregroundColor: p.isDark
+                  ? const Color(0xFF06251C)
+                  : Colors.white,
+              minimumSize: const Size.square(48),
+            ),
+            icon: const Icon(Icons.add_rounded),
+          ),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 18),
+            child: TextButton.icon(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const ReminderHealthPage()),
               ),
-              child: Icon(
-                Icons.add_rounded,
-                color: p.isDark ? const Color(0xFF06251C) : Colors.white,
-              ),
+              icon: const Icon(Icons.health_and_safety_outlined),
+              label: const Text('فحص التذكيرات'),
             ),
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-          child: Row(
-            children: [
-              _FilterChip(
-                label: 'الكل (${sorted.length})',
-                selected: _filter == _ReminderFilter.all,
-                onTap: () => setState(() => _filter = _ReminderFilter.all),
-              ),
-              const SizedBox(width: 8),
-              _FilterChip(
-                label: 'القادمة ($pendingCount)',
-                selected: _filter == _ReminderFilter.pending,
-                onTap: () => setState(() => _filter = _ReminderFilter.pending),
-              ),
-              const SizedBox(width: 8),
-              _FilterChip(
-                label: 'المنتهية ($doneCount)',
-                selected: _filter == _ReminderFilter.done,
-                onTap: () => setState(() => _filter = _ReminderFilter.done),
-              ),
-            ],
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                _FilterChip(
+                  label: 'الكل (${sorted.length})',
+                  selected: _filter == _ReminderFilter.all,
+                  onTap: () => setState(() => _filter = _ReminderFilter.all),
+                ),
+                _FilterChip(
+                  label: 'القادمة ($pendingCount)',
+                  selected: _filter == _ReminderFilter.pending,
+                  onTap: () =>
+                      setState(() => _filter = _ReminderFilter.pending),
+                ),
+                _FilterChip(
+                  label: 'المنتهية ($doneCount)',
+                  selected: _filter == _ReminderFilter.done,
+                  onTap: () => setState(() => _filter = _ReminderFilter.done),
+                ),
+              ],
+            ),
           ),
         ),
         Expanded(
@@ -424,16 +442,19 @@ class _RemindersPageState extends State<RemindersPage> {
                                   ),
                                 ),
                                 const SizedBox(height: 5),
-                                Row(
+                                Wrap(
+                                  spacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    Icon(
-                                      Icons.schedule_rounded,
-                                      size: 13.5,
-                                      color: overdue ? p.amber : p.muted,
+                                    ExcludeSemantics(
+                                      child: Icon(
+                                        Icons.schedule_rounded,
+                                        size: 13.5,
+                                        color: overdue ? p.amber : p.muted,
+                                      ),
                                     ),
-                                    const SizedBox(width: 4),
                                     Text(
-                                      '${formatDateArabic(due * 1000)} · ${formatClock(dueDate)}',
+                                      '${formatDateArabic(due * 1000)} · \u2066${formatClock(dueDate)}\u2069',
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: overdue ? p.amber : p.muted,
@@ -442,7 +463,6 @@ class _RemindersPageState extends State<RemindersPage> {
                                             : FontWeight.w500,
                                       ),
                                     ),
-                                    const SizedBox(width: 8),
                                     if (overdue)
                                       Text(
                                         '· فات موعده',

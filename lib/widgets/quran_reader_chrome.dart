@@ -13,12 +13,14 @@ class QuranReaderHeader extends StatelessWidget implements PreferredSizeWidget {
     required this.onBack,
     required this.onIndex,
     required this.onFavorite,
+    this.height = 68,
   });
   final String title;
+  final double height;
   final bool favorite;
   final VoidCallback onBack, onIndex, onFavorite;
   @override
-  Size get preferredSize => const Size.fromHeight(68);
+  Size get preferredSize => Size.fromHeight(height);
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.transparent,

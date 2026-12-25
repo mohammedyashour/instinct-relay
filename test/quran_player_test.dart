@@ -13,6 +13,7 @@ void main() {
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final calls = <MethodCall>[];
       const mediaName = 'com.instinct.relay/quran_media';
+      var offline = false;
       final mediaCalls = <MethodCall>[];
       messenger.setMockMethodCallHandler(const MethodChannel(mediaName), (
         call,
@@ -60,6 +61,8 @@ void main() {
         messenger.setMockMethodCallHandler(MethodChannel(channel), (
           call,
         ) async {
+          if (call.method == 'quranAudioNetwork')
+            return offline ? 'offline' : 'online';
           if (call.method == 'create') {
             final id = (call.arguments as Map)['playerId'];
             eventChannel = 'xyz.luan/audioplayers/events/$id';
@@ -203,6 +206,13 @@ void main() {
       await systemCommand('stop', owner);
       await tester.pump();
       expect(find.byTooltip('تشغيل'), findsOneWidget);
+      offline = true;
+      final starts = calls.where((c) => c.method == 'setSourceUrl').length;
+      await tester.tap(find.byTooltip('تشغيل'));
+      await tester.pumpAndSettle();
+      expect(calls.where((c) => c.method == 'setSourceUrl').length, starts);
+      expect(find.text('غير منزّلة · البث يحتاج إنترنت'), findsOneWidget);
+      expect(find.textContaining('ما في اتصال'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
       expect(tester.takeException(), isNull);

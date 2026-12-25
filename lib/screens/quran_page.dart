@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -913,6 +914,10 @@ class _SurahReaderState extends State<_SurahReader> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: QuranReaderHeader(
+          height: math.max(
+            68.0,
+            MediaQuery.textScalerOf(context).scale(27) * 1.5 + 6,
+          ),
           title: surah.name,
           favorite: _favorite,
           onBack: () => Navigator.of(context).pop(),
@@ -925,33 +930,50 @@ class _SurahReaderState extends State<_SurahReader> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 9, 14, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: QuranReaderMode(
-                        continuous: _continuous,
-                        onChanged: (mode) {
-                          setState(() => _continuous = mode);
-                          widget.onModeChanged(mode);
-                        },
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final mode = QuranReaderMode(
+                      continuous: _continuous,
+                      onChanged: (mode) {
+                        setState(() => _continuous = mode);
+                        widget.onModeChanged(mode);
+                      },
+                    );
+                    final actions = [
+                      IconButton(
+                        tooltip: 'سجّل القراءة للورد',
+                        icon: const Icon(Icons.check_circle_outline),
+                        onPressed: _markWird,
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'سجّل القراءة للورد',
-                      icon: const Icon(Icons.check_circle_outline),
-                      onPressed: _markWird,
-                    ),
-                    IconButton(
-                      tooltip: 'انتقل إلى آية',
-                      icon: const Icon(Icons.format_list_numbered_rounded),
-                      onPressed: () => _pickAyah(save: false),
-                    ),
-                    IconButton(
-                      tooltip: 'احفظ موضع القراءة',
-                      icon: const Icon(Icons.bookmark_add_outlined),
-                      onPressed: () => _pickAyah(save: true),
-                    ),
-                  ],
+                      IconButton(
+                        tooltip: 'انتقل إلى آية',
+                        icon: const Icon(Icons.format_list_numbered_rounded),
+                        onPressed: () => _pickAyah(save: false),
+                      ),
+                      IconButton(
+                        tooltip: 'احفظ موضع القراءة',
+                        icon: const Icon(Icons.bookmark_add_outlined),
+                        onPressed: () => _pickAyah(save: true),
+                      ),
+                    ];
+                    final large =
+                        MediaQuery.textScalerOf(context).scale(14) > 20;
+                    if (large && constraints.maxWidth < 520) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          mode,
+                          Wrap(children: actions),
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: mode),
+                        ...actions,
+                      ],
+                    );
+                  },
                 ),
               ),
               Expanded(

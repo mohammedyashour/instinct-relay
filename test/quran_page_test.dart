@@ -35,9 +35,19 @@ void main() {
     final font = FontLoader('AmiriQuran')
       ..addFont(rootBundle.load('assets/fonts/AmiriQuran-Regular.ttf'));
     await tester.runAsync(font.load);
+    final scale = ValueNotifier(1.0);
+    addTearDown(scale.dispose);
     await tester.pumpWidget(
       MaterialApp(
         theme: buildRelayTheme(Brightness.light),
+        builder: (context, child) => ValueListenableBuilder<double>(
+          valueListenable: scale,
+          builder: (context, value, _) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(value)),
+            child: child!,
+          ),
+        ),
         home: Scaffold(
           body: SafeArea(child: QuranPage(onBack: () {})),
         ),
@@ -52,6 +62,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ListTile), findsNWidgets(2));
     await tester.tap(find.byType(ListTile).last);
+    await tester.pumpAndSettle();
+    scale.value = 2;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('انتقل إلى آية').hitTestable(), findsOneWidget);
+    expect(find.text('قراءة متصلة').hitTestable(), findsOneWidget);
+    scale.value = 1;
     await tester.pumpAndSettle();
     final flow = tester.widget<Text>(
       find.byKey(const Key('quran-continuous-text')),

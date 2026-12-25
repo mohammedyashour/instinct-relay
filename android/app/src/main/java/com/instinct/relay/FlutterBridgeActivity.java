@@ -148,6 +148,34 @@ public class FlutterBridgeActivity extends FlutterActivity {
         try {
             switch (call.method) {
                 case "takeRoute": { String r = Route.pending; Route.pending = null; result.success(r); break; }
+                case "quranAudioNetwork": {
+                    android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+                    android.net.Network network = cm == null ? null : cm.getActiveNetwork();
+                    android.net.NetworkCapabilities caps = network == null ? null : cm.getNetworkCapabilities(network);
+                    result.success(cm == null ? "unknown" : network == null ? "offline" :
+                            caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                                    ? "online" : "unknown");
+                    break;
+                }
+                case "quranAudioFreeBytes": result.success(new StatFs(getFilesDir().getAbsolutePath()).getAvailableBytes()); break;
+                case "reminderHealth": result.success(ReminderHealth.state(this)); break;
+                case "reminderTestAlert": result.success(QuranWirdAlarm.scheduleTest(this)); break;
+                case "reminderHealthSettings": {
+                    String setting = stringArg(call, "kind");
+                    Intent target;
+                    if ("notifications".equals(setting)) {
+                        target = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    } else if ("exact".equals(setting) && Build.VERSION.SDK_INT >= 31) {
+                        target = new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:" + getPackageName()));
+                    } else if ("battery".equals(setting)) {
+                        target = new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                    } else { result.success(false); break; }
+                    try { startActivity(target); result.success(true); }
+                    catch (android.content.ActivityNotFoundException | SecurityException e) { result.success(false); }
+                    break;
+                }
                 case "quranWirdState": result.success(QuranWirdAlarm.state(this)); break;
                 case "quranWirdSet": {
                     Number minutes = call.argument("minutes");
@@ -441,24 +469,30 @@ public class FlutterBridgeActivity extends FlutterActivity {
 
     // ---------- Backup ----------
     private void chooseBackupExport(MethodCall call, MethodChannel.Result result) {
+        if (backupResult != null) { result.error("busy", "في عملية نسخة احتياطية شغّالة", null); return; }
         backupPassword = stringArg(call, "password");
         if (backupPassword.length() < 8) { result.error("password", "كلمة السر يجب أن تكون 8 أحرف على الأقل", null); return; }
         backupResult = result;
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/octet-stream");
+        intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
         intent.putExtra(Intent.EXTRA_TITLE, "instinct-backup-" + Streaks.day(0) + ".irb");
-        startActivityForResult(intent, REQUEST_EXPORT_BACKUP);
+        try { startActivityForResult(intent, REQUEST_EXPORT_BACKUP); }
+        catch (RuntimeException e) { backupResult = null; backupPassword = null; throw e; }
     }
 
     private void chooseBackupImport(MethodCall call, MethodChannel.Result result) {
+        if (backupResult != null) { result.error("busy", "في عملية نسخة احتياطية شغّالة", null); return; }
         backupPassword = stringArg(call, "password");
-        if (backupPassword.length() < 1) { result.error("password", "أدخل كلمة سر النسخة", null); return; }
+        if (backupPassword.isEmpty()) { result.error("password", "أدخل كلمة سر النسخة", null); return; }
         backupResult = result;
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
-        startActivityForResult(intent, REQUEST_IMPORT_BACKUP);
+        intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
+        try { startActivityForResult(intent, REQUEST_IMPORT_BACKUP); }
+        catch (RuntimeException e) { backupResult = null; backupPassword = null; throw e; }
     }
 
     @Override
@@ -514,10 +548,11 @@ public class FlutterBridgeActivity extends FlutterActivity {
         }
         if (requestCode != REQUEST_EXPORT_BACKUP && requestCode != REQUEST_IMPORT_BACKUP) return;
         MethodChannel.Result callback = backupResult;
-        backupResult = null;
+        if (callback == null || backupPassword == null) return;
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            backupResult = null;
             backupPassword = null;
-            if (callback != null) callback.success(false);
+            callback.success(false);
             return;
         }
         final Uri uri = data.getData();
@@ -525,30 +560,40 @@ public class FlutterBridgeActivity extends FlutterActivity {
         backupPassword = null;
         new Thread(() -> {
             String message;
+            boolean ok = false;
             try {
                 if (requestCode == REQUEST_EXPORT_BACKUP) {
                     byte[] encrypted = Backup.export(this, password.toCharArray());
-                    OutputStream stream = getContentResolver().openOutputStream(uri);
-                    if (stream == null) throw new Exception("تعذر فتح الملف");
-                    stream.write(encrypted);
-                    stream.close();
+                    try (OutputStream stream = getContentResolver().openOutputStream(uri)) {
+                        if (stream == null) throw new Exception("تعذر فتح الملف");
+                        stream.write(encrypted);
+                    }
                     message = "انحفظت النسخة المشفرة";
                 } else {
-                    InputStream stream = getContentResolver().openInputStream(uri);
-                    if (stream == null) throw new Exception("تعذر فتح الملف");
                     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-                    byte[] buffer = new byte[8192];
-                    int count;
-                    while ((count = stream.read(buffer)) > 0) bytes.write(buffer, 0, count);
-                    stream.close();
+                    try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                        if (stream == null) throw new Exception("تعذر فتح الملف");
+                        byte[] buffer = new byte[8192];
+                        int count;
+                        while ((count = stream.read(buffer)) != -1) {
+                            if (bytes.size() + count > Backup.MAX_FILE_BYTES) throw new IllegalArgumentException("Backup too large");
+                            bytes.write(buffer, 0, count);
+                        }
+                    }
                     String reminders = Backup.restore(this, password.toCharArray(), bytes.toByteArray());
-                    message = "انرجعت النسخة: " + reminders + " تذكيرات والعادات والذاكرة";
+                    message = "انرجعت البيانات المتوفرة بالنسخة، ومنها " + reminders + " تذكيرات";
                 }
+                ok = true;
             } catch (Exception error) {
-                message = requestCode == REQUEST_IMPORT_BACKUP ? "كلمة السر غلط أو الملف تالف" : "تعذر إنشاء النسخة الاحتياطية";
+                message = requestCode == REQUEST_IMPORT_BACKUP ? "ما اكتمل الاستيراد. افحص كلمة السر وملف النسخة." : "تعذر إنشاء النسخة الاحتياطية";
             }
-            final String resultText = message;
-            runOnUiThread(() -> { if (callback != null) callback.success(resultText); });
+            Map<String, Object> outcome = new HashMap<>();
+            outcome.put("ok", ok);
+            outcome.put("message", message);
+            runOnUiThread(() -> {
+                backupResult = null;
+                callback.success(outcome);
+            });
         }).start();
     }
 

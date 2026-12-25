@@ -40,13 +40,31 @@ void main() {
       final store = QuranAudioStore(directory: () async => folder);
       final reader = QuranReciter.catalog.first;
       final progress = <double?>[];
+      final sizes = <int?>[];
+      final uri = Uri.http('127.0.0.1:${listener.port}', '/sample');
+      await expectLater(
+        store.download(
+          reader,
+          1,
+          client: client,
+          progress: progress.add,
+          testUri: uri,
+          availableBytes: () async => bytes.length - 1,
+        ),
+        throwsA(isA<QuranAudioStorageFull>()),
+      );
+      expect(await store.saved(reader, 1), isNull);
+      expect(progress, isEmpty);
       await store.download(
         reader,
         1,
         client: client,
         progress: progress.add,
-        testUri: Uri.http('127.0.0.1:${listener.port}', '/sample'),
+        testUri: uri,
+        availableBytes: () async => bytes.length + 100,
+        expectedBytes: sizes.add,
       );
+      expect(sizes, [bytes.length]);
       expect(progress.last, 1);
       await listener.close(force: true);
       final restarted = QuranAudioStore(directory: () async => folder);

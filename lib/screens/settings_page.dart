@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'adhan_settings_page.dart';
 
 import '../services/relay_api.dart';
@@ -1605,14 +1606,34 @@ class _BackupCard extends StatelessWidget {
   Future<void> _run(BuildContext context, bool export) async {
     final password = await _askPassword(context, confirmation: export);
     if (password == null || !context.mounted) return;
+    if (!export) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('استبدال بيانات الجهاز؟'),
+          content: const Text('الاستيراد يستبدل الأقسام الموجودة في ملف النسخة بالبيانات المحفوظة فيه. التذكيرات اللي فات وقتها ما رح ترن بعد الاسترجاع.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('اختيار ملف النسخة')),
+          ],
+        ),
+      );
+      if (proceed != true || !context.mounted) return;
+    }
     try {
       final result = export
           ? await RelayApi.exportBackup(password)
           : await RelayApi.importBackup(password);
+      if (result == false || !context.mounted) return;
+      if (!export && result is Map && result['ok'] == true) {
+        await (await SharedPreferences.getInstance()).reload();
+      }
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(result?.toString() ?? 'تم')));
-      onChanged();
+      final message = result is Map ? result['message'] : result;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message?.toString() ?? 'ما وصل تأكيد من الجهاز')),
+      );
+      if (result is Map && result['ok'] == true) onChanged();
     } on PlatformException catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1648,7 +1669,7 @@ class _BackupCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'احفظ التذكيرات والعادات والذاكرة بكلمة سر تختارها.',
+                      'احفظ التذكيرات والعادات والذاكرة وإشارات المصحف والورد والتسبيح بملف محلي محمي بكلمة سر.',
                       style: TextStyle(fontSize: 12.5, color: p.muted),
                     ),
                   ],

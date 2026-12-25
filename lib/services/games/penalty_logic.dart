@@ -282,8 +282,10 @@ class PenaltyStats {
     final s = won ? streak + 1 : 0;
     await _p.setInt(_kStreak, s);
     if (s > bestStreak) await _p.setInt(_kBest, s);
-    final days = {...(_p.getStringList(_kDays) ?? []), _dayKey(now)}.toList()
-      ..sort();
+    final days = <String>{
+      ...(_p.getStringList(_kDays) ?? const <String>[]),
+      _dayKey(now),
+    }.toList()..sort();
     await _p.setStringList(
       _kDays,
       days.length > 60 ? days.sublist(days.length - 60) : days,

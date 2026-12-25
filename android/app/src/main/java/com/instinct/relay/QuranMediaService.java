@@ -5,9 +5,12 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -29,6 +32,15 @@ public final class QuranMediaService extends Service {
     private MediaSession session;
     private boolean inForeground;
     private Boolean notificationPlaying;
+    private boolean watchingAudioRoute;
+    private final BroadcastReceiver routeChanges = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())
+                    && snapshot != null && snapshot.playing) {
+                command("pause", null);
+            }
+        }
+    };
 
     static void connect(MethodChannel channel) {
         bridge = channel;
@@ -81,6 +93,10 @@ public final class QuranMediaService extends Service {
             new NotificationChannel(NOTIFICATION_CHANNEL, "تلاوة القرآن", NotificationManager.IMPORTANCE_LOW));
         session = new MediaSession(this, "QuranRecitation");
         session.setSessionActivity(openApp());
+        IntentFilter noisy = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(routeChanges, noisy, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(routeChanges, noisy);
+        watchingAudioRoute = true;
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { command("play", null); }
             @Override public void onPause() { command("pause", null); }
@@ -188,6 +204,10 @@ public final class QuranMediaService extends Service {
     @Override public IBinder onBind(Intent intent) { return null; }
 
     @Override public void onDestroy() {
+        if (watchingAudioRoute) {
+            unregisterReceiver(routeChanges);
+            watchingAudioRoute = false;
+        }
         if (running == this) {
             if (inForeground) snapshot = null;
             running = null;

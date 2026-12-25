@@ -1,0 +1,236 @@
+import 'package:flutter/material.dart';
+
+import '../services/relay_api.dart';
+import '../services/safe_call.dart';
+
+/// Read-only settings and timestamps, plus an opt-in notification smoke test.
+class ReminderHealthPage extends StatefulWidget {
+  const ReminderHealthPage({super.key});
+
+  @override
+  State<ReminderHealthPage> createState() => _ReminderHealthPageState();
+}
+
+class _ReminderHealthPageState extends State<ReminderHealthPage>
+    with WidgetsBindingObserver {
+  Map<String, dynamic>? _data;
+  bool _loading = false;
+  bool _testing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    if (_loading) return;
+    setState(() => _loading = true);
+    final data = await safeCall<Map<String, dynamic>?>(
+      RelayApi.reminderHealth,
+      null,
+    );
+    if (!mounted) return;
+    setState(() {
+      _data = data;
+      _loading = false;
+    });
+  }
+
+  Future<void> _open(String kind, String fallback) async {
+    final ok = await safeCall(
+      () => RelayApi.reminderHealthSettings(kind),
+      false,
+    );
+    if (!ok && mounted) _message(fallback);
+  }
+
+  void _message(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _test() async {
+    setState(() => _testing = true);
+    final ok = await safeCall(RelayApi.reminderTestAlert, false);
+    if (!mounted) return;
+    setState(() => _testing = false);
+    _message(
+      ok
+          ? 'تحدّد موعد تجربة بعد حوالي دقيقة.'
+          : 'تعذّر جدولة التجربة. افحص السماح بالإشعارات.',
+    );
+    await _refresh();
+  }
+
+  Widget _status(
+    String title,
+    String key,
+    String yes,
+    String no, {
+    String unknown = 'غير معروف',
+  }) {
+    final value = _data?[key];
+    return ListTile(
+      title: Text(title),
+      subtitle: Text(
+        value == true
+            ? yes
+            : value == false
+            ? no
+            : unknown,
+      ),
+    );
+  }
+
+  Widget _stamp(String title, String key) {
+    final value = _data?[key];
+    String date = 'لا يوجد سجل';
+    if (value is int && value > 0) {
+      final time = DateTime.fromMillisecondsSinceEpoch(value);
+      final strings = MaterialLocalizations.of(context);
+      date =
+          '${strings.formatMediumDate(time)}، ${strings.formatTimeOfDay(TimeOfDay.fromDateTime(time))}';
+    }
+    return ListTile(title: Text(title), subtitle: Text(date));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = _data;
+    final labelStyle = Theme.of(context).textTheme.labelLarge
+        ?.copyWith(fontFamily: 'Cairo');
+    final outlineStyle = OutlinedButton.styleFrom(textStyle: labelStyle);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('فحص التذكيرات'),
+        actions: [
+          IconButton(
+            onPressed: _loading ? null : _refresh,
+            tooltip: 'تحديث الفحص',
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            if (_loading) const LinearProgressIndicator(),
+            const Text(
+              'هذه إعدادات الجهاز الآن. ما بتضمن وصول التنبيه، وأندرويد مش دايماً بيوضح سبب تأخّره أو غيابه.',
+            ),
+            if (!_loading && data == null)
+              const ListTile(
+                title: Text('تعذّر قراءة الإعدادات. جرّب التحديث.'),
+              ),
+            if (data != null) ...[
+              _status(
+                'إشعارات التطبيق',
+                'notifications',
+                'مسموح بها',
+                'غير مسموح بها',
+              ),
+              _status(
+                'قناة التذكيرات العامة',
+                'normalChannel',
+                'مفعّلة',
+                'متوقّفة',
+                unknown: 'لم تُنشأ بعد أو غير معروفة',
+              ),
+              _status(
+                'قناة وضع التركيز الصامت',
+                'focusChannel',
+                'مفعّلة',
+                'متوقّفة',
+                unknown: 'لم تُنشأ بعد أو غير معروفة',
+              ),
+              _status(
+                'قناة تذكير الورد',
+                'wirdChannel',
+                'مفعّلة',
+                'متوقّفة',
+                unknown: 'لم تُنشأ بعد أو غير معروفة',
+              ),
+              OutlinedButton(
+                style: outlineStyle,
+                onPressed: () => _open(
+                  'notifications',
+                  'افتح إعدادات الجهاز ← التطبيقات ← Relay ← الإشعارات.',
+                ),
+                child: const Text('إعدادات الإشعارات'),
+              ),
+              if (data['exactApplicable'] == true) ...[
+                _status(
+                  'المنبّهات الدقيقة',
+                  'exact',
+                  'مسموح بها',
+                  'غير مسموح بها',
+                ),
+                const Text(
+                  'هذا الإذن للمنبّهات اللي تحتاج وقت دقيق؛ تذكير الورد ما بعتمد عليه.',
+                ),
+                OutlinedButton(
+                  style: outlineStyle,
+                  onPressed: () => _open(
+                    'exact',
+                    'افتح إعدادات الجهاز ← وصول خاص للتطبيقات ← المنبّهات والتذكيرات.',
+                  ),
+                  child: const Text('إعدادات المنبّهات الدقيقة'),
+                ),
+              ],
+              _status(
+                'تحسين البطارية في أندرويد',
+                'batteryExempt',
+                'التطبيق مستثنى',
+                'التحسين مفعّل للتطبيق',
+              ),
+              OutlinedButton(
+                style: outlineStyle,
+                onPressed: () => _open(
+                  'battery',
+                  'افتح إعدادات الجهاز ← البطارية ← تحسين البطارية.',
+                ),
+                child: const Text('إعدادات تحسين البطارية'),
+              ),
+              const Divider(),
+              _stamp('موعد الورد المسجّل عند آخر جدولة', 'next_wird_at'),
+              _stamp('آخر إشعار ورد أرسله التطبيق للنظام', 'last_wird_post_at'),
+              _stamp('آخر موعد مسجّل لتجربة الورد', 'last_test_at'),
+              _stamp(
+                'آخر إشعار تجربة أرسله التطبيق للنظام',
+                'last_test_post_at',
+              ),
+              const Text(
+                'التجربة تستخدم نفس قناة إشعار الورد، من غير ما تغيّر وردك أو موعده. بتفحص الإشعار وفتح الصفحة، مش عمل التذكير بعد إعادة التشغيل.',
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(textStyle: labelStyle),
+                onPressed:
+                    _testing ||
+                        data['notifications'] != true ||
+                        data['wirdChannel'] == false
+                    ? null
+                    : _test,
+                icon: const Icon(Icons.notifications_active_outlined),
+                label: const Text('جدول إشعار تجربة للورد'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
